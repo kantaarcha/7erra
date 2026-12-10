@@ -1,7 +1,6 @@
 import React from 'react';
 import {
   Compass,
-  Crosshair,
   Eye,
   EyeOff,
   Flame,
@@ -12,14 +11,12 @@ import { translations } from '../i18n/translations';
 
 export const MapUtilities: React.FC = () => {
   const {
-    country,
     uiLang,
     mode,
     isTopDown,
     showLabels,
     showMastery,
     flyToCurrentScope,
-    flyToInnerCore,
     toggleTopDown,
     toggleLabels,
     toggleMastery,
@@ -39,18 +36,6 @@ export const MapUtilities: React.FC = () => {
           <Maximize2 size={15} />
           <span className="util-label">{t.overviewBtn}</span>
         </button>
-
-        {country === 'TH' && (
-          <button
-            type="button"
-            className="util-btn"
-            onClick={flyToInnerCore}
-            title={t.innerZoomBtn}
-          >
-            <Crosshair size={15} />
-            <span className="util-label">{t.innerZoomBtn}</span>
-          </button>
-        )}
 
         <button
           type="button"

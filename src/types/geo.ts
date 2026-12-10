@@ -4,8 +4,7 @@ export type AnswerLanguage = 'th' | 'en' | 'both';
 export type AppTheme = 'dark' | 'light';
 export type StudyMode = 'explore' | 'locate' | 'recall';
 export type MapScope = 'provinces' | 'districts' | 'subdistricts';
-export type RegionFilter = 'all' | '1' | '2' | '3' | '4' | '5' | '6' | 'north' | 'central' | 'south';
-export type DistrictFilter = 'all' | 'inner' | 'outer';
+export type RegionFilter = 'all' | '1' | '2' | '3' | '4' | '5' | '6';
 
 export interface LocalizedText {
   th: string;
@@ -64,7 +63,6 @@ export interface LaosDataset {
     version: string;
     provinceCount: number;
     districtCount: number;
-    regionCount: number;
     attribution: string;
   };
   regions: RegionInfo[];
@@ -78,20 +76,20 @@ export interface DistrictItem {
   countryCode: string;
   adminLevel: number;
   parentId: string;
+  regionCode?: string;
   provinceName?: LocalizedText;
   typeLabel: LocalizedText;
   name: LocalizedText;
   aliases: string[];
   centroid: [number, number];
   areaSqKm: number;
-  isInnerCore: boolean;
   subdistrictCount: number;
   geometry: GeoPolygonGeometry;
 }
 
-export interface CentralDistrictsDataset {
+export interface AllDistrictsDataset {
   meta: {
-    regionCode: string;
+    countryCode: string;
     name: LocalizedText;
     provinceCount: number;
     districtCount: number;
@@ -121,6 +119,30 @@ export interface SubdistrictShape {
   geometry: GeoPolygonGeometry;
 }
 
+export interface AllSubdistrictItem extends SubdistrictItem {
+  provinceCode: string;
+  regionCode: string;
+  provinceName: LocalizedText;
+  districtName: LocalizedText;
+}
+
+export interface AllSubdistrictShape extends SubdistrictShape {
+  provinceCode: string;
+  regionCode: string;
+}
+
+export interface AllSubdistrictsDataset {
+  meta: {
+    countryCode: string;
+    name: LocalizedText;
+    provinceCount: number;
+    subdistrictCount: number;
+    shapeCount: number;
+  };
+  subdistricts: AllSubdistrictItem[];
+  shapes: AllSubdistrictShape[];
+}
+
 export interface ProvinceDataset {
   meta: {
     countryCode: string;
@@ -148,5 +170,5 @@ export interface ModeProgressRecord {
   recallDone: string[];
 }
 
-export type ScopeProgressKey = string; // e.g. 'th-provinces', 'la-provinces', 'th-central-districts', 'th-10-districts'
+export type ScopeProgressKey = string;
 export type SeparateProgressMap = Record<ScopeProgressKey, ModeProgressRecord>;

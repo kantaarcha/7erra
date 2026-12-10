@@ -21,10 +21,11 @@ import {
 import {
   getActiveDistrictList,
   getActiveProvinceList,
+  getActiveSubdistrictList,
   useTerraStore,
 } from '../store/useTerraStore';
 import { translations } from '../i18n/translations';
-import type { AnswerLanguage, RegionFilter } from '../types/geo';
+import type { AllSubdistrictItem, AnswerLanguage, RegionFilter } from '../types/geo';
 
 const TH_SHORT_REGION_LABELS: Record<string, { th: string; en: string }> = {
   '1': { th: 'เหนือ', en: 'North' },
@@ -45,7 +46,8 @@ export const ControlPanel: React.FC = () => {
   const {
     country,
     thailandData,
-    centralDistrictsData,
+    allDistrictsData,
+    allSubdistrictsData,
     laosData,
     activeProvince,
     uiLang,
@@ -55,7 +57,6 @@ export const ControlPanel: React.FC = () => {
     regionFilter,
     focusedProvinceCode,
     focusedDistrictCode,
-    districtFilter,
     selectedId,
     searchQuery,
     mobileSheetOpen,
@@ -73,13 +74,14 @@ export const ControlPanel: React.FC = () => {
     setMode,
     setQuizLang,
     setRegionFilter,
-    setDistrictFilter,
     enterThailandOverview,
     enterLaosOverview,
-    enterCentralDistricts,
+    enterAllDistricts,
+    enterAllSubdistricts,
     enterLaosDistricts,
     enterProvince,
     focusDistrict,
+    focusSubdistrictFromNational,
     setSelectedId,
     setSearchQuery,
     setMobileSheetOpen,
@@ -119,29 +121,39 @@ export const ControlPanel: React.FC = () => {
         country,
         focusedProvinceCode,
         activeProvince,
-        districtFilter,
-        centralDistrictsData,
+        regionFilter,
+        allDistrictsData,
         laosData,
       }),
     [
       country,
       focusedProvinceCode,
       activeProvince,
-      districtFilter,
-      centralDistrictsData,
+      regionFilter,
+      allDistrictsData,
       laosData,
     ],
   );
 
-  const activeSubdistricts = useMemo(() => {
-    if (!activeProvince || country === 'LA') return [];
-    if (focusedDistrictCode) {
-      return activeProvince.subdistricts.filter(
-        (s) => s.districtCode === focusedDistrictCode,
-      );
-    }
-    return activeProvince.subdistricts;
-  }, [activeProvince, country, focusedDistrictCode]);
+  const activeSubdistricts = useMemo(
+    () =>
+      getActiveSubdistrictList({
+        country,
+        focusedProvinceCode,
+        focusedDistrictCode,
+        activeProvince,
+        regionFilter,
+        allSubdistrictsData,
+      }),
+    [
+      country,
+      focusedProvinceCode,
+      focusedDistrictCode,
+      activeProvince,
+      regionFilter,
+      allSubdistrictsData,
+    ],
+  );
 
   const selectedProvince = useMemo(() => {
     if (scope !== 'provinces' || !selectedId) return null;
@@ -161,11 +173,16 @@ export const ControlPanel: React.FC = () => {
   }, [selectedDistrict, allProvincesInCountry]);
 
   const subdistrictsOfSelectedDistrict = useMemo(() => {
-    if (!selectedDistrict || !activeProvince || country === 'LA') return [];
-    if (selectedDistrict.parentId !== activeProvince.meta.provinceCode) return [];
-    return activeProvince.subdistricts.filter(
-      (s) => s.districtCode === selectedDistrict.code,
-    );
+    if (!selectedDistrict || country === 'LA') return [];
+    if (
+      activeProvince &&
+      selectedDistrict.parentId === activeProvince.meta.provinceCode
+    ) {
+      return activeProvince.subdistricts.filter(
+        (s) => s.districtCode === selectedDistrict.code,
+      );
+    }
+    return [];
   }, [selectedDistrict, activeProvince, country]);
 
   const districtsOfSelectedProvince = useMemo(() => {
@@ -174,22 +191,37 @@ export const ControlPanel: React.FC = () => {
   }, [selectedProvince, country, laosData.districts]);
 
   const selectedSubdistrictInfo = useMemo(() => {
-    if (scope !== 'subdistricts' || !selectedId || !activeProvince || country === 'LA') {
-      return null;
+    if (scope !== 'subdistricts' || !selectedId || country === 'LA') return null;
+
+    if (focusedProvinceCode && activeProvince) {
+      const shape = activeProvince.subdistrictShapes.find(
+        (s) => s.shapeId === selectedId,
+      );
+      if (!shape) return null;
+      const item = activeProvince.subdistricts.find(
+        (sub) => sub.code === shape.codes[0],
+      );
+      if (!item) return null;
+      const parentDistrict = activeProvince.districts.find(
+        (d) => d.code === shape.districtCode,
+      );
+      return { shape, item, parentDistrict, nationalItem: null as AllSubdistrictItem | null };
     }
-    const shape = activeProvince.subdistrictShapes.find(
-      (s) => s.shapeId === selectedId,
-    );
-    if (!shape) return null;
-    const item = activeProvince.subdistricts.find(
-      (sub) => sub.code === shape.codes[0],
-    );
-    if (!item) return null;
-    const parentDistrict = activeProvince.districts.find(
-      (d) => d.code === shape.districtCode,
-    );
-    return { shape, item, parentDistrict };
-  }, [scope, selectedId, activeProvince, country]);
+
+    if (allSubdistrictsData) {
+      const shape = allSubdistrictsData.shapes.find(
+        (s) => s.shapeId === selectedId,
+      );
+      if (!shape) return null;
+      const nationalItem = allSubdistrictsData.subdistricts.find(
+        (sub) => sub.code === shape.codes[0],
+      );
+      if (!nationalItem) return null;
+      return { shape, item: nationalItem, parentDistrict: null, nationalItem };
+    }
+
+    return null;
+  }, [scope, selectedId, country, focusedProvinceCode, activeProvince, allSubdistrictsData]);
 
   const hasExploreSelection = Boolean(
     selectedProvince || selectedDistrict || selectedSubdistrictInfo,
@@ -214,19 +246,28 @@ export const ControlPanel: React.FC = () => {
         d.name.th.toLowerCase().includes(q) ||
         d.name.en.toLowerCase().includes(q) ||
         (d.provinceName?.th.toLowerCase().includes(q) ?? false) ||
+        (d.provinceName?.en.toLowerCase().includes(q) ?? false) ||
         d.code.toLowerCase().includes(q),
     );
   }, [activeDistricts, searchQuery]);
 
   const filteredSubdistricts = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
-    return activeSubdistricts.filter(
-      (s) =>
-        !q ||
-        s.name.th.toLowerCase().includes(q) ||
-        s.name.en.toLowerCase().includes(q) ||
-        s.postalCodes.some((pc) => pc.includes(q)),
-    );
+    return activeSubdistricts.filter((s) => {
+      if (!q) return true;
+      if (s.name.th.toLowerCase().includes(q)) return true;
+      if (s.name.en.toLowerCase().includes(q)) return true;
+      if (s.postalCodes.some((pc) => pc.includes(q))) return true;
+      if ('provinceName' in s && s.provinceName) {
+        if (s.provinceName.th.toLowerCase().includes(q)) return true;
+        if (s.provinceName.en.toLowerCase().includes(q)) return true;
+      }
+      if ('districtName' in s && s.districtName) {
+        if (s.districtName.th.toLowerCase().includes(q)) return true;
+        if (s.districtName.en.toLowerCase().includes(q)) return true;
+      }
+      return false;
+    });
   }, [activeSubdistricts, searchQuery]);
 
   const locateTarget = useMemo(() => {
@@ -249,29 +290,28 @@ export const ControlPanel: React.FC = () => {
         code: d.code,
         th: `${d.typeLabel.th}${d.name.th}`,
         en: `${d.name.en} ${d.typeLabel.en}`,
-        hintZone: d.provinceName
-          ? d.provinceName[uiLang]
-          : d.isInnerCore
-            ? uiLang === 'th'
-              ? 'โซนชั้นใน'
-              : 'Inner Core'
-            : uiLang === 'th'
-              ? 'โซนรอบนอก'
-              : 'Outer Ring',
+        hintZone: d.provinceName ? d.provinceName[uiLang] : '',
       };
     }
-    if (!activeProvince) return null;
-    const sub = activeProvince.subdistricts.find((s) => s.code === targetCode);
+    const sub = activeSubdistricts.find((s) => s.code === targetCode);
     if (!sub) return null;
-    const dist = activeProvince.districts.find((d) => d.code === sub.districtCode);
+    if ('districtName' in sub && sub.provinceName) {
+      return {
+        code: sub.code,
+        th: `${sub.typeLabel.th}${sub.name.th}`,
+        en: `${sub.name.en} ${sub.typeLabel.en}`,
+        hintZone: `${sub.districtName[uiLang]} · ${sub.provinceName[uiLang]}`,
+      };
+    }
+    const dist = activeProvince?.districts.find((d) => d.code === sub.districtCode);
     return {
       code: sub.code,
       th: `${sub.typeLabel.th}${sub.name.th}`,
       en: `${sub.name.en} ${sub.typeLabel.en}`,
       hintZone: dist
         ? uiLang === 'th'
-          ? `อยู่ใน${dist.typeLabel.th}${dist.name.th}`
-          : `Located in ${dist.name.en}`
+          ? `${dist.typeLabel.th}${dist.name.th}`
+          : dist.name.en
         : '',
     };
   }, [
@@ -281,6 +321,7 @@ export const ControlPanel: React.FC = () => {
     scope,
     allProvincesInCountry,
     activeDistricts,
+    activeSubdistricts,
     activeProvince,
     uiLang,
   ]);
@@ -321,15 +362,15 @@ export const ControlPanel: React.FC = () => {
     selectedProvince?.name[uiLang] ??
     selectedDistrict?.name[uiLang] ??
     selectedSubdistrictInfo?.item.name[uiLang] ??
-    (scope === 'provinces'
-      ? country === 'LA'
+    (focusedProvinceCode && activeProvince
+      ? activeProvince.meta.name[uiLang]
+      : country === 'LA'
         ? t.laosTitle
-        : t.thailandTitle
-      : focusedProvinceCode && activeProvince
-        ? activeProvince.meta.name[uiLang]
-        : country === 'LA'
-          ? t.laosTitle
-          : t.centralTitle);
+        : scope === 'districts'
+          ? t.allDistrictsTitle
+          : scope === 'subdistricts'
+            ? t.allSubdistrictsNationalTitle
+            : t.thailandTitle);
 
   const renderQuizLangPills = () => (
     <div className="quiz-lang-row">
@@ -351,6 +392,12 @@ export const ControlPanel: React.FC = () => {
 
   const shortLabels =
     country === 'LA' ? LA_SHORT_REGION_LABELS : TH_SHORT_REGION_LABELS;
+
+  // Limit huge national directory list DOM rows while keeping full search
+  const visibleDistrictRows =
+    focusedProvinceCode ? filteredDistricts : filteredDistricts.slice(0, 140);
+  const visibleSubdistrictRows =
+    focusedProvinceCode ? filteredSubdistricts : filteredSubdistricts.slice(0, 120);
 
   return (
     <section
@@ -445,9 +492,9 @@ export const ControlPanel: React.FC = () => {
         </button>
       </div>
 
-      {/* Region Tabs (Provinces) or Drill-down Navigation */}
+      {/* Region Tabs & Navigation Subbar */}
       <div className="panel-subbar">
-        {scope === 'provinces' && (
+        {!focusedProvinceCode && (
           <div className="subbar-stack">
             <div className="region-tabs" role="tablist" aria-label="Regions">
               <button
@@ -468,13 +515,52 @@ export const ControlPanel: React.FC = () => {
                 </button>
               ))}
             </div>
-            <div className="admin-summary-line">
-              {country === 'LA' ? t.laAdminSummary : t.thAdminSummary}
-            </div>
+
+            {scope === 'provinces' && (
+              <div className="admin-summary-line">
+                {country === 'LA' ? t.laAdminSummary : t.thAdminSummary}
+              </div>
+            )}
+
+            {(scope === 'districts' || scope === 'subdistricts') && (
+              <div className="select-wrap">
+                <select
+                  className="clean-select"
+                  value=""
+                  onChange={(e) => {
+                    if (!e.target.value) return;
+                    if (scope === 'districts') {
+                      void enterProvince(e.target.value);
+                    } else {
+                      void enterProvince(e.target.value).then(() => {
+                        void useTerraStore.getState().setScope('subdistricts');
+                      });
+                    }
+                  }}
+                  aria-label="Filter to Specific Province"
+                >
+                  <option value="">
+                    {country === 'LA'
+                      ? t.allLaosDistrictsLabel
+                      : scope === 'districts'
+                        ? t.allThailandDistrictsLabel
+                        : t.allThailandSubdistrictsLabel}
+                  </option>
+                  {allProvincesInCountry.map((p) => (
+                    <option key={p.code} value={p.code}>
+                      {uiLang === 'th'
+                        ? `${p.name.th} (${p.districtCount} ${p.districtType.th})`
+                        : `${p.name.en} (${p.districtCount})`}
+                    </option>
+                  ))}
+                </select>
+                <ChevronDown size={15} className="select-chevron" />
+              </div>
+            )}
           </div>
         )}
 
-        {scope === 'districts' && (
+        {focusedProvinceCode && scope === 'districts' && (
           <div className="subbar-stack">
             <div className="subbar-actions-row">
               <button
@@ -490,35 +576,31 @@ export const ControlPanel: React.FC = () => {
                 <span>{t.backToCountry}</span>
               </button>
 
-              {focusedProvinceCode ? (
-                <button
-                  type="button"
-                  className="back-chip secondary"
-                  onClick={() =>
-                    country === 'LA'
-                      ? enterLaosDistricts()
-                      : enterCentralDistricts()
-                  }
-                >
-                  <span>
-                    {country === 'LA' ? t.laosTitle : t.centralTitle}
-                  </span>
-                </button>
-              ) : null}
+              <button
+                type="button"
+                className="back-chip secondary"
+                onClick={() =>
+                  country === 'LA'
+                    ? enterLaosDistricts(regionFilter)
+                    : enterAllDistricts(regionFilter)
+                }
+              >
+                <span>{t.backToAllDistricts}</span>
+              </button>
             </div>
 
             <div className="select-wrap">
               <select
                 className="clean-select"
-                value={focusedProvinceCode ?? ''}
+                value={focusedProvinceCode}
                 onChange={(e) => {
                   const val = e.target.value;
                   if (val) {
                     void enterProvince(val);
                   } else if (country === 'LA') {
-                    enterLaosDistricts();
+                    enterLaosDistricts(regionFilter);
                   } else {
-                    enterCentralDistricts();
+                    enterAllDistricts(regionFilter);
                   }
                 }}
                 aria-label="Select Province"
@@ -526,7 +608,7 @@ export const ControlPanel: React.FC = () => {
                 <option value="">
                   {country === 'LA'
                     ? t.allLaosDistrictsLabel
-                    : `${t.allCentralDistrictsLabel} (232)`}
+                    : t.allThailandDistrictsLabel}
                 </option>
                 {allProvincesInCountry.map((p) => (
                   <option key={p.code} value={p.code}>
@@ -538,40 +620,28 @@ export const ControlPanel: React.FC = () => {
               </select>
               <ChevronDown size={15} className="select-chevron" />
             </div>
-
-            {focusedProvinceCode && country === 'TH' && (
-              <div className="filter-pills">
-                {(['all', 'inner', 'outer'] as const).map((f) => (
-                  <button
-                    key={f}
-                    type="button"
-                    className={`filter-pill ${districtFilter === f ? 'active' : ''}`}
-                    onClick={() => setDistrictFilter(f)}
-                  >
-                    {f === 'all'
-                      ? `${t.filterAll} (${activeProvince?.meta.districtCount ?? 0})`
-                      : f === 'inner'
-                        ? t.filterInner
-                        : t.filterOuter}
-                  </button>
-                ))}
-              </div>
-            )}
           </div>
         )}
 
-        {scope === 'subdistricts' && activeProvince && country === 'TH' && (
+        {focusedProvinceCode && scope === 'subdistricts' && activeProvince && country === 'TH' && (
           <div className="subbar-stack">
-            <button
-              type="button"
-              className="back-chip"
-              onClick={() => focusDistrict(null)}
-            >
-              <ArrowLeft size={13} />
-              <span>
-                {t.backToProvince} ({activeProvince.meta.name[uiLang]})
-              </span>
-            </button>
+            <div className="subbar-actions-row">
+              <button
+                type="button"
+                className="back-chip"
+                onClick={() => void focusDistrict(null)}
+              >
+                <ArrowLeft size={13} />
+                <span>{activeProvince.meta.name[uiLang]}</span>
+              </button>
+              <button
+                type="button"
+                className="back-chip secondary"
+                onClick={() => void enterAllSubdistricts(regionFilter)}
+              >
+                <span>{t.backToAllSubdistricts}</span>
+              </button>
+            </div>
 
             <div className="select-wrap">
               <select
@@ -579,7 +649,7 @@ export const ControlPanel: React.FC = () => {
                 value={focusedDistrictCode ?? ''}
                 onChange={(e) => {
                   const val = e.target.value;
-                  focusDistrict(val || null);
+                  void focusDistrict(val || null);
                 }}
                 aria-label="Select District"
               >
@@ -602,7 +672,6 @@ export const ControlPanel: React.FC = () => {
 
       {/* Scrollable Body */}
       <div className="panel-body">
-        {/* Show active quiz progress strip ONLY in Locate / Recall (No Explore checkmarks!) */}
         {mode !== 'explore' && (
           <div className="mode-progress-bar">
             <div className="mode-progress-info">
@@ -631,7 +700,7 @@ export const ControlPanel: React.FC = () => {
           </div>
         )}
 
-        {/* MODE 1: EXPLORE (Clean Flat Sections, NO nested boxes, NO checkmarks) */}
+        {/* MODE 1: EXPLORE */}
         {mode === 'explore' && (
           <div className="explore-content">
             {selectedProvince ? (
@@ -816,7 +885,6 @@ export const ControlPanel: React.FC = () => {
                   )}
                 </div>
 
-                {/* Clean flat hairline-divided subdistrict list instead of nested pill boxes */}
                 {subdistrictsOfSelectedDistrict.length > 0 && (
                   <div className="sublist-inline">
                     <span className="sublist-inline-title">
@@ -829,8 +897,9 @@ export const ControlPanel: React.FC = () => {
                           type="button"
                           className="sublist-inline-link"
                           onClick={() => {
-                            focusDistrict(selectedDistrict.code, 'explore');
-                            setTimeout(() => setSelectedId(sub.shapeId), 60);
+                            void focusDistrict(selectedDistrict.code, 'explore').then(() => {
+                              setTimeout(() => setSelectedId(sub.shapeId), 60);
+                            });
                           }}
                         >
                           {uiLang === 'th' ? sub.name.th : sub.name.en}
@@ -845,7 +914,7 @@ export const ControlPanel: React.FC = () => {
                     <button
                       type="button"
                       className="btn-forge-primary compact-action-btn"
-                      onClick={() => focusDistrict(selectedDistrict.code, 'explore')}
+                      onClick={() => void focusDistrict(selectedDistrict.code, 'explore')}
                     >
                       <Sparkles size={14} />
                       <span>{t.zoomIntoSubdistricts}</span>
@@ -853,7 +922,7 @@ export const ControlPanel: React.FC = () => {
                     <button
                       type="button"
                       className="btn-secondary compact-action-btn"
-                      onClick={() => focusDistrict(selectedDistrict.code, 'recall')}
+                      onClick={() => void focusDistrict(selectedDistrict.code, 'recall')}
                     >
                       <Keyboard size={14} />
                       <span>{t.practiceThisDistrict}</span>
@@ -866,11 +935,13 @@ export const ControlPanel: React.FC = () => {
                 <div className="detail-header">
                   <div className="detail-title-col">
                     <span className="detail-type-italic">
-                      {selectedSubdistrictInfo.parentDistrict
-                        ? uiLang === 'th'
-                          ? `${selectedSubdistrictInfo.parentDistrict.typeLabel.th}${selectedSubdistrictInfo.parentDistrict.name.th}`
-                          : selectedSubdistrictInfo.parentDistrict.name.en
-                        : ''}
+                      {selectedSubdistrictInfo.nationalItem
+                        ? `${selectedSubdistrictInfo.nationalItem.districtName[uiLang]} · ${selectedSubdistrictInfo.nationalItem.provinceName[uiLang]}`
+                        : selectedSubdistrictInfo.parentDistrict
+                          ? uiLang === 'th'
+                            ? `${selectedSubdistrictInfo.parentDistrict.typeLabel.th}${selectedSubdistrictInfo.parentDistrict.name.th}`
+                            : selectedSubdistrictInfo.parentDistrict.name.en
+                          : ''}
                     </span>
                     <h2 className="detail-title">
                       {selectedSubdistrictInfo.item.typeLabel.th}
@@ -911,6 +982,27 @@ export const ControlPanel: React.FC = () => {
                     {t.areaSqKm}
                   </span>
                 </div>
+
+                {selectedSubdistrictInfo.nationalItem && (
+                  <div className="detail-actions-row">
+                    <button
+                      type="button"
+                      className="btn-forge-primary compact-action-btn"
+                      onClick={() =>
+                        void focusSubdistrictFromNational(
+                          selectedSubdistrictInfo.nationalItem!,
+                        )
+                      }
+                    >
+                      <Sparkles size={14} />
+                      <span>
+                        {uiLang === 'th'
+                          ? `เจาะดู${selectedSubdistrictInfo.nationalItem.districtName.th}`
+                          : `Inspect ${selectedSubdistrictInfo.nationalItem.districtName.en}`}
+                      </span>
+                    </button>
+                  </div>
+                )}
               </div>
             ) : (
               <div className="empty-hint-flat">
@@ -955,7 +1047,7 @@ export const ControlPanel: React.FC = () => {
                   ))}
 
                 {scope === 'districts' &&
-                  filteredDistricts.map((d) => (
+                  visibleDistrictRows.map((d) => (
                     <button
                       key={d.code}
                       type="button"
@@ -982,7 +1074,7 @@ export const ControlPanel: React.FC = () => {
                   ))}
 
                 {scope === 'subdistricts' &&
-                  filteredSubdistricts.map((s) => (
+                  visibleSubdistrictRows.map((s) => (
                     <button
                       key={s.code}
                       type="button"
@@ -995,6 +1087,9 @@ export const ControlPanel: React.FC = () => {
                         </span>
                         <span className="area-name-sub">
                           {uiLang === 'th' ? s.name.en : s.name.th}
+                          {'provinceName' in s && s.provinceName
+                            ? ` · ${s.provinceName[uiLang]}`
+                            : ''}
                         </span>
                       </div>
                       {s.postalCodes[0] && (
@@ -1002,6 +1097,22 @@ export const ControlPanel: React.FC = () => {
                       )}
                     </button>
                   ))}
+
+                {!focusedProvinceCode &&
+                  ((scope === 'districts' && filteredDistricts.length > 140) ||
+                    (scope === 'subdistricts' && filteredSubdistricts.length > 120)) && (
+                    <div className="list-truncate-note">
+                      {uiLang === 'th'
+                        ? `พิมพ์คำค้นเพื่อกรองจากทั้งหมด ${(scope === 'districts'
+                            ? filteredDistricts.length
+                            : filteredSubdistricts.length
+                          ).toLocaleString()} รายการ`
+                        : `Type to filter across all ${(scope === 'districts'
+                            ? filteredDistricts.length
+                            : filteredSubdistricts.length
+                          ).toLocaleString()} items`}
+                    </div>
+                  )}
               </div>
             </div>
           </div>
@@ -1214,6 +1325,7 @@ export const ControlPanel: React.FC = () => {
                     recallFoundIds.includes(item.code) ||
                     recallRevealedIds.includes(item.code),
                 )
+                .slice(0, 200)
                 .map((item) => {
                   const isFound = recallFoundIds.includes(item.code);
                   return (

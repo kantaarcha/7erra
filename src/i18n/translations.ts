@@ -9,46 +9,43 @@ export interface TranslationDict {
   usernameLabel: string;
   usernamePlaceholder: string;
   welcomePrefix: string;
-  enterStudioBtn: string;
   countryThailand: string;
   countryLaos: string;
   thAdminSummary: string;
   laAdminSummary: string;
+  goToLaos: string;
+  goToThailand: string;
   launchThailandTitle: string;
   launchThailandDesc: string;
-  launchCentralTitle: string;
-  launchCentralDesc: string;
+  launchAllDistrictsTitle: string;
+  launchAllDistrictsDesc: string;
   launchLaosTitle: string;
   launchLaosDesc: string;
   launchProvinceTitle: string;
   launchProvinceDesc: string;
   thailandTitle: string;
   laosTitle: string;
-  centralTitle: string;
+  allDistrictsTitle: string;
+  allSubdistrictsNationalTitle: string;
   scopeProvinces: string;
   scopeDistricts: string;
   scopeSubdistricts: string;
-  regionAll: string;
-  regionAllLaos: string;
-  regionCentral: string;
   modeExplore: string;
   modeLocate: string;
   modeRecall: string;
   filterAll: string;
-  filterInner: string;
-  filterOuter: string;
   uiLangLabel: string;
   quizLangLabel: string;
   quizLangBoth: string;
   overviewBtn: string;
-  innerZoomBtn: string;
   tilt2d: string;
   tilt3d: string;
   labelsOn: string;
   labelsOff: string;
   heatmapOn: string;
   backToCountry: string;
-  backToProvince: string;
+  backToAllDistricts: string;
+  backToAllSubdistricts: string;
   zoomIntoProvince: string;
   zoomIntoSubdistricts: string;
   practiceThisProvince: string;
@@ -84,10 +81,10 @@ export interface TranslationDict {
   progressRecallLabel: string;
   progressResetAll: string;
   areaSqKm: string;
-  postalCode: string;
   districtsCountLabel: string;
   subdistrictsCountLabel: string;
-  allCentralDistrictsLabel: string;
+  allThailandDistrictsLabel: string;
+  allThailandSubdistrictsLabel: string;
   allSubdistrictsLabel: string;
   allLaosDistrictsLabel: string;
   mobileExpand: string;
@@ -104,10 +101,12 @@ export interface TranslationDict {
   settingStrictDesc: string;
   settingThemeLabel: string;
   aboutTitle: string;
+  aboutTabOverview: string;
+  aboutTabChangelog: string;
   aboutDesc: string;
-  aboutFeaturesTitle: string;
   aboutDataTitle: string;
   aboutFontTitle: string;
+  changelogBtnLabel: string;
   closeBtn: string;
 }
 
@@ -115,72 +114,69 @@ export const translations: Record<Language, TranslationDict> = {
   th: {
     brandName: '7erra',
     brandTagline: 'สตูดิโอแผนที่ 3 มิติเพื่อการท่องจำ',
-    patchLabel: 'Patch 0.3',
+    patchLabel: 'Patch 0.4',
     homeTitle: 'หน้าหลัก',
-    homeSubtitle: 'ฝึกท่องจำภูมิศาสตร์ประเทศไทย (76 จังหวัด และ 1 การปกครองพิเศษ) และประเทศลาว (18 แขวง / นครหลวง) บนแผนที่ 3 มิติ',
+    homeSubtitle: 'ฝึกท่องจำภูมิศาสตร์ประเทศไทย (76 จังหวัด และ 1 การปกครองพิเศษ) และประเทศลาว (17 แขวง และ 1 นครหลวง) บนแผนที่ 3 มิติ',
     usernameLabel: 'ชื่อผู้เล่น (Username)',
     usernamePlaceholder: 'ตั้งชื่อของคุณ เช่น คุณภูมิศาสตร์...',
     welcomePrefix: 'สวัสดี,',
-    enterStudioBtn: 'เข้าสู่แผนที่ 3 มิติ',
     countryThailand: 'ประเทศไทย',
     countryLaos: 'ประเทศลาว',
     thAdminSummary: '76 จังหวัด และ 1 การปกครองพิเศษ',
     laAdminSummary: '17 แขวง และ 1 นครหลวง',
-    launchThailandTitle: 'ประเทศไทย · 6 ภาค',
-    launchThailandDesc: '76 จังหวัด และ 1 การปกครองพิเศษ พร้อมคำขวัญประจำจังหวัด 928 อำเภอ / เขต และ 7,436 ตำบล / แขวง',
-    launchCentralTitle: 'ภาคกลาง · 22 จังหวัด',
-    launchCentralDesc: 'อ้างอิงตามการแบ่ง 6 ภาค พร้อมฝึกจำทั้งรายจังหวัดและรายอำเภอ / เขต ครบ 232 แห่ง',
-    launchLaosTitle: 'ประเทศลาว · 18 แขวง',
-    launchLaosDesc: '17 แขวง และ 1 นครหลวงเวียงจันทน์ แยกตาม 3 ภาค (เหนือ / กลาง / ใต้) พร้อม 148 เมือง',
+    goToLaos: 'ไปยังประเทศลาว →',
+    goToThailand: 'ไปยังประเทศไทย →',
+    launchThailandTitle: 'ประเทศไทย · ผังจังหวัด 6 ภาค',
+    launchThailandDesc: '76 จังหวัด และ 1 การปกครองพิเศษ พร้อมคำขวัญประจำจังหวัดและข้อมูลครบทุกภูมิภาค',
+    launchAllDistrictsTitle: 'ประเทศไทย · ผังอำเภอ / เขตทั้งหมด (928 แห่ง)',
+    launchAllDistrictsDesc: 'แสดงผลผังอำเภอ / เขต ครบทั้ง 77 จังหวัดทั่วประเทศ ไม่จำกัดเฉพาะภาคกลาง',
+    launchLaosTitle: 'ประเทศลาว · 18 แขวง / 148 เมือง',
+    launchLaosDesc: '17 แขวง และ 1 นครหลวงเวียงจันทน์ แยกตาม 3 ภาค (เหนือ / กลาง / ใต้) พร้อมชื่อเมืองภาษาไทย',
     launchProvinceTitle: 'เจาะลึกรายจังหวัด / แขวง',
-    launchProvinceDesc: 'คลิกเลือกจังหวัดหรือแขวงบนแผนที่ เพื่อดูรายชื่อเมือง อำเภอ / เขต และตำบล / แขวงข้างใน',
+    launchProvinceDesc: 'เลือกจังหวัดหรือแขวงเพื่อดูอำเภอ / เขต และตำบล / แขวงข้างในได้ทันที',
     thailandTitle: 'ประเทศไทย',
     laosTitle: 'ประเทศลาว',
-    centralTitle: 'ภาคกลาง (6 ภาค)',
+    allDistrictsTitle: 'ผังอำเภอ / เขตทั่วไทย',
+    allSubdistrictsNationalTitle: 'ผังตำบล / แขวงทั่วไทย',
     scopeProvinces: 'จังหวัด / แขวง',
     scopeDistricts: 'อำเภอ / เขต',
     scopeSubdistricts: 'ตำบล / แขวง',
-    regionAll: 'ทั้งหมด 6 ภาค',
-    regionAllLaos: 'ทั้งหมด 3 ภาค',
-    regionCentral: 'ภาคกลาง (22)',
     modeExplore: 'สำรวจ',
     modeLocate: 'คลิกหา',
     modeRecall: 'พิมพ์ตอบ',
     filterAll: 'ทั้งหมด',
-    filterInner: 'โซนชั้นใน',
-    filterOuter: 'โซนรอบนอก',
     uiLangLabel: 'ภาษาเว็บ',
     quizLangLabel: 'ภาษาคำตอบ',
     quizLangBoth: 'ไทย / ENG',
     overviewBtn: 'ภาพรวม',
-    innerZoomBtn: 'ซูมโซนชั้นใน',
     tilt2d: 'มุมบน 2D',
     tilt3d: 'มุมเอียง 3D',
     labelsOn: 'ป้ายชื่อ',
     labelsOff: 'ซ่อนชื่อ',
     heatmapOn: 'แผนที่ความจำ',
-    backToCountry: 'กลับสู่ระดับประเทศ',
-    backToProvince: 'กลับสู่ระดับอำเภอ / เขต',
+    backToCountry: 'กลับสู่ผังประเทศ',
+    backToAllDistricts: 'ดูผังอำเภอ / เขตทั้งหมด',
+    backToAllSubdistricts: 'ดูผังตำบล / แขวงทั้งหมด',
     zoomIntoProvince: 'เจาะดูอำเภอ / เขตในจังหวัดนี้',
     zoomIntoSubdistricts: 'เจาะดูตำบล / แขวงข้างใน',
     practiceThisProvince: 'ฝึกจำรายอำเภอ / เขตของจังหวัดนี้',
     practiceThisDistrict: 'ฝึกจำตำบล / แขวงในเขตนี้',
     subdistrictListHeader: 'รายชื่อตำบล / แขวงภายในพื้นที่',
-    districtListHeader: 'รายชื่อเมือง / อำเภอภายในแขวง',
+    districtListHeader: 'รายชื่อเมืองภายในแขวง',
     mottoLabel: 'คำขวัญประจำจังหวัด',
     explorePromptTitle: 'เลือกพื้นที่บนแผนที่ 3 มิติ',
-    explorePromptHint: 'แตะหรือคลิกพื้นที่เพื่อดูข้อมูล คำขวัญประจำจังหวัด และรายชื่อพื้นที่ย่อย (โหมดสำรวจจะไม่บันทึกติ๊กถูก)',
+    explorePromptHint: 'แตะหรือคลิกพื้นที่เพื่อดูข้อมูล คำขวัญประจำจังหวัด หรือแตะพื้นที่ประเทศเพื่อนบ้านบนแผนที่เพื่อสลับประเทศได้ทันที',
     searchPlaceholder: 'ค้นหาชื่อจังหวัด / แขวง / อำเภอ / เขต / ตำบล...',
     locatePrompt: 'คลิกหาพื้นที่:',
     locateSubPrompt: 'เล็งและแตะลงบนแท่ง 3 มิติของพื้นที่เป้าหมาย',
-    locateHintPrefix: 'คำใบ้โซน:',
+    locateHintPrefix: 'คำใบ้พื้นที่:',
     locateSkipped: 'ข้ามข้อนี้แล้ว',
     locateCompleted: 'ยอดเยี่ยม! คุณหาครบทุกพื้นที่ในชุดนี้แล้ว',
     locateRestart: 'เล่นรอบใหม่',
     skipBtn: 'ข้าม',
-    hintBtn: 'ใบ้โซน',
-    recallPlaceholderProvince: 'พิมพ์ชื่อจังหวัด / แขวง เช่น เชียงใหม่, Luang Prabang...',
-    recallPlaceholderDistrict: 'พิมพ์ชื่ออำเภอ / เขต / เมือง เช่น พระนคร, Chanthabuly...',
+    hintBtn: 'ใบ้พื้นที่',
+    recallPlaceholderProvince: 'พิมพ์ชื่อจังหวัด / แขวง เช่น เชียงใหม่, หลวงพระบาง...',
+    recallPlaceholderDistrict: 'พิมพ์ชื่ออำเภอ / เขต / เมือง เช่น พระนคร, จันทบุรี...',
     recallPlaceholderSubdistrict: 'พิมพ์ชื่อตำบล / แขวง เช่น สีลม, บางปู...',
     recallSubmit: 'ส่ง',
     recallFoundCount: 'จำได้แล้ว',
@@ -196,10 +192,10 @@ export const translations: Record<Language, TranslationDict> = {
     progressRecallLabel: 'พิมพ์จำได้แล้ว',
     progressResetAll: 'ล้างสถิติทั้งหมด',
     areaSqKm: 'ตร.กม.',
-    postalCode: 'รหัสไปรษณีย์',
     districtsCountLabel: 'อำเภอ / เขต / เมือง',
     subdistrictsCountLabel: 'ตำบล / แขวง',
-    allCentralDistrictsLabel: 'อำเภอ / เขตทั้งหมดในภาคกลาง',
+    allThailandDistrictsLabel: 'ผังอำเภอ / เขตทั้งหมดทั่วไทย (928)',
+    allThailandSubdistrictsLabel: 'ผังตำบล / แขวงทั้งหมดทั่วไทย (7,436)',
     allSubdistrictsLabel: 'ตำบล / แขวงทั้งหมดในจังหวัด',
     allLaosDistrictsLabel: 'เมืองทั้งหมดในประเทศลาว (148 เมือง)',
     mobileExpand: 'เปิดแผงควบคุม',
@@ -215,62 +211,61 @@ export const translations: Record<Language, TranslationDict> = {
     settingStrictLabel: 'ตรวจสะกดคำแบบเข้มงวด',
     settingStrictDesc: 'ปิดเพื่ออนุญาตคำย่อ คำพ้อง และความคลาดเคลื่อนเล็กน้อย',
     settingThemeLabel: 'ธีมแผนที่',
-    aboutTitle: 'เกี่ยวกับ 7erra — Patch 0.3',
-    aboutDesc: 'เว็บแอปสำหรับฝึกท่องจำภูมิศาสตร์ด้วยแผนที่ 3 มิติ ครอบคลุมประเทศไทย 76 จังหวัด และ 1 การปกครองพิเศษ พร้อมคำขวัญประจำจังหวัด รวมถึงประเทศลาว 18 แขวง / นครหลวง และ 148 เมือง',
-    aboutFeaturesTitle: 'สิ่งที่ปรับปรุงใน Patch 0.3',
+    aboutTitle: 'เกี่ยวกับ 7erra & บันทึกการอัปเดต',
+    aboutTabOverview: 'ภาพรวม & ข้อมูล',
+    aboutTabChangelog: 'บันทึกการอัปเดต (0.0 – 0.4)',
+    aboutDesc: 'เว็บแอปสำหรับฝึกท่องจำภูมิศาสตร์ด้วยแผนที่ 3 มิติ ครอบคลุมประเทศไทย 76 จังหวัด และ 1 การปกครองพิเศษ (928 อำเภอ / เขต, 7,436 ตำบล / แขวง) และประเทศลาว (17 แขวง และ 1 นครหลวง, 148 เมือง)',
     aboutDataTitle: 'แหล่งข้อมูลขอบเขตพื้นที่',
     aboutFontTitle: 'แบบอักษร (Typography)',
+    changelogBtnLabel: 'อัปเดต (0.0 – 0.4)',
     closeBtn: 'ปิดหน้าต่าง',
   },
   en: {
     brandName: '7erra',
     brandTagline: '3D Cartographic Memory Studio',
-    patchLabel: 'Patch 0.3',
+    patchLabel: 'Patch 0.4',
     homeTitle: 'Home',
-    homeSubtitle: 'Master Thailand (76 Provinces & 1 Special Admin) and Laos (18 Provinces / Prefecture) on an interactive 3D map.',
+    homeSubtitle: 'Master Thailand (76 Provinces & 1 Special Admin) and Laos (17 Provinces & 1 Prefecture) on an interactive 3D map.',
     usernameLabel: 'Player Username',
     usernamePlaceholder: 'Enter username e.g. คุณภูมิศาสตร์...',
     welcomePrefix: 'Welcome,',
-    enterStudioBtn: 'Open 3D Map Studio',
     countryThailand: 'Thailand',
     countryLaos: 'Laos',
     thAdminSummary: '76 Provinces & 1 Special Admin',
     laAdminSummary: '17 Provinces & 1 Prefecture',
-    launchThailandTitle: 'Thailand · 6 Regions',
-    launchThailandDesc: '76 Provinces & 1 Special Admin with official mottos, 928 districts, and 7,436 subdistricts.',
-    launchCentralTitle: 'Central Region · 22 Provinces',
-    launchCentralDesc: 'Official 6-region classification — study all 22 Central provinces and 232 districts.',
-    launchLaosTitle: 'Laos · 18 Provinces',
-    launchLaosDesc: '17 Provinces & Vientiane Prefecture across 3 regions (North / Central / South) and 148 districts.',
+    goToLaos: 'Go to Laos →',
+    goToThailand: 'Go to Thailand →',
+    launchThailandTitle: 'Thailand · 6 Regions Overview',
+    launchThailandDesc: '76 Provinces & 1 Special Admin with official provincial mottos across 6 regions.',
+    launchAllDistrictsTitle: 'Thailand · Full Districts Layout (928)',
+    launchAllDistrictsDesc: 'View all 928 districts nationwide across all 77 provinces without limiting to Central.',
+    launchLaosTitle: 'Laos · 18 Provinces / 148 Districts',
+    launchLaosDesc: '17 Provinces & Vientiane Prefecture across 3 regions (North / Central / South) with Thai transcriptions.',
     launchProvinceTitle: 'Province / Division Drill-Down',
-    launchProvinceDesc: 'Select any province on the map to inspect its districts, subdistricts, and official motto.',
+    launchProvinceDesc: 'Pick any province to explore or quiz its districts and subdistricts inside.',
     thailandTitle: 'Thailand',
     laosTitle: 'Laos',
-    centralTitle: 'Central Region (6-Region)',
+    allDistrictsTitle: 'All Thailand Districts',
+    allSubdistrictsNationalTitle: 'All Thailand Subdistricts',
     scopeProvinces: 'Provinces',
     scopeDistricts: 'Districts',
     scopeSubdistricts: 'Subdistricts',
-    regionAll: 'All 6 Regions',
-    regionAllLaos: 'All 3 Regions',
-    regionCentral: 'Central (22)',
     modeExplore: 'Explore',
     modeLocate: 'Locate',
     modeRecall: 'Recall',
     filterAll: 'All',
-    filterInner: 'Inner Core',
-    filterOuter: 'Outer Ring',
     uiLangLabel: 'UI Lang',
     quizLangLabel: 'Quiz Lang',
     quizLangBoth: 'TH / EN',
     overviewBtn: 'Overview',
-    innerZoomBtn: 'Inner Core',
     tilt2d: 'Top-Down',
     tilt3d: '3D Tilt',
     labelsOn: 'Labels',
     labelsOff: 'No Labels',
     heatmapOn: 'Memory Map',
     backToCountry: 'Back to Country',
-    backToProvince: 'Back to Districts',
+    backToAllDistricts: 'All Districts Layout',
+    backToAllSubdistricts: 'All Subdistricts Layout',
     zoomIntoProvince: 'Inspect Districts in Province',
     zoomIntoSubdistricts: 'Inspect Subdistricts Inside',
     practiceThisProvince: 'Quiz Districts in This Province',
@@ -279,18 +274,18 @@ export const translations: Record<Language, TranslationDict> = {
     districtListHeader: 'Districts inside this province',
     mottoLabel: 'Provincial Motto',
     explorePromptTitle: 'Select a 3D Block on the Map',
-    explorePromptHint: 'Tap any province, district, or subdistrict to view its motto and child divisions (Explore does not log checkmarks).',
+    explorePromptHint: 'Tap any territory for details and its motto, or click the neighboring country right on the 3D map to switch.',
     searchPlaceholder: 'Search province / district / subdistrict...',
     locatePrompt: 'Locate on map:',
     locateSubPrompt: 'Tap the matching 3D polygon block',
-    locateHintPrefix: 'Zone hint:',
+    locateHintPrefix: 'Area hint:',
     locateSkipped: 'Skipped',
     locateCompleted: 'Well done! You located every area in this set.',
     locateRestart: 'Play Again',
     skipBtn: 'Skip',
     hintBtn: 'Hint',
-    recallPlaceholderProvince: 'Type province e.g. Chiang Mai, Luang Prabang...',
-    recallPlaceholderDistrict: 'Type district e.g. Phra Nakhon, Chanthabuly...',
+    recallPlaceholderProvince: 'Type province e.g. Chiang Mai, หลวงพระบาง...',
+    recallPlaceholderDistrict: 'Type district e.g. Phra Nakhon, จันทบุรี...',
     recallPlaceholderSubdistrict: 'Type subdistrict e.g. Silom, บางปู...',
     recallSubmit: 'Check',
     recallFoundCount: 'Recalled',
@@ -306,10 +301,10 @@ export const translations: Record<Language, TranslationDict> = {
     progressRecallLabel: 'Recalled',
     progressResetAll: 'Reset All Progress',
     areaSqKm: 'km²',
-    postalCode: 'Postal Code',
     districtsCountLabel: 'Districts',
     subdistrictsCountLabel: 'Subdistricts',
-    allCentralDistrictsLabel: 'All Central Region Districts',
+    allThailandDistrictsLabel: 'All Thailand Districts Layout (928)',
+    allThailandSubdistrictsLabel: 'All Thailand Subdistricts Layout (7,436)',
     allSubdistrictsLabel: 'All Subdistricts in Province',
     allLaosDistrictsLabel: 'All Laos Districts (148)',
     mobileExpand: 'Controls & List',
@@ -325,11 +320,13 @@ export const translations: Record<Language, TranslationDict> = {
     settingStrictLabel: 'Strict Spelling Check',
     settingStrictDesc: 'Turn off to accept aliases, romanization variants, and minor typos',
     settingThemeLabel: 'Map Theme',
-    aboutTitle: 'About 7erra — Patch 0.3',
-    aboutDesc: 'A custom 3D interactive geography studio covering Thailand (76 Provinces & 1 Special Admin with official mottos) and Laos (17 Provinces & 1 Prefecture, 148 districts).',
-    aboutFeaturesTitle: 'New in Patch 0.3',
+    aboutTitle: 'About 7erra & Update Notes',
+    aboutTabOverview: 'Overview & Sources',
+    aboutTabChangelog: 'Patch Notes (0.0 – 0.4)',
+    aboutDesc: 'A custom 3D interactive geography studio covering Thailand (76 Provinces & 1 Special Admin, 928 districts, 7,436 subdistricts) and Laos (17 Provinces & 1 Prefecture, 148 districts).',
     aboutDataTitle: 'Boundary Data Attribution',
     aboutFontTitle: 'Typography',
+    changelogBtnLabel: 'Notes (0.0 – 0.4)',
     closeBtn: 'Close',
   },
 };

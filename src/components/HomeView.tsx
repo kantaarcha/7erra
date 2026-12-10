@@ -2,10 +2,15 @@ import React from 'react';
 import {
   ArrowRight,
   BarChart3,
+  ChevronDown,
   Compass,
   Globe,
+  History,
+  Layers,
   MapPin,
+  Navigation,
   Settings,
+  Sparkles,
   User,
 } from 'lucide-react';
 import { useTerraStore } from '../store/useTerraStore';
@@ -21,11 +26,12 @@ export const HomeView: React.FC = () => {
     laosData,
     setUsername,
     enterThailandOverview,
+    enterAllDistricts,
     enterLaosOverview,
-    enterCentralDistricts,
     enterProvince,
     setSettingsOpen,
     setProgressOpen,
+    openChangelog,
     setUiLang,
   } = useTerraStore();
 
@@ -36,6 +42,31 @@ export const HomeView: React.FC = () => {
 
   return (
     <div className="home-overlay">
+      {/* Animated Cartographic Motion Flow Layer */}
+      <div className="home-motion-layer" aria-hidden="true">
+        <div className="flow-orb orb-1" />
+        <div className="flow-orb orb-2" />
+        <div className="flow-orb orb-3" />
+        <div className="float-icon fi-1">
+          <Compass size={34} />
+        </div>
+        <div className="float-icon fi-2">
+          <MapPin size={28} />
+        </div>
+        <div className="float-icon fi-3">
+          <Globe size={38} />
+        </div>
+        <div className="float-icon fi-4">
+          <Navigation size={26} />
+        </div>
+        <div className="float-icon fi-5">
+          <Layers size={30} />
+        </div>
+        <div className="float-icon fi-6">
+          <Sparkles size={24} />
+        </div>
+      </div>
+
       <div className="home-card">
         <div className="home-top-row">
           <div className="home-brand">
@@ -43,7 +74,13 @@ export const HomeView: React.FC = () => {
             <div>
               <div className="brand-title-row">
                 <h1 className="home-title">{t.brandName}</h1>
-                <span className="patch-tag">{t.patchLabel}</span>
+                <button
+                  type="button"
+                  className="patch-tag clickable"
+                  onClick={openChangelog}
+                >
+                  {t.patchLabel}
+                </button>
               </div>
               <p className="home-tagline">{t.brandTagline}</p>
             </div>
@@ -66,6 +103,16 @@ export const HomeView: React.FC = () => {
                 EN
               </button>
             </div>
+
+            <button
+              type="button"
+              className="icon-btn"
+              onClick={openChangelog}
+              title={t.changelogBtnLabel}
+              aria-label={t.changelogBtnLabel}
+            >
+              <History size={16} />
+            </button>
 
             <button
               type="button"
@@ -135,14 +182,14 @@ export const HomeView: React.FC = () => {
           <button
             type="button"
             className="launch-card"
-            onClick={() => enterCentralDistricts()}
+            onClick={() => enterAllDistricts('all')}
           >
             <div className="launch-icon forge">
               <Compass size={20} />
             </div>
             <div className="launch-body">
-              <h3>{t.launchCentralTitle}</h3>
-              <p>{t.launchCentralDesc}</p>
+              <h3>{t.launchAllDistrictsTitle}</h3>
+              <p>{t.launchAllDistrictsDesc}</p>
             </div>
             <ArrowRight size={16} className="launch-arrow" />
           </button>
@@ -191,8 +238,10 @@ export const HomeView: React.FC = () => {
                 >
                   {uiLang === 'th' ? 'นครหลวงเวียงจันทน์ (9 เมือง)' : 'Vientiane Pref. (9)'}
                 </button>
+              </div>
+              <div className="select-wrap home-select-wrap">
                 <select
-                  className="home-prov-select"
+                  className="clean-select home-prov-select"
                   defaultValue=""
                   onChange={(e) => {
                     if (e.target.value) {
@@ -225,6 +274,7 @@ export const HomeView: React.FC = () => {
                     ))}
                   </optgroup>
                 </select>
+                <ChevronDown size={15} className="select-chevron" />
               </div>
             </div>
           </div>
@@ -235,6 +285,14 @@ export const HomeView: React.FC = () => {
             {t.countryThailand}: <strong>{t.thAdminSummary}</strong> ·{' '}
             {t.countryLaos}: <strong>{t.laAdminSummary}</strong>
           </span>
+          <button
+            type="button"
+            className="changelog-link-btn"
+            onClick={openChangelog}
+          >
+            <History size={13} />
+            <span>{t.changelogBtnLabel}</span>
+          </button>
         </div>
       </div>
     </div>

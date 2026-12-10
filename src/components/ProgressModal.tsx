@@ -56,8 +56,8 @@ export const ProgressModal: React.FC = () => {
   }
 
   const thProg = getRec('th-provinces');
-  const centralProvProg = getRec('th-region-2-provinces');
-  const centralDistProg = getRec('th-central-districts');
+  const thAllDistProg = getRec('th-all-districts');
+  const thAllSubProg = getRec('th-all-subdistricts');
   const laProg = getRec('la-provinces');
   const laDistProg = getRec('la-districts');
 
@@ -113,8 +113,8 @@ export const ProgressModal: React.FC = () => {
               <div className="prog-level-flat">
                 <h4>
                   {uiLang === 'th'
-                    ? 'ทั้งประเทศ (76 + 1)'
-                    : 'National (76 + 1)'}
+                    ? 'จังหวัดทั่วไทย (76 + 1)'
+                    : 'National Provinces (76 + 1)'}
                 </h4>
                 {renderBarRow(t.progressLocateLabel, thProg.locateDone.length, 77, 'amber')}
                 {renderBarRow(t.progressRecallLabel, thProg.recallDone.length, 77, 'emerald')}
@@ -122,21 +122,23 @@ export const ProgressModal: React.FC = () => {
 
               <div className="prog-level-flat">
                 <h4>
-                  {uiLang === 'th' ? 'ภาคกลาง (22 จังหวัด)' : 'Central (22 Provinces)'}
+                  {uiLang === 'th'
+                    ? 'อำเภอ / เขตทั่วไทย (928)'
+                    : 'All Districts (928)'}
                 </h4>
-                {renderBarRow(t.progressLocateLabel, centralProvProg.locateDone.length, 22, 'amber')}
-                {renderBarRow(t.progressRecallLabel, centralProvProg.recallDone.length, 22, 'emerald')}
+                {renderBarRow(t.progressLocateLabel, thAllDistProg.locateDone.length, 928, 'amber')}
+                {renderBarRow(t.progressRecallLabel, thAllDistProg.recallDone.length, 928, 'emerald')}
               </div>
             </div>
 
             <div className="prog-level-flat">
               <h4>
                 {uiLang === 'th'
-                  ? 'อำเภอ / เขตทั้งหมดในภาคกลาง (232)'
-                  : 'All Central Districts (232)'}
+                  ? 'ตำบล / แขวงทั่วไทย (7,436)'
+                  : 'All Subdistricts (7,436)'}
               </h4>
-              {renderBarRow(t.progressLocateLabel, centralDistProg.locateDone.length, 232, 'amber')}
-              {renderBarRow(t.progressRecallLabel, centralDistProg.recallDone.length, 232, 'emerald')}
+              {renderBarRow(t.progressLocateLabel, thAllSubProg.locateDone.length, 7436, 'amber')}
+              {renderBarRow(t.progressRecallLabel, thAllSubProg.recallDone.length, 7436, 'emerald')}
             </div>
           </div>
 
@@ -152,7 +154,9 @@ export const ProgressModal: React.FC = () => {
                 }}
               >
                 <strong>{t.laosTitle}</strong>
-                <span className="prog-prov-sub">{t.laAdminSummary} · 148 {t.districtsCountLabel}</span>
+                <span className="prog-prov-sub">
+                  {t.laAdminSummary} · 148 {t.districtsCountLabel}
+                </span>
               </button>
             </div>
 

@@ -13,7 +13,7 @@ import os
 from collections import defaultdict
 
 from thai_mottos import THAI_PROVINCIAL_MOTTOS
-from laos_meta import LAOS_PROVINCES_META
+from laos_meta import LAOS_PROVINCES_META, LAOS_DISTRICTS_TH
 
 GEO_DIR = os.environ.get(
     "GEO_SRC_DIR",
@@ -418,7 +418,7 @@ def build_laos():
             "geometry": geom,
         })
 
-    # Match 148 districts to parent provinces
+    # Match 148 districts to parent provinces & attach accurate Thai translations
     districts_out = []
     dist_counts = defaultdict(int)
     for idx, ft in enumerate(a2["features"]):
@@ -438,19 +438,22 @@ def build_laos():
         pcode = parent["code"]
         dist_counts[pcode] += 1
         dcode = f"{pcode}-{idx + 1:03d}"
+        th_name = LAOS_DISTRICTS_TH.get((pcode, d_name))
+        if not th_name:
+            raise RuntimeError(f"Missing Thai translation for Laos district {(pcode, d_name)}")
         districts_out.append({
             "id": dcode,
             "code": dcode,
             "countryCode": "LA",
             "adminLevel": 2,
             "parentId": pcode,
+            "regionCode": parent["regionCode"],
             "provinceName": parent["name"],
             "typeLabel": {"th": "เมือง", "en": "District"},
-            "name": {"th": d_name, "en": d_name},
-            "aliases": build_aliases(d_name, d_name, ["เมือง"], ["muang", "district"]),
+            "name": {"th": th_name, "en": d_name},
+            "aliases": build_aliases(th_name, d_name, ["เมือง"], ["muang", "district"]),
             "centroid": d_cent,
             "areaSqKm": d_area,
-            "isInnerCore": pcode == "LA-VT",
             "subdistrictCount": 0,
             "geometry": d_geom,
         })
@@ -527,13 +530,10 @@ def main():
     for item in s_meta_raw:
         s_meta_by_prov[str(item["province_code"])].append(item)
 
-    bkk_inner_codes = {
-        "1001", "1002", "1004", "1007", "1008", "1013", "1014",
-        "1015", "1016", "1017", "1018", "1026", "1028", "1037",
-    }
-
     provinces_out = []
-    central_districts_out = []
+    all_districts_out = []
+    all_subdistricts_out = []
+    all_subdistrict_shapes_out = []
 
     for ft in sorted(p_raw["features"], key=lambda x: x["properties"]["code"]):
         pcode = ft["properties"]["code"]
@@ -585,6 +585,7 @@ def main():
             }
         )
 
+        dist_lookup = {}
         prov_districts = []
         for dft in prov_d_feats:
             dprops = dft["properties"]
@@ -605,24 +606,21 @@ def main():
                 "countryCode": "TH",
                 "adminLevel": 2,
                 "parentId": pcode,
+                "regionCode": reg["code"],
                 "provinceName": {"th": name_th, "en": name_en},
                 "typeLabel": d_type,
                 "name": {"th": clean_dth, "en": clean_den},
                 "aliases": build_aliases(clean_dth, clean_den, ["เขต", "อำเภอ", "อ."], ["khet", "amphoe", "district"]),
                 "centroid": d_centroid,
                 "areaSqKm": d_area,
-                "isInnerCore": (
-                    (dcode in bkk_inner_codes or d_area < 12.0) if is_bkk
-                    else (dcode.endswith("01") or d_area < 80.0)
-                ),
                 "subdistrictCount": len(sub_by_dist[dcode]),
                 "geometry": d_geom,
             }
             prov_districts.append(d_obj)
+            dist_lookup[dcode] = {"th": clean_dth, "en": clean_den}
 
-            if reg["code"] == "2":
-                c_geom = simplify_geom(dft["geometry"], 0.0018)
-                central_districts_out.append({**d_obj, "geometry": c_geom})
+            nat_geom = simplify_geom(dft["geometry"], 0.004)
+            all_districts_out.append({**d_obj, "geometry": nat_geom})
 
         subdistrict_shapes = []
         code_to_shape = {}
@@ -651,6 +649,18 @@ def main():
                             "geometry": sub_geom,
                         }
                     )
+                    all_subdistrict_shapes_out.append(
+                        {
+                            "shapeId": shape_id,
+                            "provinceCode": pcode,
+                            "regionCode": reg["code"],
+                            "districtCode": dcode,
+                            "codes": [sub_code],
+                            "centroid": scentroid,
+                            "areaSqKm": sarea,
+                            "geometry": simplify_geom(sub_geom, 0.0045),
+                        }
+                    )
                     code_to_shape[sub_code] = shape_id
             else:
                 shape_id = f"shape-{dcode}-{shape_idx:03d}"
@@ -667,6 +677,18 @@ def main():
                         "geometry": s_geom,
                     }
                 )
+                all_subdistrict_shapes_out.append(
+                    {
+                        "shapeId": shape_id,
+                        "provinceCode": pcode,
+                        "regionCode": reg["code"],
+                        "districtCode": dcode,
+                        "codes": codes,
+                        "centroid": scentroid,
+                        "areaSqKm": sarea,
+                        "geometry": simplify_geom(sft["geometry"], 0.0045),
+                    }
+                )
                 for c in codes:
                     code_to_shape[c] = shape_id
 
@@ -675,18 +697,26 @@ def main():
             scode = sm["code"]
             clean_sth = sm["name_th"].strip()
             clean_sen = sm["name_en"].strip()
-            subdistricts.append(
+            s_obj = {
+                "id": scode,
+                "code": scode,
+                "countryCode": "TH",
+                "adminLevel": 3,
+                "districtCode": sm["district_code"],
+                "typeLabel": s_type,
+                "name": {"th": clean_sth, "en": clean_sen},
+                "aliases": build_aliases(clean_sth, clean_sen, ["แขวง", "ตำบล", "ต."], ["khwaeng", "tambon", "subdistrict"]),
+                "postalCodes": sm.get("postal_codes", []),
+                "shapeId": code_to_shape[scode],
+            }
+            subdistricts.append(s_obj)
+            all_subdistricts_out.append(
                 {
-                    "id": scode,
-                    "code": scode,
-                    "countryCode": "TH",
-                    "adminLevel": 3,
-                    "districtCode": sm["district_code"],
-                    "typeLabel": s_type,
-                    "name": {"th": clean_sth, "en": clean_sen},
-                    "aliases": build_aliases(clean_sth, clean_sen, ["แขวง", "ตำบล", "ต."], ["khwaeng", "tambon", "subdistrict"]),
-                    "postalCodes": sm.get("postal_codes", []),
-                    "shapeId": code_to_shape[scode],
+                    **s_obj,
+                    "provinceCode": pcode,
+                    "regionCode": reg["code"],
+                    "provinceName": {"th": name_th, "en": name_en},
+                    "districtName": dist_lookup.get(sm["district_code"], {"th": "", "en": ""}),
                 }
             )
 
@@ -731,20 +761,42 @@ def main():
     with open(os.path.join(DATA_DIR, "th-provinces.json"), "w", encoding="utf-8") as f:
         json.dump(th_provinces_bundle, f, ensure_ascii=False, separators=(",", ":"))
 
-    central_bundle = {
+    all_districts_bundle = {
         "meta": {
-            "regionCode": "2",
-            "name": {"th": "ภาคกลาง", "en": "Central Thailand"},
-            "provinceCount": 22,
-            "districtCount": len(central_districts_out),
+            "countryCode": "TH",
+            "name": {"th": "ประเทศไทย (อำเภอ / เขตทั้งหมด)", "en": "Thailand (All Districts)"},
+            "provinceCount": len(provinces_out),
+            "districtCount": len(all_districts_out),
         },
-        "districts": central_districts_out,
+        "districts": all_districts_out,
     }
-    with open(os.path.join(DATA_DIR, "th-central-districts.json"), "w", encoding="utf-8") as f:
-        json.dump(central_bundle, f, ensure_ascii=False, separators=(",", ":"))
+    with open(os.path.join(DATA_DIR, "th-all-districts.json"), "w", encoding="utf-8") as f:
+        json.dump(all_districts_bundle, f, ensure_ascii=False, separators=(",", ":"))
+
+    all_subdistricts_bundle = {
+        "meta": {
+            "countryCode": "TH",
+            "name": {"th": "ประเทศไทย (ตำบล / แขวงทั้งหมด)", "en": "Thailand (All Subdistricts)"},
+            "provinceCount": len(provinces_out),
+            "subdistrictCount": len(all_subdistricts_out),
+            "shapeCount": len(all_subdistrict_shapes_out),
+        },
+        "subdistricts": all_subdistricts_out,
+        "shapes": all_subdistrict_shapes_out,
+    }
+    with open(os.path.join(DATA_DIR, "th-all-subdistricts.json"), "w", encoding="utf-8") as f:
+        json.dump(all_subdistricts_bundle, f, ensure_ascii=False, separators=(",", ":"))
+
+    central_legacy = os.path.join(DATA_DIR, "th-central-districts.json")
+    if os.path.exists(central_legacy):
+        os.remove(central_legacy)
 
     p_kb = os.path.getsize(os.path.join(DATA_DIR, "th-provinces.json")) / 1024.0
-    print(f"Built th-provinces.json: {len(provinces_out)} units (76+1), 6 regions, mottos attached, no rivers ({p_kb:.1f} KB)")
+    d_kb = os.path.getsize(os.path.join(DATA_DIR, "th-all-districts.json")) / 1024.0
+    s_kb = os.path.getsize(os.path.join(DATA_DIR, "th-all-subdistricts.json")) / 1024.0
+    print(f"Built th-provinces.json: {len(provinces_out)} units ({p_kb:.1f} KB)")
+    print(f"Built th-all-districts.json: {len(all_districts_out)} districts ({d_kb:.1f} KB)")
+    print(f"Built th-all-subdistricts.json: {len(all_subdistricts_out)} subdistricts ({s_kb:.1f} KB)")
 
     build_laos()
 

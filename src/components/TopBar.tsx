@@ -23,12 +23,12 @@ export const TopBar: React.FC = () => {
     focusedProvinceCode,
     activeProvince,
     setShowHome,
-    setCountry,
     setUiLang,
     toggleTheme,
     increaseFontScale,
     decreaseFontScale,
     setScope,
+    openChangelog,
     setAboutOpen,
     setProgressOpen,
     setSettingsOpen,
@@ -40,10 +40,14 @@ export const TopBar: React.FC = () => {
     focusedProvinceCode && activeProvince
       ? activeProvince.meta.name[uiLang]
       : country === 'LA'
-        ? `${t.countryLaos} · ${t.laAdminSummary}`
+        ? scope === 'districts'
+          ? `${t.countryLaos} · 148 ${t.districtsCountLabel}`
+          : `${t.countryLaos} · ${t.laAdminSummary}`
         : scope === 'districts'
-          ? t.centralTitle
-          : `${t.countryThailand} · ${t.thAdminSummary}`;
+          ? t.allDistrictsTitle
+          : scope === 'subdistricts'
+            ? t.allSubdistrictsNationalTitle
+            : `${t.countryThailand} · ${t.thAdminSummary}`;
 
   return (
     <header className="topbar">
@@ -59,29 +63,19 @@ export const TopBar: React.FC = () => {
           <div className="brand-text">
             <div className="brand-title-row">
               <h1 className="brand-title">{t.brandName}</h1>
-              <span className="patch-tag">{t.patchLabel}</span>
+              <span
+                className="patch-tag clickable"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  openChangelog();
+                }}
+              >
+                {t.patchLabel}
+              </span>
             </div>
             <p className="brand-subtitle">{contextLabel}</p>
           </div>
         </button>
-
-        {/* Country Switcher: Thailand (76+1) | Laos (18) */}
-        <div className="province-switch" role="group" aria-label="Country Context">
-          <button
-            type="button"
-            className={`prov-btn ${country === 'TH' ? 'active' : ''}`}
-            onClick={() => setCountry('TH', 'all')}
-          >
-            {uiLang === 'th' ? 'ไทย' : 'TH'}
-          </button>
-          <button
-            type="button"
-            className={`prov-btn ${country === 'LA' ? 'active' : ''}`}
-            onClick={() => setCountry('LA', 'all')}
-          >
-            {uiLang === 'th' ? 'ลาว' : 'LA'}
-          </button>
-        </div>
       </div>
 
       <div className="topbar-right">

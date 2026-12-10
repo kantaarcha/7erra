@@ -1,15 +1,17 @@
 import React, { useEffect, useMemo, useRef } from 'react';
 import * as THREE from 'three';
+import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { Canvas, useFrame, useThree, type ThreeEvent } from '@react-three/fiber';
 import { Html, OrbitControls } from '@react-three/drei';
 import type { OrbitControls as OrbitControlsImpl } from 'three-stdlib';
 import {
   getActiveDistrictList,
   getActiveProvinceList,
+  getActiveSubdistrictList,
   useTerraStore,
 } from '../store/useTerraStore';
 import { buildExtrudedGeo, projectToWorld } from '../utils/geoTo3d';
-import type { GeoPolygonGeometry } from '../types/geo';
+import type { GeoPolygonGeometry, ProvinceItem, RegionFilter } from '../types/geo';
 
 interface BlockVisualProps {
   id: string;
@@ -172,6 +174,333 @@ const MapBlock: React.FC<BlockVisualProps> = React.memo(
 
 MapBlock.displayName = 'MapBlock';
 
+export interface MergedLayerItem {
+  id: string;
+  regionCode?: string;
+  geometry: GeoPolygonGeometry;
+}
+
+interface MergedMapLayerProps {
+  items: MergedLayerItem[];
+  unitH: number;
+  regionFilter: RegionFilter;
+  regionColors: Record<string, string>;
+  dimColor: string;
+  borderColor: string;
+  onSelect: (id: string) => void;
+  onHover: (id: string | null) => void;
+}
+
+const MergedMapLayer: React.FC<MergedMapLayerProps> = React.memo(
+  ({
+    items,
+    unitH,
+    regionFilter,
+    regionColors,
+    dimColor,
+    borderColor,
+    onSelect,
+    onHover,
+  }) => {
+    const downPos = useRef<[number, number] | null>(null);
+
+    const { mergedMeshGeo, mergedBorderGeo, triRanges, vertMeta } = useMemo(() => {
+      const meshParts: THREE.BufferGeometry[] = [];
+      const borderParts: THREE.BufferGeometry[] = [];
+      const ranges: { start: number; end: number; id: string }[] = [];
+      const vMeta: {
+        start: number;
+        end: number;
+        regionCode: string;
+        alt: boolean;
+      }[] = [];
+
+      let triCursor = 0;
+      let vertCursor = 0;
+
+      for (let i = 0; i < items.length; i++) {
+        const item = items[i];
+        const { extrudeGeometry, borderGeometry } = buildExtrudedGeo(item.geometry);
+        const h = unitH * (0.85 + (i % 3) * 0.06);
+        extrudeGeometry.scale(1, 1, h);
+        borderGeometry.scale(1, 1, h);
+
+        const vertCount = extrudeGeometry.getAttribute('position').count;
+        const triCount = vertCount / 3;
+
+        meshParts.push(extrudeGeometry);
+        borderParts.push(borderGeometry);
+        ranges.push({ start: triCursor, end: triCursor + triCount, id: item.id });
+        vMeta.push({
+          start: vertCursor,
+          end: vertCursor + vertCount,
+          regionCode: item.regionCode ?? '2',
+          alt: i % 2 === 0,
+        });
+
+        triCursor += triCount;
+        vertCursor += vertCount;
+      }
+
+      const mergedM =
+        meshParts.length > 0 ? mergeGeometries(meshParts, false) : new THREE.BufferGeometry();
+      const mergedB =
+        borderParts.length > 0 ? mergeGeometries(borderParts, false) : new THREE.BufferGeometry();
+
+      for (const g of meshParts) g.dispose();
+      for (const g of borderParts) g.dispose();
+
+      if (mergedM && mergedM.getAttribute('position')) {
+        const totalVerts = mergedM.getAttribute('position').count;
+        mergedM.setAttribute(
+          'color',
+          new THREE.BufferAttribute(new Float32Array(totalVerts * 3), 3),
+        );
+      }
+
+      return {
+        mergedMeshGeo: mergedM,
+        mergedBorderGeo: mergedB,
+        triRanges: ranges,
+        vertMeta: vMeta,
+      };
+    }, [items, unitH]);
+
+    useEffect(() => {
+      return () => {
+        mergedMeshGeo?.dispose();
+        mergedBorderGeo?.dispose();
+      };
+    }, [mergedMeshGeo, mergedBorderGeo]);
+
+    useEffect(() => {
+      if (!mergedMeshGeo) return;
+      const colorAttr = mergedMeshGeo.getAttribute('color') as
+        | THREE.BufferAttribute
+        | undefined;
+      if (!colorAttr) return;
+
+      const arr = colorAttr.array as Float32Array;
+      const tmp = new THREE.Color();
+      const dimC = new THREE.Color(dimColor);
+      const regionObjMap: Record<string, THREE.Color> = {};
+      for (const [k, hex] of Object.entries(regionColors)) {
+        regionObjMap[k] = new THREE.Color(hex);
+      }
+
+      for (const vm of vertMeta) {
+        const inFilter = regionFilter === 'all' || vm.regionCode === regionFilter;
+        const base = regionObjMap[vm.regionCode] ?? dimC;
+        if (inFilter) {
+          tmp.copy(base);
+          if (vm.alt) tmp.offsetHSL(0, 0, 0.025);
+        } else {
+          tmp.copy(dimC);
+        }
+        for (let v = vm.start; v < vm.end; v++) {
+          const baseIdx = v * 3;
+          arr[baseIdx] = tmp.r;
+          arr[baseIdx + 1] = tmp.g;
+          arr[baseIdx + 2] = tmp.b;
+        }
+      }
+      colorAttr.needsUpdate = true;
+    }, [mergedMeshGeo, vertMeta, regionFilter, regionColors, dimColor]);
+
+    const findIdFromFace = (faceIndex: number | null | undefined): string | null => {
+      if (faceIndex === undefined || faceIndex === null || faceIndex < 0) return null;
+      let lo = 0;
+      let hi = triRanges.length - 1;
+      while (lo <= hi) {
+        const mid = (lo + hi) >> 1;
+        const r = triRanges[mid];
+        if (faceIndex < r.start) hi = mid - 1;
+        else if (faceIndex >= r.end) lo = mid + 1;
+        else return r.id;
+      }
+      return null;
+    };
+
+    if (!mergedMeshGeo || !mergedBorderGeo) return null;
+
+    return (
+      <group rotation={[-Math.PI / 2, 0, 0]}>
+        <mesh
+          geometry={mergedMeshGeo}
+          onPointerDown={(e) => {
+            e.stopPropagation();
+            downPos.current = [e.clientX, e.clientY];
+          }}
+          onClick={(e) => {
+            e.stopPropagation();
+            if (e.button !== 0) return;
+            if (downPos.current) {
+              const dist = Math.hypot(
+                e.clientX - downPos.current[0],
+                e.clientY - downPos.current[1],
+              );
+              if (dist > 7) return;
+            }
+            const id = findIdFromFace(e.faceIndex);
+            if (id) onSelect(id);
+          }}
+          onPointerMove={(e) => {
+            e.stopPropagation();
+            const id = findIdFromFace(e.faceIndex);
+            document.body.style.cursor = id ? 'pointer' : 'auto';
+            onHover(id);
+          }}
+          onPointerOut={(e) => {
+            e.stopPropagation();
+            document.body.style.cursor = 'auto';
+            onHover(null);
+          }}
+        >
+          <meshStandardMaterial vertexColors roughness={0.54} metalness={0.08} />
+        </mesh>
+        <lineSegments geometry={mergedBorderGeo}>
+          <lineBasicMaterial color={borderColor} transparent opacity={0.45} />
+        </lineSegments>
+      </group>
+    );
+  },
+);
+
+MergedMapLayer.displayName = 'MergedMapLayer';
+
+interface NeighborCountryLayerProps {
+  provinces: ProvinceItem[];
+  countryCode: 'TH' | 'LA';
+  label: string;
+  anchorLonLat: [number, number];
+  unitH: number;
+  theme: 'dark' | 'light';
+  isHovered: boolean;
+  onHover: (hovered: boolean) => void;
+  onActivate: () => void;
+}
+
+const NeighborCountryLayer: React.FC<NeighborCountryLayerProps> = React.memo(
+  ({
+    provinces,
+    label,
+    anchorLonLat,
+    unitH,
+    theme,
+    isHovered,
+    onHover,
+    onActivate,
+  }) => {
+    const downPos = useRef<[number, number] | null>(null);
+
+    const { mergedMeshGeo, mergedBorderGeo } = useMemo(() => {
+      const meshes: THREE.BufferGeometry[] = [];
+      const borders: THREE.BufferGeometry[] = [];
+      for (const p of provinces) {
+        const { extrudeGeometry, borderGeometry } = buildExtrudedGeo(p.geometry);
+        meshes.push(extrudeGeometry);
+        borders.push(borderGeometry);
+      }
+      const m = meshes.length > 0 ? mergeGeometries(meshes, false) : null;
+      const b = borders.length > 0 ? mergeGeometries(borders, false) : null;
+      for (const g of meshes) g.dispose();
+      for (const g of borders) g.dispose();
+      return { mergedMeshGeo: m, mergedBorderGeo: b };
+    }, [provinces]);
+
+    useEffect(() => {
+      return () => {
+        mergedMeshGeo?.dispose();
+        mergedBorderGeo?.dispose();
+      };
+    }, [mergedMeshGeo, mergedBorderGeo]);
+
+    const h = unitH * (isHovered ? 0.95 : 0.62);
+    const labelPos = useMemo(
+      () => projectToWorld(anchorLonLat[0], anchorLonLat[1], h + unitH * 1.1),
+      [anchorLonLat, h, unitH],
+    );
+
+    if (!mergedMeshGeo || !mergedBorderGeo) return null;
+
+    const baseColor =
+      theme === 'dark'
+        ? isHovered
+          ? '#244A5E'
+          : '#162838'
+        : isHovered
+          ? '#9CC5D4'
+          : '#CBD8E4';
+
+    const borderHex = theme === 'dark' ? '#475569' : '#94A3B8';
+
+    return (
+      <group>
+        <group rotation={[-Math.PI / 2, 0, 0]} scale={[1, 1, h]}>
+          <mesh
+            geometry={mergedMeshGeo}
+            onPointerDown={(e) => {
+              e.stopPropagation();
+              downPos.current = [e.clientX, e.clientY];
+            }}
+            onClick={(e) => {
+              e.stopPropagation();
+              if (e.button !== 0) return;
+              if (downPos.current) {
+                const dist = Math.hypot(
+                  e.clientX - downPos.current[0],
+                  e.clientY - downPos.current[1],
+                );
+                if (dist > 7) return;
+              }
+              onActivate();
+            }}
+            onPointerOver={(e) => {
+              e.stopPropagation();
+              document.body.style.cursor = 'pointer';
+              onHover(true);
+            }}
+            onPointerOut={(e) => {
+              e.stopPropagation();
+              document.body.style.cursor = 'auto';
+              onHover(false);
+            }}
+          >
+            <meshStandardMaterial
+              color={baseColor}
+              roughness={0.75}
+              metalness={0.05}
+              transparent
+              opacity={isHovered ? 0.78 : 0.45}
+            />
+          </mesh>
+          <lineSegments geometry={mergedBorderGeo}>
+            <lineBasicMaterial
+              color={borderHex}
+              transparent
+              opacity={isHovered ? 0.68 : 0.32}
+            />
+          </lineSegments>
+        </group>
+
+        <Html position={labelPos} center zIndexRange={[12, 0]}>
+          <button
+            type="button"
+            className={`neighbor-country-pill ${theme} ${isHovered ? 'hovered' : ''}`}
+            onMouseEnter={() => onHover(true)}
+            onMouseLeave={() => onHover(false)}
+            onClick={onActivate}
+          >
+            <span>{label}</span>
+          </button>
+        </Html>
+      </group>
+    );
+  },
+);
+
+NeighborCountryLayer.displayName = 'NeighborCountryLayer';
+
 const CameraRig: React.FC = () => {
   const controlsRef = useRef<OrbitControlsImpl>(null);
   const { camera, size } = useThree();
@@ -256,7 +585,8 @@ const CameraRig: React.FC = () => {
 const SceneContent: React.FC = () => {
   const country = useTerraStore((s) => s.country);
   const thailandData = useTerraStore((s) => s.thailandData);
-  const centralDistrictsData = useTerraStore((s) => s.centralDistrictsData);
+  const allDistrictsData = useTerraStore((s) => s.allDistrictsData);
+  const allSubdistrictsData = useTerraStore((s) => s.allSubdistrictsData);
   const laosData = useTerraStore((s) => s.laosData);
   const activeProvince = useTerraStore((s) => s.activeProvince);
   const theme = useTerraStore((s) => s.theme);
@@ -266,9 +596,10 @@ const SceneContent: React.FC = () => {
   const regionFilter = useTerraStore((s) => s.regionFilter);
   const focusedProvinceCode = useTerraStore((s) => s.focusedProvinceCode);
   const focusedDistrictCode = useTerraStore((s) => s.focusedDistrictCode);
-  const districtFilter = useTerraStore((s) => s.districtFilter);
   const selectedId = useTerraStore((s) => s.selectedId);
   const hoveredId = useTerraStore((s) => s.hoveredId);
+  const neighborHovered = useTerraStore((s) => s.neighborHovered);
+  const showHome = useTerraStore((s) => s.showHome);
   const showLabels = useTerraStore((s) => s.showLabels);
   const showMastery = useTerraStore((s) => s.showMastery);
   const locateQueue = useTerraStore((s) => s.locateQueue);
@@ -282,6 +613,8 @@ const SceneContent: React.FC = () => {
   const cameraPreset = useTerraStore((s) => s.cameraPreset);
   const setSelectedId = useTerraStore((s) => s.setSelectedId);
   const setHoveredId = useTerraStore((s) => s.setHoveredId);
+  const setNeighborHovered = useTerraStore((s) => s.setNeighborHovered);
+  const setCountry = useTerraStore((s) => s.setCountry);
   const submitLocateClick = useTerraStore((s) => s.submitLocateClick);
   const getCurrentProgressKey = useTerraStore((s) => s.getCurrentProgressKey);
 
@@ -289,12 +622,17 @@ const SceneContent: React.FC = () => {
 
   const subdistrictMap = useMemo(() => {
     const map = new Map<string, { th: string; en: string }>();
-    if (!activeProvince) return map;
-    for (const s of activeProvince.subdistricts) {
-      map.set(s.code, s.name);
+    if (focusedProvinceCode && activeProvince) {
+      for (const s of activeProvince.subdistricts) {
+        map.set(s.code, s.name);
+      }
+    } else if (allSubdistrictsData) {
+      for (const s of allSubdistrictsData.subdistricts) {
+        map.set(s.code, s.name);
+      }
     }
     return map;
-  }, [activeProvince]);
+  }, [focusedProvinceCode, activeProvince, allSubdistrictsData]);
 
   const currentTargetCode =
     mode === 'locate' && locateIndex < locateQueue.length
@@ -304,14 +642,27 @@ const SceneContent: React.FC = () => {
   const hintMatchId = useMemo(() => {
     if (!locateHintActive || !currentTargetCode) return null;
     if (scope === 'provinces' || scope === 'districts') return currentTargetCode;
-    if (activeProvince) {
+    if (focusedProvinceCode && activeProvince) {
       const sub = activeProvince.subdistricts.find(
         (s) => s.code === currentTargetCode,
       );
       return sub?.shapeId ?? null;
     }
+    if (allSubdistrictsData) {
+      const sub = allSubdistrictsData.subdistricts.find(
+        (s) => s.code === currentTargetCode,
+      );
+      return sub?.shapeId ?? null;
+    }
     return null;
-  }, [locateHintActive, currentTargetCode, scope, activeProvince]);
+  }, [
+    locateHintActive,
+    currentTargetCode,
+    scope,
+    focusedProvinceCode,
+    activeProvince,
+    allSubdistrictsData,
+  ]);
 
   const progKey = getCurrentProgressKey();
   const levelProg = progress[progKey] ?? { locateDone: [], recallDone: [] };
@@ -332,77 +683,186 @@ const SceneContent: React.FC = () => {
     }
   };
 
-  const palette =
-    theme === 'dark'
-      ? {
-          regionColors: {
-            '1': '#1B3B48',
-            '2': '#1D4D58',
-            '3': '#1C3F3D',
-            '4': '#1E344D',
-            '5': '#223647',
-            '6': '#184454',
-          } as Record<string, string>,
-          baseA: '#1E3A4C',
-          baseB: '#1A4552',
-          baseOuter: '#1A2D3D',
-          hover: '#14B8A6',
-          selected: '#F97316',
-          correct: '#10B981',
-          revealed: '#F59E0B',
-          wrong: '#EF4444',
-          hint: '#FB923C',
-          border: '#64748B',
-          borderActive: '#FFF7ED',
-          floor: '#0B121C',
-        }
-      : {
-          regionColors: {
-            '1': '#B8D4D8',
-            '2': '#A7D7D2',
-            '3': '#BFE0CE',
-            '4': '#C4D5E6',
-            '5': '#CBD5E1',
-            '6': '#B2D5E0',
-          } as Record<string, string>,
-          baseA: '#CBD5E1',
-          baseB: '#B8D4D6',
-          baseOuter: '#DCE3EC',
-          hover: '#0D9488',
-          selected: '#EA580C',
-          correct: '#059669',
-          revealed: '#D97706',
-          wrong: '#DC2626',
-          hint: '#F97316',
-          border: '#64748B',
-          borderActive: '#0F172A',
-          floor: '#E6ECF2',
-        };
+  const palette = useMemo(
+    () =>
+      theme === 'dark'
+        ? {
+            regionColors: {
+              '1': '#1B3B48',
+              '2': '#1D4D58',
+              '3': '#1C3F3D',
+              '4': '#1E344D',
+              '5': '#223647',
+              '6': '#184454',
+            } as Record<string, string>,
+            dim: '#121E2A',
+            baseA: '#1E3A4C',
+            baseB: '#1A4552',
+            hover: '#14B8A6',
+            selected: '#F97316',
+            correct: '#10B981',
+            revealed: '#F59E0B',
+            wrong: '#EF4444',
+            hint: '#FB923C',
+            border: '#64748B',
+            borderActive: '#FFF7ED',
+            floor: '#0B121C',
+          }
+        : {
+            regionColors: {
+              '1': '#B8D4D8',
+              '2': '#A7D7D2',
+              '3': '#BFE0CE',
+              '4': '#C4D5E6',
+              '5': '#CBD5E1',
+              '6': '#B2D5E0',
+            } as Record<string, string>,
+            dim: '#D5DEE8',
+            baseA: '#CBD5E1',
+            baseB: '#B8D4D6',
+            hover: '#0D9488',
+            selected: '#EA580C',
+            correct: '#059669',
+            revealed: '#D97706',
+            wrong: '#DC2626',
+            hint: '#F97316',
+            border: '#64748B',
+            borderActive: '#0F172A',
+            floor: '#E6ECF2',
+          },
+    [theme],
+  );
 
   const provinceList = useMemo(
     () => getActiveProvinceList({ country, thailandData, laosData }),
     [country, thailandData, laosData],
   );
 
+  // Full country district list (respecting regionFilter when not focused on 1 province)
   const districtList = useMemo(
     () =>
       getActiveDistrictList({
         country,
         focusedProvinceCode,
         activeProvince,
-        districtFilter,
-        centralDistrictsData,
+        regionFilter: 'all',
+        allDistrictsData,
         laosData,
+      }),
+    [country, focusedProvinceCode, activeProvince, allDistrictsData, laosData],
+  );
+
+  const mergedDistrictItems: MergedLayerItem[] = useMemo(
+    () =>
+      allDistrictsData.districts.map((d) => ({
+        id: d.code,
+        regionCode: d.regionCode,
+        geometry: d.geometry,
+      })),
+    [allDistrictsData.districts],
+  );
+
+  const mergedSubdistrictItems: MergedLayerItem[] = useMemo(() => {
+    if (!allSubdistrictsData) return [];
+    return allSubdistrictsData.shapes.map((s) => ({
+      id: s.shapeId,
+      regionCode: s.regionCode,
+      geometry: s.geometry,
+    }));
+  }, [allSubdistrictsData]);
+
+  // Highlighted overlay items for national merged layers (districts / subdistricts)
+  const nationalDistrictOverlays = useMemo(() => {
+    if (scope !== 'districts' || focusedProvinceCode || country !== 'TH') return [];
+    const correctSet = new Set(locateCorrectIds);
+    const foundSet = new Set(recallFoundIds);
+    const revSet = new Set(recallRevealedIds);
+
+    return allDistrictsData.districts.filter((d) => {
+      const isActive =
+        d.code === selectedId ||
+        d.code === hoveredId ||
+        d.code === locateWrongFlashId ||
+        (mode === 'locate' && (correctSet.has(d.code) || hintMatchId === d.code)) ||
+        (mode === 'recall' && (foundSet.has(d.code) || revSet.has(d.code)));
+      return isActive;
+    });
+  }, [
+    scope,
+    focusedProvinceCode,
+    country,
+    allDistrictsData.districts,
+    selectedId,
+    hoveredId,
+    locateWrongFlashId,
+    mode,
+    locateCorrectIds,
+    hintMatchId,
+    recallFoundIds,
+    recallRevealedIds,
+  ]);
+
+  const nationalSubdistrictOverlays = useMemo(() => {
+    if (
+      scope !== 'subdistricts' ||
+      focusedProvinceCode ||
+      country !== 'TH' ||
+      !allSubdistrictsData
+    ) {
+      return [];
+    }
+    const correctSet = new Set(locateCorrectIds);
+    const foundSet = new Set(recallFoundIds);
+    const revSet = new Set(recallRevealedIds);
+
+    return allSubdistrictsData.shapes.filter((s) => {
+      return (
+        s.shapeId === selectedId ||
+        s.shapeId === hoveredId ||
+        s.shapeId === locateWrongFlashId ||
+        (mode === 'locate' &&
+          (s.shapeId === hintMatchId || s.codes.some((c) => correctSet.has(c)))) ||
+        (mode === 'recall' &&
+          s.codes.some((c) => foundSet.has(c) || revSet.has(c)))
+      );
+    });
+  }, [
+    scope,
+    focusedProvinceCode,
+    country,
+    allSubdistrictsData,
+    selectedId,
+    hoveredId,
+    locateWrongFlashId,
+    mode,
+    hintMatchId,
+    locateCorrectIds,
+    recallFoundIds,
+    recallRevealedIds,
+  ]);
+
+  const subdistrictsActiveList = useMemo(
+    () =>
+      getActiveSubdistrictList({
+        country,
+        focusedProvinceCode,
+        focusedDistrictCode,
+        activeProvince,
+        regionFilter,
+        allSubdistrictsData,
       }),
     [
       country,
       focusedProvinceCode,
+      focusedDistrictCode,
       activeProvince,
-      districtFilter,
-      centralDistrictsData,
-      laosData,
+      regionFilter,
+      allSubdistrictsData,
     ],
   );
+
+  // Neighbor country ambient geometry when viewing country overview (!focusedProvinceCode && !showHome)
+  const showNeighborLayer = !showHome && !focusedProvinceCode && !focusedDistrictCode;
 
   return (
     <>
@@ -428,6 +888,41 @@ const SceneContent: React.FC = () => {
           metalness={0.05}
         />
       </mesh>
+
+      {/* AMBIENT CLICKABLE NEIGHBOR COUNTRY (Direct Map Switching!) */}
+      {showNeighborLayer && country === 'TH' && (
+        <NeighborCountryLayer
+          provinces={laosData.provinces}
+          countryCode="LA"
+          label={
+            uiLang === 'th' ? 'ประเทศลาว · ไปยังลาว →' : 'Laos · Go to Laos →'
+          }
+          anchorLonLat={[104.2, 16.4]}
+          unitH={unitH}
+          theme={theme}
+          isHovered={neighborHovered === 'LA'}
+          onHover={(h) => setNeighborHovered(h ? 'LA' : null)}
+          onActivate={() => setCountry('LA', 'all')}
+        />
+      )}
+
+      {showNeighborLayer && country === 'LA' && (
+        <NeighborCountryLayer
+          provinces={thailandData.provinces}
+          countryCode="TH"
+          label={
+            uiLang === 'th'
+              ? 'ประเทศไทย · ไปยังไทย →'
+              : 'Thailand · Go to Thailand →'
+          }
+          anchorLonLat={[101.2, 15.2]}
+          unitH={unitH}
+          theme={theme}
+          isHovered={neighborHovered === 'TH'}
+          onHover={(h) => setNeighborHovered(h ? 'TH' : null)}
+          onActivate={() => setCountry('TH', 'all')}
+        />
+      )}
 
       {/* LEVEL 1: PROVINCES (TH 76+1 OR LAOS 18) */}
       {scope === 'provinces' &&
@@ -520,14 +1015,70 @@ const SceneContent: React.FC = () => {
           );
         })}
 
-      {/* LEVEL 2: DISTRICTS */}
-      {scope === 'districts' &&
+      {/* LEVEL 2A: NATIONAL THAILAND 928 DISTRICTS (MERGED 2-DRAW-CALL LAYER + HIGHLIGHTS) */}
+      {scope === 'districts' && !focusedProvinceCode && country === 'TH' && (
+        <>
+          <MergedMapLayer
+            items={mergedDistrictItems}
+            unitH={unitH}
+            regionFilter={regionFilter}
+            regionColors={palette.regionColors}
+            dimColor={palette.dim}
+            borderColor={palette.border}
+            onSelect={handleSelect}
+            onHover={setHoveredId}
+          />
+          {nationalDistrictOverlays.map((dist) => {
+            const isHovered = hoveredId === dist.code;
+            const isSelected = selectedId === dist.code;
+            const isWrong = locateWrongFlashId === dist.code;
+            const isLocateCorrect =
+              mode === 'locate' && locateCorrectIds.includes(dist.code);
+            const isRecallFound =
+              mode === 'recall' && recallFoundIds.includes(dist.code);
+            const isRecallRevealed =
+              mode === 'recall' && recallRevealedIds.includes(dist.code);
+            const isHinted = mode === 'locate' && hintMatchId === dist.code;
+
+            let color = palette.hover;
+            if (isLocateCorrect || isRecallFound) color = palette.correct;
+            else if (isRecallRevealed) color = palette.revealed;
+            if (isHinted) color = palette.hint;
+            if (isSelected && mode === 'explore') color = palette.selected;
+            if (isWrong) color = palette.wrong;
+
+            return (
+              <MapBlock
+                key={`ov-${dist.code}`}
+                id={dist.code}
+                geometry={dist.geometry}
+                centroid={dist.centroid}
+                targetHeight={unitH * 2.05}
+                targetColor={color}
+                borderColor={palette.borderActive}
+                dimmed={false}
+                labelText={uiLang === 'th' ? dist.name.th : dist.name.en}
+                labelSubtext={
+                  dist.provinceName ? dist.provinceName[uiLang] : undefined
+                }
+                showLabel={isSelected || isHovered || isLocateCorrect || isRecallFound || isRecallRevealed}
+                isHighlightedLabel={isSelected || isHovered}
+                theme={theme}
+                onSelect={handleSelect}
+                onHover={setHoveredId}
+              />
+            );
+          })}
+        </>
+      )}
+
+      {/* LEVEL 2B: PER-PROVINCE DISTRICTS OR ALL LAOS 148 DISTRICTS (Uniform palette, no inner/outer split) */}
+      {scope === 'districts' && (focusedProvinceCode || country === 'LA') &&
         districtList.map((dist, idx) => {
           const inFilter =
-            !focusedProvinceCode ||
-            districtFilter === 'all' ||
-            (districtFilter === 'inner' && dist.isInnerCore) ||
-            (districtFilter === 'outer' && !dist.isInnerCore);
+            Boolean(focusedProvinceCode) ||
+            regionFilter === 'all' ||
+            dist.regionCode === regionFilter;
 
           const isHovered = hoveredId === dist.code;
           const isSelected = selectedId === dist.code;
@@ -540,14 +1091,12 @@ const SceneContent: React.FC = () => {
             mode === 'recall' && recallRevealedIds.includes(dist.code);
           const isHinted = mode === 'locate' && hintMatchId === dist.code;
 
-          let color = dist.isInnerCore
-            ? idx % 2 === 0
-              ? palette.baseA
-              : palette.baseB
-            : palette.baseOuter;
+          let color = idx % 2 === 0 ? palette.baseA : palette.baseB;
+          if (!focusedProvinceCode && dist.regionCode) {
+            color = palette.regionColors[dist.regionCode] ?? color;
+          }
 
-          let targetHeight =
-            unitH * (dist.isInnerCore ? 1.05 : 0.85) + (idx % 3) * unitH * 0.06;
+          let targetHeight = unitH * (0.95 + (idx % 3) * 0.06);
 
           if (showMastery && mode === 'explore') {
             if (locateDoneSet.has(dist.code) && recallDoneSet.has(dist.code)) {
@@ -620,8 +1169,86 @@ const SceneContent: React.FC = () => {
           );
         })}
 
-      {/* LEVEL 3: SUBDISTRICTS OF ACTIVE PROVINCE (TH) */}
+      {/* LEVEL 3A: NATIONAL THAILAND 7,425 SUBDISTRICT SHAPES (MERGED 2-DRAW-CALL LAYER + HIGHLIGHTS) */}
+      {scope === 'subdistricts' && !focusedProvinceCode && country === 'TH' && (
+        <>
+          <MergedMapLayer
+            items={mergedSubdistrictItems}
+            unitH={unitH}
+            regionFilter={regionFilter}
+            regionColors={palette.regionColors}
+            dimColor={palette.dim}
+            borderColor={palette.border}
+            onSelect={handleSelect}
+            onHover={setHoveredId}
+          />
+          {nationalSubdistrictOverlays.map((shape) => {
+            const isHovered = hoveredId === shape.shapeId;
+            const isSelected = selectedId === shape.shapeId;
+            const isWrong = locateWrongFlashId === shape.shapeId;
+            const anyLocateCorrect =
+              mode === 'locate' &&
+              shape.codes.some((c) => locateCorrectIds.includes(c));
+            const anyRecallFound =
+              mode === 'recall' &&
+              shape.codes.some((c) => recallFoundIds.includes(c));
+            const anyRecallRevealed =
+              mode === 'recall' &&
+              shape.codes.some((c) => recallRevealedIds.includes(c));
+            const isHinted = mode === 'locate' && hintMatchId === shape.shapeId;
+
+            let color = palette.hover;
+            if (anyLocateCorrect || anyRecallFound) color = palette.correct;
+            else if (anyRecallRevealed) color = palette.revealed;
+            if (isHinted) color = palette.hint;
+            if (isSelected && mode === 'explore') color = palette.selected;
+            if (isWrong) color = palette.wrong;
+
+            const firstMeta = subdistrictMap.get(shape.codes[0]);
+            const labelText = firstMeta
+              ? uiLang === 'th'
+                ? firstMeta.th
+                : firstMeta.en
+              : shape.codes[0];
+
+            return (
+              <MapBlock
+                key={`ov-${shape.shapeId}`}
+                id={shape.shapeId}
+                geometry={shape.geometry}
+                centroid={shape.centroid}
+                targetHeight={unitH * 2.15}
+                targetColor={color}
+                borderColor={palette.borderActive}
+                dimmed={false}
+                labelText={labelText}
+                labelSubtext={
+                  firstMeta
+                    ? uiLang === 'th'
+                      ? firstMeta.en
+                      : firstMeta.th
+                    : undefined
+                }
+                showLabel={
+                  isSelected ||
+                  isHovered ||
+                  anyLocateCorrect ||
+                  anyRecallFound ||
+                  anyRecallRevealed
+                }
+                isHighlightedLabel={isSelected || isHovered}
+                theme={theme}
+                onSelect={handleSelect}
+                onHover={setHoveredId}
+              />
+            );
+          })}
+        </>
+      )}
+
+      {/* LEVEL 3B: SUBDISTRICTS OF ACTIVE PROVINCE (TH) */}
       {scope === 'subdistricts' &&
+        focusedProvinceCode &&
         country === 'TH' &&
         activeProvince &&
         activeProvince.subdistrictShapes.map((shape, idx) => {
@@ -697,7 +1324,8 @@ const SceneContent: React.FC = () => {
               ? focusedDistrictCode
                 ? showLabels || isSelected || isHovered
                 : isSelected || isHovered
-              : anyLocateCorrect || anyRecallFound || anyRecallRevealed);
+              : anyLocateCorrect || anyRecallFound || anyRecallRevealed) &&
+            subdistrictsActiveList.length > 0;
 
           return (
             <MapBlock
