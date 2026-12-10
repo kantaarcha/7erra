@@ -16,6 +16,7 @@ export interface TranslationDict {
   thAdminSummary: string;
   laAdminSummary: string;
   usAdminSummary: string;
+  usCapitalsSummary: string;
   jpAdminSummary: string;
   goToLaos: string;
   goToThailand: string;
@@ -27,6 +28,8 @@ export interface TranslationDict {
   launchLaosDesc: string;
   launchUsaTitle: string;
   launchUsaDesc: string;
+  launchUsaCapitalsTitle: string;
+  launchUsaCapitalsDesc: string;
   launchJapanTitle: string;
   launchJapanDesc: string;
   launchProvinceTitle: string;
@@ -39,6 +42,7 @@ export interface TranslationDict {
   allSubdistrictsNationalTitle: string;
   scopeProvinces: string;
   scopeStates: string;
+  scopeCapitals: string;
   scopePrefectures: string;
   scopeDistricts: string;
   scopeSubdistricts: string;
@@ -64,13 +68,15 @@ export interface TranslationDict {
   practiceThisDistrict: string;
   subdistrictListHeader: string;
   districtListHeader: string;
-  citiesHeader: string;
+  capitalHeaderBadge: string;
   mottoLabel: string;
   explorePromptTitle: string;
   explorePromptHint: string;
   searchPlaceholder: string;
   locatePrompt: string;
+  locateCapitalPrompt: string;
   locateSubPrompt: string;
+  locateCapitalSubPrompt: string;
   locateHintPrefix: string;
   locateSkipped: string;
   locateCompleted: string;
@@ -79,6 +85,7 @@ export interface TranslationDict {
   hintBtn: string;
   recallPlaceholderProvince: string;
   recallPlaceholderState: string;
+  recallPlaceholderCapital: string;
   recallPlaceholderPrefecture: string;
   recallPlaceholderDistrict: string;
   recallPlaceholderSubdistrict: string;
@@ -109,8 +116,8 @@ export interface TranslationDict {
   settingsTitle: string;
   settingFontInfoLabel: string;
   settingFontInfoDesc: string;
-  settingCitiesLabel: string;
-  settingCitiesDesc: string;
+  settingSoundLabel: string;
+  settingSoundDesc: string;
   settingTutorialLabel: string;
   settingTutorialDesc: string;
   openTutorialBtn: string;
@@ -135,9 +142,10 @@ export const translations: Record<Language, TranslationDict> = {
   th: {
     brandName: '7erra',
     brandTagline: 'สตูดิโอแผนที่ 3 มิติเพื่อการท่องจำ',
-    patchLabel: 'Patch 0.5',
+    patchLabel: 'Patch 0.6',
     homeTitle: 'หน้าหลัก',
-    homeSubtitle: 'ฝึกท่องจำภูมิศาสตร์ ประเทศไทย (76 จังหวัด และ 1 การปกครองพิเศษ) · ประเทศลาว (18 แขวง) · สหรัฐอเมริกา (50 รัฐ) และ ญี่ปุ่น (47 จังหวัด)',
+    homeSubtitle:
+      'ฝึกท่องจำภูมิศาสตร์ ประเทศไทย (76 จังหวัด และ 1 การปกครองพิเศษ) · ประเทศลาว (18 แขวง) · สหรัฐอเมริกา (50 รัฐ + เมืองหลวงรัฐ) และ ญี่ปุ่น (47 จังหวัด)',
     usernameLabel: 'ชื่อผู้เล่น (Username)',
     usernamePlaceholder: 'ตั้งชื่อของคุณ เช่น คุณภูมิศาสตร์...',
     welcomePrefix: 'สวัสดี,',
@@ -148,21 +156,29 @@ export const translations: Record<Language, TranslationDict> = {
     thAdminSummary: '76 จังหวัด และ 1 การปกครองพิเศษ',
     laAdminSummary: '17 แขวง และ 1 นครหลวง',
     usAdminSummary: '50 รัฐ (States)',
+    usCapitalsSummary: 'เมืองหลวง 50 รัฐ (State Capitals)',
     jpAdminSummary: '47 จังหวัด (Prefectures)',
     goToLaos: 'ไปยังประเทศลาว →',
     goToThailand: 'ไปยังประเทศไทย →',
     launchThailandTitle: 'ประเทศไทย · ผังจังหวัด 6 ภาค',
-    launchThailandDesc: '76 จังหวัด และ 1 การปกครองพิเศษ พร้อมคำขวัญประจำจังหวัดและจุดเมืองสำคัญ',
+    launchThailandDesc:
+      '76 จังหวัด และ 1 การปกครองพิเศษ พร้อมคำขวัญประจำจังหวัดครบทุกแห่ง',
     launchAllDistrictsTitle: 'ประเทศไทย · ผังอำเภอ / เขตทั้งหมด (928 แห่ง)',
     launchAllDistrictsDesc: 'แสดงผลผังอำเภอ / เขต ครบทั้ง 77 จังหวัดทั่วประเทศ',
     launchLaosTitle: 'ประเทศลาว · 18 แขวง / 148 เมือง',
-    launchLaosDesc: '17 แขวง และ 1 นครหลวงเวียงจันทน์ พร้อมคำแปลไทยครบทุกเมืองและจุดเมืองสำคัญ',
-    launchUsaTitle: 'สหรัฐอเมริกา · ฝึกจำ 50 รัฐ',
-    launchUsaDesc: 'แผนที่ 3 มิติครบ 50 รัฐ แยกตาม 4 ภาค พร้อมจุดเมืองสำคัญ / เมืองหลวงภาษาไทย',
+    launchLaosDesc:
+      '17 แขวง และ 1 นครหลวงเวียงจันทน์ พร้อมคำแปลไทยครบทั้ง 148 เมือง',
     launchJapanTitle: 'ประเทศญี่ปุ่น · 47 จังหวัด (Prefectures)',
-    launchJapanDesc: 'แผนที่ 3 มิติครบทั้ง 47 จังหวัด แยกตาม 8 ภูมิภาค พร้อมจุดเมืองเอกภาษาไทย',
+    launchJapanDesc:
+      'แผนที่ 3 มิติครบทั้ง 47 จังหวัด แยกตาม 8 ภูมิภาค พร้อมคำบรรยายภาษาไทย',
+    launchUsaTitle: 'สหรัฐอเมริกา · ฝึกจำ 50 รัฐ',
+    launchUsaDesc: 'แผนที่ 3 มิติครบ 50 รัฐ แยกตาม 4 ภาค (รวมอะแลสกาและฮาวาย)',
+    launchUsaCapitalsTitle: 'สหรัฐอเมริกา · เมืองหลวง 50 รัฐ',
+    launchUsaCapitalsDesc:
+      'เปิดหมุดเมืองหลวงรัฐบนแผนที่ 3 มิติ ฝึกทายตำแหน่งหรือพิมพ์ตอบ เช่น Sacramento, California',
     launchProvinceTitle: 'เจาะลึกรายจังหวัด / แขวง',
-    launchProvinceDesc: 'เลือกจังหวัดหรือแขวงของไทย / ลาว เพื่อดูอำเภอ / เขต และตำบล / แขวงข้างในได้ทันที',
+    launchProvinceDesc:
+      'เลือกจังหวัดหรือแขวงของไทย / ลาว เพื่อดูอำเภอ / เขต และตำบล / แขวงข้างในได้ทันที',
     thailandTitle: 'ประเทศไทย',
     laosTitle: 'ประเทศลาว',
     usaTitle: 'สหรัฐอเมริกา',
@@ -171,6 +187,7 @@ export const translations: Record<Language, TranslationDict> = {
     allSubdistrictsNationalTitle: 'ผังตำบล / แขวงทั่วไทย',
     scopeProvinces: 'จังหวัด / แขวง',
     scopeStates: '50 รัฐ',
+    scopeCapitals: 'เมืองหลวง 50 รัฐ',
     scopePrefectures: '47 จังหวัด',
     scopeDistricts: 'อำเภอ / เขต',
     scopeSubdistricts: 'ตำบล / แขวง',
@@ -196,13 +213,16 @@ export const translations: Record<Language, TranslationDict> = {
     practiceThisDistrict: 'ฝึกจำตำบล / แขวงในเขตนี้',
     subdistrictListHeader: 'รายชื่อตำบล / แขวงภายในพื้นที่',
     districtListHeader: 'รายชื่อเมืองภายในแขวง',
-    citiesHeader: 'จุดเมืองสำคัญ / เมืองเอก',
+    capitalHeaderBadge: 'เมืองหลวงรัฐ (State Capital)',
     mottoLabel: 'คำขวัญประจำจังหวัด',
     explorePromptTitle: 'เลือกพื้นที่บนแผนที่ 3 มิติ',
-    explorePromptHint: 'แตะพื้นที่หรือจุดเมืองสำคัญเพื่อดูข้อมูล หรือคลิกปุ่มในเขตลาว / ไทยบนแผนที่เพื่อข้ามประเทศ (เปลี่ยนสหรัฐฯ / ญี่ปุ่นได้จากแถบบน)',
-    searchPlaceholder: 'ค้นหาชื่อรัฐ / จังหวัด / แขวง / อำเภอ / ตำบล...',
+    explorePromptHint:
+      'แตะพื้นที่บนแผนที่ 3 มิติเพื่อดูข้อมูล หรือคลิกปุ่มในเขตลาว / ไทยเพื่อข้ามประเทศ (เปลี่ยนสหรัฐฯ / ญี่ปุ่นได้จากแถบบน)',
+    searchPlaceholder: 'ค้นหาชื่อพื้นที่ / เมืองหลวง / รหัส...',
     locatePrompt: 'คลิกหาพื้นที่:',
+    locateCapitalPrompt: 'คลิกหารัฐที่เป็นที่ตั้งเมืองหลวง:',
     locateSubPrompt: 'เล็งและแตะลงบนแท่ง 3 มิติของพื้นที่เป้าหมาย',
+    locateCapitalSubPrompt: 'คลิกลงบนรัฐหรือหมุดเมืองหลวงของเมืองนี้ให้ถูกต้อง',
     locateHintPrefix: 'คำใบ้พื้นที่:',
     locateSkipped: 'ข้ามข้อนี้แล้ว',
     locateCompleted: 'ยอดเยี่ยม! คุณหาครบทุกพื้นที่ในชุดนี้แล้ว',
@@ -211,6 +231,8 @@ export const translations: Record<Language, TranslationDict> = {
     hintBtn: 'ใบ้พื้นที่',
     recallPlaceholderProvince: 'พิมพ์ชื่อจังหวัด / แขวง เช่น เชียงใหม่, หลวงพระบาง...',
     recallPlaceholderState: 'พิมพ์ชื่อรัฐ เช่น แคลิฟอร์เนีย, Texas, NY...',
+    recallPlaceholderCapital:
+      'พิมพ์ชื่อเมืองหลวงรัฐ เช่น sacramento, california หรือ แซคราเมนโต...',
     recallPlaceholderPrefecture: 'พิมพ์ชื่อจังหวัดญี่ปุ่น เช่น โตเกียว, Kyoto, โอซากะ...',
     recallPlaceholderDistrict: 'พิมพ์ชื่ออำเภอ / เขต / เมือง เช่น พระนคร, จันทบุรี...',
     recallPlaceholderSubdistrict: 'พิมพ์ชื่อตำบล / แขวง เช่น สีลม, บางปู...',
@@ -240,14 +262,17 @@ export const translations: Record<Language, TranslationDict> = {
     textLarger: 'ขยายขนาดตัวอักษร (A+)',
     settingsTitle: 'ตั้งค่า (Settings)',
     settingFontInfoLabel: 'แบบอักษร (Typography)',
-    settingFontInfoDesc: 'ใช้ CMPrasanmit (Regular / Bold / Italic / Bold Italic) เป็นฟอนต์หลักทั้งระบบ',
-    settingCitiesLabel: 'แสดงจุดเมืองสำคัญ (Major Cities)',
-    settingCitiesDesc: 'แสดงจุดและชื่อเมืองสำคัญใน ไทย / ลาว / สหรัฐฯ / ญี่ปุ่น บนแผนที่ 3 มิติ',
+    settingFontInfoDesc:
+      'ใช้ CMPrasanmit (Regular / Bold / Italic / Bold Italic) เป็นฟอนต์หลักทั้งระบบ',
+    settingSoundLabel: 'เสียงกดและเอฟเฟกต์ (Sound Effects)',
+    settingSoundDesc: 'เปิดเสียงคลิกปุ่ม แผนที่ และเสียงแจ้งผลตอนทายถูก / ผิด',
     settingTutorialLabel: 'วิธีใช้งานแผนที่ 3 มิติ (Tutorial)',
-    settingTutorialDesc: 'เปิดหน้าต่างสอนการควบคุมกล้อง การเลื่อน-หมุน และโหมดท่องจำทั้งหมด',
+    settingTutorialDesc:
+      'เปิดหน้าต่างสอนการควบคุมกล้อง การเลื่อน-หมุน และโหมดท่องจำทั้งหมด',
     openTutorialBtn: 'เปิด Tutorial',
     settingAutoFollowLabel: 'เลื่อนกล้องตามเบา ๆ (Gentle Follow)',
-    settingAutoFollowDesc: 'เมื่อกดเลือกพื้นที่ ให้เลื่อนกล้องตามโดยไม่ซูมลึกเกินไป และไม่ซูมเมื่อตอบถูก',
+    settingAutoFollowDesc:
+      'เมื่อกดเลือกพื้นที่ ให้เลื่อนกล้องตามโดยไม่ซูมลึกเกินไป และไม่ซูมเมื่อตอบถูก',
     settingStrictLabel: 'ตรวจสะกดคำแบบเข้มงวด',
     settingStrictDesc: 'ปิดเพื่ออนุญาตคำย่อ คำพ้อง และความคลาดเคลื่อนเล็กน้อย',
     settingThemeLabel: 'ธีมแผนที่',
@@ -255,19 +280,21 @@ export const translations: Record<Language, TranslationDict> = {
     tutorialSubtitle: 'การควบคุมกล้องบนคอมพิวเตอร์ มือถือ และเทคนิคการท่องจำ',
     aboutTitle: 'เกี่ยวกับ 7erra & บันทึกการอัปเดต',
     aboutTabOverview: 'ภาพรวม & ข้อมูล',
-    aboutTabChangelog: 'บันทึกการอัปเดต (0.0 – 0.5)',
-    aboutDesc: 'เว็บแอปสำหรับฝึกท่องจำภูมิศาสตร์ด้วยแผนที่ 3 มิติ ครอบคลุม ประเทศไทย (76 จังหวัด และ 1 การปกครองพิเศษ), ประเทศลาว (18 แขวง / 148 เมือง), สหรัฐอเมริกา (50 รัฐ) และ ประเทศญี่ปุ่น (47 จังหวัด) พร้อมจุดเมืองสำคัญภาษาไทย',
+    aboutTabChangelog: 'บันทึกการอัปเดต (0.0 – 0.6)',
+    aboutDesc:
+      'เว็บแอปสำหรับฝึกท่องจำภูมิศาสตร์ด้วยแผนที่ 3 มิติ ครอบคลุม ประเทศไทย (76 จังหวัด และ 1 การปกครองพิเศษ), ประเทศลาว (18 แขวง / 148 เมือง), สหรัฐอเมริกา (50 รัฐ + เมืองหลวงรัฐ) และ ประเทศญี่ปุ่น (47 จังหวัด)',
     aboutDataTitle: 'แหล่งข้อมูลขอบเขตพื้นที่',
     aboutFontTitle: 'แบบอักษร (Typography)',
-    changelogBtnLabel: 'อัปเดต (0.0 – 0.5)',
+    changelogBtnLabel: 'อัปเดต (0.0 – 0.6)',
     closeBtn: 'ปิดหน้าต่าง',
   },
   en: {
     brandName: '7erra',
     brandTagline: '3D Cartographic Memory Studio',
-    patchLabel: 'Patch 0.5',
+    patchLabel: 'Patch 0.6',
     homeTitle: 'Home',
-    homeSubtitle: 'Master Thailand (76 + 1), Laos (18 Divisions), USA (50 States), and Japan (47 Prefectures) on an interactive 3D map.',
+    homeSubtitle:
+      'Master Thailand (76 + 1), Laos (18 Divisions), USA (50 States + Capitals), and Japan (47 Prefectures) on an interactive 3D map.',
     usernameLabel: 'Player Username',
     usernamePlaceholder: 'Enter username e.g. คุณภูมิศาสตร์...',
     welcomePrefix: 'Welcome,',
@@ -278,21 +305,26 @@ export const translations: Record<Language, TranslationDict> = {
     thAdminSummary: '76 Provinces & 1 Special Admin',
     laAdminSummary: '17 Provinces & 1 Prefecture',
     usAdminSummary: '50 States',
+    usCapitalsSummary: '50 State Capitals',
     jpAdminSummary: '47 Prefectures',
     goToLaos: 'Go to Laos →',
     goToThailand: 'Go to Thailand →',
     launchThailandTitle: 'Thailand · 6 Regions Overview',
-    launchThailandDesc: '76 Provinces & 1 Special Admin with official mottos and major city pins.',
+    launchThailandDesc: '76 Provinces & 1 Special Admin with official provincial mottos.',
     launchAllDistrictsTitle: 'Thailand · Full Districts Layout (928)',
     launchAllDistrictsDesc: 'View all 928 districts nationwide across all 77 provinces.',
     launchLaosTitle: 'Laos · 18 Provinces / 148 Districts',
-    launchLaosDesc: '17 Provinces & Vientiane Prefecture with Thai translations and major city pins.',
-    launchUsaTitle: 'United States · 50 States',
-    launchUsaDesc: 'Explore and quiz all 50 US states across 4 regions with Thai & English major city dots.',
+    launchLaosDesc: '17 Provinces & Vientiane Prefecture with 148 Thai-translated districts.',
     launchJapanTitle: 'Japan · 47 Prefectures',
-    launchJapanDesc: 'Explore and quiz all 47 Japanese prefectures across 8 regions with prefectural capitals.',
+    launchJapanDesc: 'Explore and quiz all 47 Japanese prefectures across 8 regions.',
+    launchUsaTitle: 'United States · 50 States',
+    launchUsaDesc: 'Explore and quiz all 50 US states across 4 census regions.',
+    launchUsaCapitalsTitle: 'United States · 50 State Capitals',
+    launchUsaCapitalsDesc:
+      'Dedicated 3D pin mode for locating and typing US state capitals (e.g. Sacramento, California).',
     launchProvinceTitle: 'Province / Division Drill-Down',
-    launchProvinceDesc: 'Pick any Thai or Lao province to explore its districts and subdistricts inside.',
+    launchProvinceDesc:
+      'Pick any Thai or Lao province to explore its districts and subdistricts inside.',
     thailandTitle: 'Thailand',
     laosTitle: 'Laos',
     usaTitle: 'United States',
@@ -301,6 +333,7 @@ export const translations: Record<Language, TranslationDict> = {
     allSubdistrictsNationalTitle: 'All Thailand Subdistricts',
     scopeProvinces: 'Provinces',
     scopeStates: '50 States',
+    scopeCapitals: '50 Capitals',
     scopePrefectures: '47 Prefectures',
     scopeDistricts: 'Districts',
     scopeSubdistricts: 'Subdistricts',
@@ -326,21 +359,26 @@ export const translations: Record<Language, TranslationDict> = {
     practiceThisDistrict: 'Quiz Subdistricts Here',
     subdistrictListHeader: 'Subdistricts inside this area',
     districtListHeader: 'Districts inside this province',
-    citiesHeader: 'Major Cities & Capitals',
+    capitalHeaderBadge: 'US State Capital',
     mottoLabel: 'Regional Highlight / Motto',
     explorePromptTitle: 'Select a 3D Block on the Map',
-    explorePromptHint: 'Tap any state, province, or city marker for details, or click Laos / Thailand on the 3D map (switch USA / Japan from the top bar).',
-    searchPlaceholder: 'Search state / province / district / subdistrict...',
+    explorePromptHint:
+      'Tap any state or province to inspect details, or click Laos / Thailand directly on the 3D map (switch USA / Japan from the top bar).',
+    searchPlaceholder: 'Search territory / state capital / code...',
     locatePrompt: 'Locate on map:',
+    locateCapitalPrompt: 'Find the state with capital:',
     locateSubPrompt: 'Tap the matching 3D polygon block',
+    locateCapitalSubPrompt: 'Click the state or gold capital pin for this city',
     locateHintPrefix: 'Area hint:',
     locateSkipped: 'Skipped',
-    locateCompleted: 'Well done! You located every area in this set.',
+    locateCompleted: 'Well done! You located every item in this set.',
     locateRestart: 'Play Again',
     skipBtn: 'Skip',
     hintBtn: 'Hint',
     recallPlaceholderProvince: 'Type province e.g. Chiang Mai, หลวงพระบาง...',
     recallPlaceholderState: 'Type state e.g. California, แคลิฟอร์เนีย, TX...',
+    recallPlaceholderCapital:
+      'Type state capital e.g. sacramento, california or austin...',
     recallPlaceholderPrefecture: 'Type prefecture e.g. Tokyo, โตเกียว, Osaka...',
     recallPlaceholderDistrict: 'Type district e.g. Phra Nakhon, จันทบุรี...',
     recallPlaceholderSubdistrict: 'Type subdistrict e.g. Silom, บางปู...',
@@ -348,12 +386,13 @@ export const translations: Record<Language, TranslationDict> = {
     recallFoundCount: 'Recalled',
     recallRevealAll: 'Reveal Missed',
     recallReset: 'Reset',
-    recallCompleted: 'Complete! Every territory in this set is forged.',
+    recallCompleted: 'Complete! Every item in this set is forged.',
     recallAlreadyFound: 'Already unlocked in this session',
     recallNotMatched: 'No match in current set — try Thai or English spelling',
     progressTitle: 'Progress by Scope & Mode',
     progressBtnLabel: 'Progress',
-    progressNoteQuizOnly: 'Recorded only during active Locate and Recall quizzes (Explore never adds checkmarks).',
+    progressNoteQuizOnly:
+      'Recorded only during active Locate and Recall quizzes (Explore never adds checkmarks).',
     progressLocateLabel: 'Located',
     progressRecallLabel: 'Recalled',
     progressResetAll: 'Reset All Progress',
@@ -370,26 +409,31 @@ export const translations: Record<Language, TranslationDict> = {
     textLarger: 'Increase text size (A+)',
     settingsTitle: 'Settings',
     settingFontInfoLabel: 'Typography',
-    settingFontInfoDesc: 'Powered exclusively by CMPrasanmit (Regular / Bold / Italic / Bold Italic)',
-    settingCitiesLabel: 'Show Major Cities Pins',
-    settingCitiesDesc: 'Display major city dot markers across Thailand, Laos, USA, and Japan',
+    settingFontInfoDesc:
+      'Powered exclusively by CMPrasanmit (Regular / Bold / Italic / Bold Italic)',
+    settingSoundLabel: 'Click & Feedback Sounds',
+    settingSoundDesc: 'Play tactile UI clicks, map taps, and quiz feedback audio',
     settingTutorialLabel: '3D Map Controls Tutorial',
-    settingTutorialDesc: 'Open interactive guide for camera panning, rotation, pinch-zoom, and study modes',
+    settingTutorialDesc:
+      'Open interactive guide for camera panning, rotation, pinch-zoom, and study modes',
     openTutorialBtn: 'Open Tutorial',
     settingAutoFollowLabel: 'Gentle Camera Follow',
-    settingAutoFollowDesc: 'Subtle camera pan on selection without deep zoom, and no zoom on quiz answers',
+    settingAutoFollowDesc:
+      'Subtle camera pan on selection without deep zoom, and no zoom on quiz answers',
     settingStrictLabel: 'Strict Spelling Check',
-    settingStrictDesc: 'Turn off to accept aliases, romanization variants, and minor typos',
+    settingStrictDesc:
+      'Turn off to accept aliases, romanization variants, and minor typos',
     settingThemeLabel: 'Map Theme',
     tutorialTitle: '7erra 3D Map Tutorial',
-    tutorialSubtitle: 'Mouse & touch controls plus country switching tips',
+    tutorialSubtitle: 'Mouse & touch controls plus country & US capitals tips',
     aboutTitle: 'About 7erra & Update Notes',
     aboutTabOverview: 'Overview & Sources',
-    aboutTabChangelog: 'Patch Notes (0.0 – 0.5)',
-    aboutDesc: 'A custom 3D interactive geography studio covering Thailand (76 Provinces & 1 Special Admin), Laos (18 divisions / 148 districts), United States (50 states), and Japan (47 prefectures) with major city dots.',
+    aboutTabChangelog: 'Patch Notes (0.0 – 0.6)',
+    aboutDesc:
+      'A custom 3D interactive geography studio covering Thailand (76 Provinces & 1 Special Admin), Laos (18 divisions / 148 districts), United States (50 states + 50 state capitals), and Japan (47 prefectures).',
     aboutDataTitle: 'Boundary Data Attribution',
     aboutFontTitle: 'Typography',
-    changelogBtnLabel: 'Notes (0.0 – 0.5)',
+    changelogBtnLabel: 'Notes (0.0 – 0.6)',
     closeBtn: 'Close',
   },
 };

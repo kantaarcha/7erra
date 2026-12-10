@@ -1,8 +1,13 @@
-# 7erra — Patch 0.5
+# 7erra — Patch 0.6
 
-> 3D Cartographic Memory Studio for **Thailand** (**76 Provinces & 1 Special Administrative Area**, 6 Regions, 928 Districts, 7,436 Subdistricts), **Laos** (**17 Provinces & 1 Prefecture**, 3 Regions, 148 Districts), **United States** (**50 States**, 4 Regions, Alaska & Hawaii insets), and **Japan** (**47 Prefectures**, 8 Regions) with toggleable **Major City Pins** and full Thai/English support.
+> 3D Cartographic Memory Studio for **Thailand** (**76 Provinces & 1 Special Administrative Area**, 6 Regions, 928 Districts, 7,436 Subdistricts), **Laos** (**17 Provinces & 1 Prefecture**, 3 Regions, 148 Districts), **United States** (**50 States & 50 State Capitals**, 4 Regions, Alaska & Hawaii insets), and **Japan** (**47 Prefectures**, 8 Regions) with tactile Web Audio sound effects and full Thai/English support.
 
-## Release History (Patch 0.0 – 0.5)
+## Release History (Patch 0.0 – 0.6)
+
+### Patch 0.6
+- **Tactile UI & Quiz Audio Feedback:** Added subtle Web Audio API click, selection, success, and error sound effects across buttons, 3D map interactions, and quizzes (toggleable in Settings).
+- **Clean Pinless General Maps:** Removed city marker dots and tag clutter across **Thailand**, **Laos**, **Japan**, and general **US 50 States** views so the 3D maps stay uncluttered.
+- **US 50 State Capitals Quiz Mode:** Added a dedicated `เมืองหลวง 50 รัฐ` (`50 Capitals`) scope for the United States — gold capital pins render strictly in this mode across all 50 states, supporting both **Locate** and **Recall** typing (e.g., `sacramento, california` or `แซคราเมนโต`).
 
 ### Patch 0.5
 - **United States (50 States) & Japan (47 Prefectures):** Added interactive 3D maps for the **USA** (all 50 states incl. Alaska / Hawaii insets, 4 regions, Thai & English names & mottos) and **Japan** (all 47 prefectures across 8 regions, Thai & English names & mottos), accessible directly from Home launch cards and the quick TopBar switcher.

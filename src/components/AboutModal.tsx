@@ -14,6 +14,21 @@ interface ReleaseEntry {
 
 const RELEASE_HISTORY: ReleaseEntry[] = [
   {
+    version: 'Patch 0.6',
+    titleTh: 'เสียงกดในเว็บ · ล้างจุดเมืองทั่วไป · โหมดทายเมืองหลวงสหรัฐฯ 50 รัฐ',
+    titleEn: 'Tactile Click Sounds, Clean Pinless General Maps & US 50 State Capitals Quiz Mode',
+    bulletsTh: [
+      'เพิ่มเสียงกดปุ่ม แผนที่ 3 มิติ และเสียงแจ้งผลตอนทายถูก-ผิดด้วย Web Audio API (เปิด-ปิดได้ใน Settings)',
+      'นำหมุดจุดเมืองและป้ายเมืองออกจากแผนที่ ไทย ลาว ญี่ปุ่น และโหมด 50 รัฐสหรัฐฯ เพื่อให้แผนที่สะอาดไม่รกตา',
+      'เพิ่มโหมด "เมืองหลวง 50 รัฐ" (State Capitals) ในสหรัฐอเมริกา โดยแสดงหมุดทองเฉพาะโหมดนี้ พร้อมเล่นทั้งคลิกหาและพิมพ์ตอบ เช่น sacramento, california หรือ แซคราเมนโต',
+    ],
+    bulletsEn: [
+      'Added tactile Web Audio API click, selection, success, and error sound effects (toggleable in Settings)',
+      'Removed city pin clutter across Thailand, Laos, Japan, and general US 50 States views',
+      'Added dedicated US 50 State Capitals mode showing gold pins strictly while practicing capitals (supporting inputs like "sacramento, california" and Thai names)',
+    ],
+  },
+  {
     version: 'Patch 0.5',
     titleTh: 'สหรัฐอเมริกา 50 รัฐ · ญี่ปุ่น 47 จังหวัด · จุดเมืองสำคัญ · Tutorial',
     titleEn: 'USA 50 States, Japan 47 Prefectures, Major City Pins & Settings Tutorial',
@@ -121,7 +136,7 @@ export const AboutModal: React.FC = () => {
             <div>
               <h2 id="about-modal-title">{t.aboutTitle}</h2>
               <span className="patch-tag-italic">
-                v0.5 · TH (77) · LA (18) · US (50) · JP (47)
+                v0.6 · TH (77) · LA (18) · US (50 + Capitals) · JP (47)
               </span>
             </div>
           </div>
@@ -163,7 +178,7 @@ export const AboutModal: React.FC = () => {
             <>
               <p className="modal-lead">{t.aboutDesc}</p>
 
-              <h3>Patch 0.5</h3>
+              <h3>Patch 0.6</h3>
               <ul className="modal-list">
                 {(uiLang === 'th'
                   ? RELEASE_HISTORY[0].bulletsTh

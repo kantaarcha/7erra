@@ -6,6 +6,7 @@ import {
   Compass,
   Globe,
   History,
+  Landmark,
   Layers,
   MapPin,
   Navigation,
@@ -29,6 +30,7 @@ export const HomeView: React.FC = () => {
     enterAllDistricts,
     enterLaosOverview,
     enterUsaOverview,
+    enterUsaCapitals,
     enterJapanOverview,
     enterProvince,
     setSettingsOpen,
@@ -214,6 +216,21 @@ export const HomeView: React.FC = () => {
           <button
             type="button"
             className="launch-card"
+            onClick={() => enterJapanOverview('all')}
+          >
+            <div className="launch-icon forge">
+              <Globe size={18} />
+            </div>
+            <div className="launch-body">
+              <h3>{t.launchJapanTitle}</h3>
+              <p>{t.launchJapanDesc}</p>
+            </div>
+            <ArrowRight size={15} className="launch-arrow" />
+          </button>
+
+          <button
+            type="button"
+            className="launch-card"
             onClick={() => enterUsaOverview('all')}
           >
             <div className="launch-icon emerald">
@@ -228,15 +245,15 @@ export const HomeView: React.FC = () => {
 
           <button
             type="button"
-            className="launch-card full-span"
-            onClick={() => enterJapanOverview('all')}
+            className="launch-card"
+            onClick={() => enterUsaCapitals('all')}
           >
-            <div className="launch-icon forge">
-              <Globe size={18} />
+            <div className="launch-icon teal">
+              <Landmark size={18} />
             </div>
             <div className="launch-body">
-              <h3>{t.launchJapanTitle}</h3>
-              <p>{t.launchJapanDesc}</p>
+              <h3>{t.launchUsaCapitalsTitle}</h3>
+              <p>{t.launchUsaCapitalsDesc}</p>
             </div>
             <ArrowRight size={15} className="launch-arrow" />
           </button>

@@ -19,14 +19,18 @@ import {
   X,
 } from 'lucide-react';
 import {
-  getActiveCityList,
   getActiveDistrictList,
   getActiveProvinceList,
   getActiveSubdistrictList,
   useTerraStore,
 } from '../store/useTerraStore';
 import { translations } from '../i18n/translations';
-import type { AllSubdistrictItem, AnswerLanguage, RegionFilter } from '../types/geo';
+import type {
+  AllSubdistrictItem,
+  AnswerLanguage,
+  CityItem,
+  RegionFilter,
+} from '../types/geo';
 
 const TH_SHORT_REGION_LABELS: Record<string, { th: string; en: string }> = {
   '1': { th: 'เหนือ', en: 'North' },
@@ -73,7 +77,6 @@ export const ControlPanel: React.FC = () => {
     activeProvince,
     uiLang,
     quizLang,
-    showCities,
     mode,
     scope,
     regionFilter,
@@ -126,10 +129,15 @@ export const ControlPanel: React.FC = () => {
     [country, thailandData, laosData, usaData, japanData],
   );
 
-  const countryCities = useMemo(
-    () => getActiveCityList({ country, thailandData, laosData, usaData, japanData }),
-    [country, thailandData, laosData, usaData, japanData],
-  );
+  const capitalByParentMap = useMemo(() => {
+    const map = new Map<string, CityItem>();
+    if (country === 'US') {
+      for (const c of usaData.cities) {
+        map.set(c.parentCode, c);
+      }
+    }
+    return map;
+  }, [country, usaData.cities]);
 
   const regionsInCountry = useMemo(() => {
     if (country === 'LA') return laosData.regions;
@@ -185,12 +193,26 @@ export const ControlPanel: React.FC = () => {
   );
 
   const effectiveScope =
-    country === 'US' || country === 'JP' ? 'provinces' : scope;
+    country === 'US'
+      ? scope === 'capitals'
+        ? 'capitals'
+        : 'provinces'
+      : country === 'JP'
+        ? 'provinces'
+        : scope;
+  const isProvinceLikeScope =
+    effectiveScope === 'provinces' || effectiveScope === 'capitals';
+  const isUsCapitalsMode = country === 'US' && effectiveScope === 'capitals';
 
   const selectedProvince = useMemo(() => {
-    if (effectiveScope !== 'provinces' || !selectedId) return null;
+    if (!isProvinceLikeScope || !selectedId) return null;
     return allProvincesInCountry.find((p) => p.code === selectedId) ?? null;
-  }, [effectiveScope, selectedId, allProvincesInCountry]);
+  }, [isProvinceLikeScope, selectedId, allProvincesInCountry]);
+
+  const selectedCapital = useMemo(() => {
+    if (!isUsCapitalsMode || !selectedProvince) return null;
+    return capitalByParentMap.get(selectedProvince.code) ?? null;
+  }, [isUsCapitalsMode, selectedProvince, capitalByParentMap]);
 
   const selectedDistrict = useMemo(() => {
     if (effectiveScope !== 'districts' || !selectedId) return null;
@@ -203,11 +225,6 @@ export const ControlPanel: React.FC = () => {
       allProvincesInCountry.find((p) => p.code === selectedDistrict.parentId) ?? null
     );
   }, [selectedDistrict, allProvincesInCountry]);
-
-  const citiesInSelectedProvince = useMemo(() => {
-    if (!selectedProvince || !showCities) return [];
-    return countryCities.filter((c) => c.parentCode === selectedProvince.code);
-  }, [selectedProvince, showCities, countryCities]);
 
   const subdistrictsOfSelectedDistrict = useMemo(() => {
     if (!selectedDistrict || country !== 'TH') return [];
@@ -266,14 +283,28 @@ export const ControlPanel: React.FC = () => {
 
   const filteredProvinces = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
-    return activeProvinces.filter(
-      (p) =>
-        !q ||
+    return activeProvinces.filter((p) => {
+      if (!q) return true;
+      if (
         p.name.th.toLowerCase().includes(q) ||
         p.name.en.toLowerCase().includes(q) ||
-        p.code.toLowerCase().includes(q),
-    );
-  }, [activeProvinces, searchQuery]);
+        p.code.toLowerCase().includes(q)
+      ) {
+        return true;
+      }
+      if (isUsCapitalsMode) {
+        const cap = capitalByParentMap.get(p.code);
+        if (
+          cap &&
+          (cap.name.th.toLowerCase().includes(q) ||
+            cap.name.en.toLowerCase().includes(q))
+        ) {
+          return true;
+        }
+      }
+      return false;
+    });
+  }, [activeProvinces, searchQuery, isUsCapitalsMode, capitalByParentMap]);
 
   const filteredDistricts = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
@@ -310,9 +341,20 @@ export const ControlPanel: React.FC = () => {
   const locateTarget = useMemo(() => {
     if (mode !== 'locate' || locateIndex >= locateQueue.length) return null;
     const targetCode = locateQueue[locateIndex];
-    if (effectiveScope === 'provinces') {
+    if (isProvinceLikeScope) {
       const p = allProvincesInCountry.find((x) => x.code === targetCode);
       if (!p) return null;
+      if (isUsCapitalsMode) {
+        const cap = capitalByParentMap.get(p.code);
+        if (cap) {
+          return {
+            code: p.code,
+            th: cap.name.th,
+            en: cap.name.en,
+            hintZone: `${p.name[uiLang]} · ${p.regionName[uiLang]}`,
+          };
+        }
+      }
       return {
         code: p.code,
         th:
@@ -358,9 +400,12 @@ export const ControlPanel: React.FC = () => {
     mode,
     locateIndex,
     locateQueue,
+    isProvinceLikeScope,
+    isUsCapitalsMode,
     effectiveScope,
     country,
     allProvincesInCountry,
+    capitalByParentMap,
     activeDistricts,
     activeSubdistricts,
     activeProvince,
@@ -374,10 +419,10 @@ export const ControlPanel: React.FC = () => {
   );
 
   const activeIdsSet = useMemo(() => {
-    if (effectiveScope === 'provinces') return new Set(activeProvinces.map((p) => p.code));
+    if (isProvinceLikeScope) return new Set(activeProvinces.map((p) => p.code));
     if (effectiveScope === 'districts') return new Set(activeDistricts.map((d) => d.code));
     return new Set(activeSubdistricts.map((s) => s.code));
-  }, [effectiveScope, activeProvinces, activeDistricts, activeSubdistricts]);
+  }, [isProvinceLikeScope, effectiveScope, activeProvinces, activeDistricts, activeSubdistricts]);
 
   const quizDoneCount = useMemo(() => {
     if (mode === 'explore') return 0;
@@ -400,13 +445,17 @@ export const ControlPanel: React.FC = () => {
       : null;
 
   const mobileSummaryTitle =
-    selectedProvince?.name[uiLang] ??
+    (selectedCapital && selectedProvince
+      ? `${selectedCapital.name[uiLang]}, ${selectedProvince.name[uiLang]}`
+      : selectedProvince?.name[uiLang]) ??
     selectedDistrict?.name[uiLang] ??
     selectedSubdistrictInfo?.item.name[uiLang] ??
     (focusedProvinceCode && activeProvince
       ? activeProvince.meta.name[uiLang]
       : country === 'US'
-        ? t.usaTitle
+        ? isUsCapitalsMode
+          ? t.usCapitalsSummary
+          : t.usaTitle
         : country === 'JP'
           ? t.japanTitle
           : country === 'LA'
@@ -451,7 +500,9 @@ export const ControlPanel: React.FC = () => {
 
   const adminSummaryText =
     country === 'US'
-      ? t.usAdminSummary
+      ? isUsCapitalsMode
+        ? t.usCapitalsSummary
+        : t.usAdminSummary
       : country === 'JP'
         ? t.jpAdminSummary
         : country === 'LA'
@@ -577,7 +628,7 @@ export const ControlPanel: React.FC = () => {
               ))}
             </div>
 
-            {effectiveScope === 'provinces' && (
+            {isProvinceLikeScope && (
               <div className="admin-summary-line">{adminSummaryText}</div>
             )}
 
@@ -769,7 +820,9 @@ export const ControlPanel: React.FC = () => {
                   <div className="detail-title-col">
                     <div className="detail-kicker-row">
                       <span className="detail-type-italic">
-                        {selectedProvince.regionName[uiLang]} · {selectedProvince.code}
+                        {selectedCapital
+                          ? `${t.capitalHeaderBadge} · ${selectedProvince.name[uiLang]} · ${selectedProvince.code}`
+                          : `${selectedProvince.regionName[uiLang]} · ${selectedProvince.code}`}
                       </span>
                       {selectedProvince.isSpecialAdmin && (
                         <span className="special-admin-tag">
@@ -777,9 +830,15 @@ export const ControlPanel: React.FC = () => {
                         </span>
                       )}
                     </div>
-                    <h2 className="detail-title">{selectedProvince.name.th}</h2>
+                    <h2 className="detail-title">
+                      {selectedCapital
+                        ? `${selectedCapital.name.th}, ${selectedProvince.name.th}`
+                        : selectedProvince.name.th}
+                    </h2>
                     <p className="detail-subtitle-italic">
-                      {selectedProvince.name.en}
+                      {selectedCapital
+                        ? `${selectedCapital.name.en}, ${selectedProvince.name.en}`
+                        : selectedProvince.name.en}
                     </p>
                   </div>
 
@@ -838,21 +897,6 @@ export const ControlPanel: React.FC = () => {
                     </span>
                   )}
                 </div>
-
-                {citiesInSelectedProvince.length > 0 && (
-                  <div className="sublist-inline">
-                    <span className="sublist-inline-title">
-                      {t.citiesHeader} ({citiesInSelectedProvince.length})
-                    </span>
-                    <div className="sublist-inline-links">
-                      {citiesInSelectedProvince.map((c) => (
-                        <span key={c.id} className="sublist-city-tag">
-                          • {uiLang === 'th' ? c.name.th : c.name.en}
-                        </span>
-                      ))}
-                    </div>
-                  </div>
-                )}
 
                 {country === 'LA' && districtsOfSelectedProvince.length > 0 && (
                   <div className="sublist-inline">
@@ -1100,28 +1144,36 @@ export const ControlPanel: React.FC = () => {
               </div>
 
               <div className="area-list">
-                {effectiveScope === 'provinces' &&
-                  filteredProvinces.map((p) => (
-                    <button
-                      key={p.code}
-                      type="button"
-                      className={`area-row ${selectedId === p.code ? 'selected' : ''}`}
-                      onClick={() => setSelectedId(p.code)}
-                    >
-                      <div className="area-row-names">
-                        <span className="area-name-main">
-                          {uiLang === 'th' ? p.name.th : p.name.en}
-                        </span>
-                        <span className="area-name-sub">
-                          {uiLang === 'th' ? p.name.en : p.name.th} ·{' '}
-                          {p.regionName[uiLang]}
-                        </span>
-                      </div>
-                      {p.districtCount > 0 && (
-                        <span className="area-count-num">{p.districtCount}</span>
-                      )}
-                    </button>
-                  ))}
+                {isProvinceLikeScope &&
+                  filteredProvinces.map((p) => {
+                    const cap = isUsCapitalsMode ? capitalByParentMap.get(p.code) : undefined;
+                    const mainLabel = cap
+                      ? uiLang === 'th'
+                        ? cap.name.th
+                        : cap.name.en
+                      : uiLang === 'th'
+                        ? p.name.th
+                        : p.name.en;
+                    const subLabel = cap
+                      ? `${uiLang === 'th' ? cap.name.en : cap.name.th} · ${p.name[uiLang]}`
+                      : `${uiLang === 'th' ? p.name.en : p.name.th} · ${p.regionName[uiLang]}`;
+                    return (
+                      <button
+                        key={p.code}
+                        type="button"
+                        className={`area-row ${selectedId === p.code ? 'selected' : ''}`}
+                        onClick={() => setSelectedId(p.code)}
+                      >
+                        <div className="area-row-names">
+                          <span className="area-name-main">{mainLabel}</span>
+                          <span className="area-name-sub">{subLabel}</span>
+                        </div>
+                        {p.districtCount > 0 && (
+                          <span className="area-count-num">{p.districtCount}</span>
+                        )}
+                      </button>
+                    );
+                  })}
 
                 {effectiveScope === 'districts' &&
                   visibleDistrictRows.map((d) => (
@@ -1220,7 +1272,9 @@ export const ControlPanel: React.FC = () => {
                   />
                 </div>
 
-                <p className="quiz-kicker">{t.locatePrompt}</p>
+                <p className="quiz-kicker">
+                  {isUsCapitalsMode ? t.locateCapitalPrompt : t.locatePrompt}
+                </p>
                 <div className="quiz-target-box">
                   {(quizLang === 'th' || quizLang === 'both') && (
                     <h2 className="quiz-target-main">{locateTarget.th}</h2>
@@ -1237,7 +1291,9 @@ export const ControlPanel: React.FC = () => {
                     </p>
                   )}
                 </div>
-                <p className="quiz-instruction">{t.locateSubPrompt}</p>
+                <p className="quiz-instruction">
+                  {isUsCapitalsMode ? t.locateCapitalSubPrompt : t.locateSubPrompt}
+                </p>
 
                 {locateHintActive && locateTarget.hintZone && (
                   <div className="hint-banner">
@@ -1332,15 +1388,17 @@ export const ControlPanel: React.FC = () => {
                   value={recallInput}
                   onChange={(e) => setRecallInput(e.target.value)}
                   placeholder={
-                    country === 'US'
-                      ? t.recallPlaceholderState
-                      : country === 'JP'
-                        ? t.recallPlaceholderPrefecture
-                        : effectiveScope === 'provinces'
-                          ? t.recallPlaceholderProvince
-                          : effectiveScope === 'districts'
-                            ? t.recallPlaceholderDistrict
-                            : t.recallPlaceholderSubdistrict
+                    isUsCapitalsMode
+                      ? t.recallPlaceholderCapital
+                      : country === 'US'
+                        ? t.recallPlaceholderState
+                        : country === 'JP'
+                          ? t.recallPlaceholderPrefecture
+                          : effectiveScope === 'provinces'
+                            ? t.recallPlaceholderProvince
+                            : effectiveScope === 'districts'
+                              ? t.recallPlaceholderDistrict
+                              : t.recallPlaceholderSubdistrict
                   }
                   className="recall-input"
                   autoComplete="off"
@@ -1395,7 +1453,7 @@ export const ControlPanel: React.FC = () => {
             </div>
 
             <div className="recall-chips">
-              {(effectiveScope === 'provinces'
+              {(isProvinceLikeScope
                 ? activeProvinces
                 : effectiveScope === 'districts'
                   ? activeDistricts
@@ -1409,12 +1467,18 @@ export const ControlPanel: React.FC = () => {
                 .slice(0, 200)
                 .map((item) => {
                   const isFound = recallFoundIds.includes(item.code);
+                  const cap = isUsCapitalsMode ? capitalByParentMap.get(item.code) : undefined;
+                  const chipText = cap
+                    ? `${uiLang === 'th' ? cap.name.th : cap.name.en}, ${uiLang === 'th' ? item.name.th : item.name.en}`
+                    : uiLang === 'th'
+                      ? item.name.th
+                      : item.name.en;
                   return (
                     <span
                       key={item.code}
                       className={`recall-chip ${isFound ? 'found' : 'revealed'}`}
                     >
-                      {uiLang === 'th' ? item.name.th : item.name.en}
+                      {chipText}
                     </span>
                   );
                 })}

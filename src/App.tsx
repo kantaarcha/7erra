@@ -9,10 +9,14 @@ import { ProgressModal } from './components/ProgressModal';
 import { SettingsModal } from './components/SettingsModal';
 import { AboutModal } from './components/AboutModal';
 import { TutorialModal } from './components/TutorialModal';
+import {
+  playClickSound,
+  setSoundEnabled as setAudioSoundEnabled,
+} from './utils/sound';
 import logoImg from './assets/logo.png';
 
 export function App() {
-  const { theme, uiLang, fontScale, showHome, loadingProvince } =
+  const { theme, uiLang, fontScale, soundEnabled, showHome, loadingProvince } =
     useTerraStore();
 
   useEffect(() => {
@@ -20,6 +24,31 @@ export function App() {
     document.documentElement.lang = uiLang;
     document.documentElement.style.setProperty('--font-scale', String(fontScale));
   }, [theme, uiLang, fontScale]);
+
+  useEffect(() => {
+    setAudioSoundEnabled(soundEnabled);
+  }, [soundEnabled]);
+
+  useEffect(() => {
+    const handlePointerDown = (e: PointerEvent) => {
+      const target = e.target as HTMLElement | null;
+      if (!target) return;
+      const interactive = target.closest(
+        'button, [role="tab"], [role="button"], select, input[type="checkbox"], .setting-toggle-row',
+      );
+      if (!interactive) return;
+      if (
+        interactive instanceof HTMLButtonElement ||
+        interactive instanceof HTMLSelectElement ||
+        interactive instanceof HTMLInputElement
+      ) {
+        if (interactive.disabled) return;
+      }
+      playClickSound();
+    };
+    document.addEventListener('pointerdown', handlePointerDown, { passive: true });
+    return () => document.removeEventListener('pointerdown', handlePointerDown);
+  }, []);
 
   return (
     <div className={`app-shell theme-${theme}`}>

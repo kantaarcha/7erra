@@ -1,13 +1,13 @@
 export function normalizeAnswer(raw: string): string {
   let s = raw.trim().toLowerCase();
   // Remove Thai prefixes
-  s = s.replace(/^(จังหวัด|เขต|แขวง|อำเภอ|ตำบล|จ\.|อ\.|ต\.)\s*/g, '');
+  s = s.replace(/^(จังหวัด|เขต|แขวง|อำเภอ|ตำบล|เมืองหลวง|เมืองเอก|จ\.|อ\.|ต\.)\s*/g, '');
   // Remove English prefixes
   s = s.replace(
-    /^(province|khet|khwaeng|amphoe|tambon|district|subdistrict)\s+/gi,
+    /^(province|state|prefecture|khet|khwaeng|amphoe|tambon|district|subdistrict)\s+/gi,
     '',
   );
-  s = s.replace(/[\s\-_.]+/g, ' ').trim();
+  s = s.replace(/[\s\-_.,/()]+/g, ' ').trim();
   return s;
 }
 

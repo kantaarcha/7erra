@@ -12,7 +12,7 @@ export const SettingsModal: React.FC = () => {
     username,
     autoFollow,
     strictSpelling,
-    showCities,
+    soundEnabled,
     settingsOpen,
     setSettingsOpen,
     openTutorialFromSettings,
@@ -24,7 +24,7 @@ export const SettingsModal: React.FC = () => {
     toggleTheme,
     setAutoFollow,
     setStrictSpelling,
-    setShowCities,
+    setSoundEnabled,
     resetAllProgress,
   } = useTerraStore();
 
@@ -92,16 +92,16 @@ export const SettingsModal: React.FC = () => {
             />
           </div>
 
-          {/* Show Major Cities Toggle */}
+          {/* Click & Feedback Sound Toggle */}
           <label className="setting-toggle-row">
             <div className="setting-info">
-              <strong>{t.settingCitiesLabel}</strong>
-              <span>{t.settingCitiesDesc}</span>
+              <strong>{t.settingSoundLabel}</strong>
+              <span>{t.settingSoundDesc}</span>
             </div>
             <input
               type="checkbox"
-              checked={showCities}
-              onChange={(e) => setShowCities(e.target.checked)}
+              checked={soundEnabled}
+              onChange={(e) => setSoundEnabled(e.target.checked)}
             />
           </label>
 

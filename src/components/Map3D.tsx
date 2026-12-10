@@ -529,7 +529,10 @@ interface CityMarkersLayerProps {
   mode: 'explore' | 'locate' | 'recall';
   showLabels: boolean;
   selectedParentId: string | null;
+  hoveredParentId: string | null;
   hoveredCityId: string | null;
+  solvedParentIds: Set<string>;
+  revealedParentIds: Set<string>;
   onHoverCity: (id: string | null) => void;
   onSelectCityParent: (parentCode: string) => void;
 }
@@ -544,7 +547,10 @@ const CityMarkersLayer: React.FC<CityMarkersLayerProps> = React.memo(
     mode,
     showLabels,
     selectedParentId,
+    hoveredParentId,
     hoveredCityId,
+    solvedParentIds,
+    revealedParentIds,
     onHoverCity,
     onSelectCityParent,
   }) => {
@@ -567,6 +573,9 @@ const CityMarkersLayer: React.FC<CityMarkersLayerProps> = React.memo(
         {cities.map((city) => {
           const isHovered = hoveredCityId === city.id;
           const isParentSelected = selectedParentId === city.parentCode;
+          const isParentHovered = hoveredParentId === city.parentCode;
+          const isSolved = solvedParentIds.has(city.parentCode);
+          const isRevealed = revealedParentIds.has(city.parentCode);
           const active = isHovered || (mode === 'explore' && isParentSelected);
           const pinRadius = unitH * (city.isCapital ? 0.52 : 0.36) * (isHovered ? 1.25 : 1);
           const stemHeight = unitH * (active ? 1.35 : 0.95);
@@ -588,9 +597,11 @@ const CityMarkersLayer: React.FC<CityMarkersLayerProps> = React.memo(
 
           const pinColor = active
             ? '#F97316'
-            : city.isCapital
-              ? '#FBBF24'
-              : '#38BDF8';
+            : isSolved
+              ? '#10B981'
+              : isRevealed
+                ? '#F59E0B'
+                : '#FBBF24';
           const stemColor = active
             ? '#FB923C'
             : theme === 'dark'
@@ -598,7 +609,9 @@ const CityMarkersLayer: React.FC<CityMarkersLayerProps> = React.memo(
               : '#475569';
 
           const displayLabel =
-            mode === 'explore' && (isHovered || isParentSelected || showLabels);
+            mode === 'explore'
+              ? isHovered || (showLabels && !isParentSelected && !isParentHovered)
+              : isHovered && (isSolved || isRevealed);
 
           return (
             <group key={city.id}>
@@ -643,7 +656,7 @@ const CityMarkersLayer: React.FC<CityMarkersLayerProps> = React.memo(
                 <meshStandardMaterial
                   color={pinColor}
                   emissive={pinColor}
-                  emissiveIntensity={active ? 0.45 : city.isCapital ? 0.28 : 0.16}
+                  emissiveIntensity={active ? 0.45 : isSolved ? 0.35 : 0.25}
                   roughness={0.32}
                   metalness={0.15}
                 />
@@ -764,7 +777,6 @@ const SceneContent: React.FC = () => {
   const activeProvince = useTerraStore((s) => s.activeProvince);
   const theme = useTerraStore((s) => s.theme);
   const uiLang = useTerraStore((s) => s.uiLang);
-  const showCities = useTerraStore((s) => s.showCities);
   const hoveredCityId = useTerraStore((s) => s.hoveredCityId);
   const setHoveredCityId = useTerraStore((s) => s.setHoveredCityId);
   const mode = useTerraStore((s) => s.mode);
@@ -794,7 +806,17 @@ const SceneContent: React.FC = () => {
   const submitLocateClick = useTerraStore((s) => s.submitLocateClick);
   const getCurrentProgressKey = useTerraStore((s) => s.getCurrentProgressKey);
 
-  const effectiveScope = country === 'US' || country === 'JP' ? 'provinces' : scope;
+  const effectiveScope =
+    country === 'US'
+      ? scope === 'capitals'
+        ? 'capitals'
+        : 'provinces'
+      : country === 'JP'
+        ? 'provinces'
+        : scope;
+  const isProvinceLikeScope =
+    effectiveScope === 'provinces' || effectiveScope === 'capitals';
+  const isUsCapitalsMode = country === 'US' && effectiveScope === 'capitals';
   const unitH = Math.max(0.035, cameraPreset.span * 0.022);
 
   const subdistrictMap = useMemo(() => {
@@ -818,7 +840,7 @@ const SceneContent: React.FC = () => {
 
   const hintMatchId = useMemo(() => {
     if (!locateHintActive || !currentTargetCode) return null;
-    if (effectiveScope === 'provinces' || effectiveScope === 'districts') {
+    if (isProvinceLikeScope || effectiveScope === 'districts') {
       return currentTargetCode;
     }
     if (focusedProvinceCode && activeProvince) {
@@ -837,6 +859,7 @@ const SceneContent: React.FC = () => {
   }, [
     locateHintActive,
     currentTargetCode,
+    isProvinceLikeScope,
     effectiveScope,
     focusedProvinceCode,
     activeProvince,
@@ -936,18 +959,30 @@ const SceneContent: React.FC = () => {
     [country, thailandData, laosData, usaData, japanData],
   );
 
-  const visibleCities = useMemo(() => {
-    if (!showCities || showHome) return [];
-    const raw = getActiveCityList({
-      country,
-      thailandData,
-      laosData,
-      usaData,
-      japanData,
-    });
-    if (focusedProvinceCode) {
-      return raw.filter((c) => c.parentCode === focusedProvinceCode);
+  const capitalByParentMap = useMemo(() => {
+    const map = new Map<string, CityItem>();
+    if (isUsCapitalsMode) {
+      for (const c of usaData.cities) {
+        map.set(c.parentCode, c);
+      }
     }
+    return map;
+  }, [isUsCapitalsMode, usaData.cities]);
+
+  const solvedParentIds = useMemo(() => {
+    if (mode === 'locate') return new Set(locateCorrectIds);
+    if (mode === 'recall') return new Set(recallFoundIds);
+    return new Set<string>();
+  }, [mode, locateCorrectIds, recallFoundIds]);
+
+  const revealedParentIds = useMemo(
+    () => (mode === 'recall' ? new Set(recallRevealedIds) : new Set<string>()),
+    [mode, recallRevealedIds],
+  );
+
+  const visibleCities = useMemo(() => {
+    if (showHome || !isUsCapitalsMode) return [];
+    const raw = getActiveCityList({ country, scope, usaData });
     if (regionFilter !== 'all') {
       const allowedParents = new Set(
         provinceList
@@ -957,18 +992,7 @@ const SceneContent: React.FC = () => {
       return raw.filter((c) => allowedParents.has(c.parentCode));
     }
     return raw;
-  }, [
-    showCities,
-    showHome,
-    country,
-    thailandData,
-    laosData,
-    usaData,
-    japanData,
-    focusedProvinceCode,
-    regionFilter,
-    provinceList,
-  ]);
+  }, [showHome, isUsCapitalsMode, country, scope, usaData, regionFilter, provinceList]);
 
   // Full country district list (respecting regionFilter when not focused on 1 province)
   const districtList = useMemo(
@@ -1156,8 +1180,8 @@ const SceneContent: React.FC = () => {
         />
       )}
 
-      {/* LEVEL 1: PROVINCES / STATES / PREFECTURES */}
-      {effectiveScope === 'provinces' &&
+      {/* LEVEL 1: PROVINCES / STATES / PREFECTURES / US CAPITALS */}
+      {isProvinceLikeScope &&
         provinceList.map((prov, idx) => {
           const inFilter =
             regionFilter === 'all' || prov.regionCode === regionFilter;
@@ -1213,10 +1237,31 @@ const SceneContent: React.FC = () => {
             targetHeight = unitH * 1.35;
           }
 
+          const cap = isUsCapitalsMode ? capitalByParentMap.get(prov.code) : undefined;
           const allowLabel =
             mode === 'explore'
-              ? showLabels || isSelected || isHovered
+              ? isUsCapitalsMode
+                ? isSelected || isHovered
+                : showLabels || isSelected || isHovered
               : isLocateCorrect || isRecallFound || isRecallRevealed;
+
+          const labelMain = cap
+            ? uiLang === 'th'
+              ? `${cap.name.th}, ${prov.name.th}`
+              : `${cap.name.en}, ${prov.name.en}`
+            : uiLang === 'th'
+              ? prov.name.th
+              : prov.name.en;
+          const labelSub =
+            isSelected || isHovered
+              ? cap
+                ? uiLang === 'th'
+                  ? `${cap.name.en}, ${prov.name.en}`
+                  : `${cap.name.th}, ${prov.name.th}`
+                : uiLang === 'th'
+                  ? prov.name.en
+                  : prov.name.th
+              : undefined;
 
           return (
             <MapBlock
@@ -1231,14 +1276,8 @@ const SceneContent: React.FC = () => {
                 isSelected || isHovered ? palette.borderActive : palette.border
               }
               dimmed={!inFilter}
-              labelText={uiLang === 'th' ? prov.name.th : prov.name.en}
-              labelSubtext={
-                isSelected || isHovered
-                  ? uiLang === 'th'
-                    ? prov.name.en
-                    : prov.name.th
-                  : undefined
-              }
+              labelText={labelMain}
+              labelSubtext={labelSub}
               showLabel={inFilter && allowLabel}
               isHighlightedLabel={isSelected || isHovered}
               theme={theme}
@@ -1589,7 +1628,7 @@ const SceneContent: React.FC = () => {
           );
         })}
 
-      {/* MAJOR CITIES 3D DOT MARKERS (TH, LA, US, JP) */}
+      {/* US STATE CAPITALS 3D GOLD PINS (Rendered strictly in Capitals mode) */}
       {visibleCities.length > 0 && (
         <CityMarkersLayer
           cities={visibleCities}
@@ -1600,7 +1639,10 @@ const SceneContent: React.FC = () => {
           mode={mode}
           showLabels={showLabels}
           selectedParentId={selectedId}
+          hoveredParentId={hoveredId}
           hoveredCityId={hoveredCityId}
+          solvedParentIds={solvedParentIds}
+          revealedParentIds={revealedParentIds}
           onHoverCity={setHoveredCityId}
           onSelectCityParent={handleSelectCityParent}
         />

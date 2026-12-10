@@ -16,6 +16,7 @@ export const ProgressModal: React.FC = () => {
     enterThailandOverview,
     enterLaosOverview,
     enterUsaOverview,
+    enterUsaCapitals,
     enterJapanOverview,
     enterProvince,
   } = useTerraStore();
@@ -63,6 +64,7 @@ export const ProgressModal: React.FC = () => {
   const laProg = getRec('la-provinces');
   const laDistProg = getRec('la-districts');
   const usProg = getRec('us-states');
+  const usCapProg = getRec('us-capitals');
   const jpProg = getRec('jp-prefectures');
 
   return (
@@ -146,21 +148,27 @@ export const ProgressModal: React.FC = () => {
             </div>
           </div>
 
-          {/* USA & Japan Overview Progress */}
+          {/* USA States & Capitals Progress */}
           <div className="prog-section">
+            <div className="prog-province-head">
+              <button
+                type="button"
+                className="prog-prov-title-btn"
+                onClick={() => {
+                  enterUsaOverview('all');
+                  setProgressOpen(false);
+                }}
+              >
+                <strong>{t.countryUsa}</strong>
+                <span className="prog-prov-sub">
+                  {t.usAdminSummary} · {t.usCapitalsSummary}
+                </span>
+              </button>
+            </div>
+
             <div className="prog-level-grid">
               <div className="prog-level-flat">
-                <button
-                  type="button"
-                  className="prog-prov-title-btn"
-                  onClick={() => {
-                    enterUsaOverview('all');
-                    setProgressOpen(false);
-                  }}
-                >
-                  <strong>{t.countryUsa}</strong>
-                  <span className="prog-prov-sub">{t.usAdminSummary}</span>
-                </button>
+                <h4>{uiLang === 'th' ? '50 รัฐ (States)' : '50 States'}</h4>
                 {renderBarRow(t.progressLocateLabel, usProg.locateDone.length, 50, 'amber')}
                 {renderBarRow(t.progressRecallLabel, usProg.recallDone.length, 50, 'emerald')}
               </div>
@@ -170,14 +178,40 @@ export const ProgressModal: React.FC = () => {
                   type="button"
                   className="prog-prov-title-btn"
                   onClick={() => {
-                    enterJapanOverview('all');
+                    enterUsaCapitals('all');
                     setProgressOpen(false);
                   }}
                 >
-                  <strong>{t.countryJapan}</strong>
-                  <span className="prog-prov-sub">{t.jpAdminSummary}</span>
+                  <h4>{uiLang === 'th' ? 'เมืองหลวง 50 รัฐ (Capitals)' : '50 State Capitals'}</h4>
                 </button>
+                {renderBarRow(t.progressLocateLabel, usCapProg.locateDone.length, 50, 'amber')}
+                {renderBarRow(t.progressRecallLabel, usCapProg.recallDone.length, 50, 'emerald')}
+              </div>
+            </div>
+          </div>
+
+          {/* Japan Overview Progress */}
+          <div className="prog-section">
+            <div className="prog-province-head">
+              <button
+                type="button"
+                className="prog-prov-title-btn"
+                onClick={() => {
+                  enterJapanOverview('all');
+                  setProgressOpen(false);
+                }}
+              >
+                <strong>{t.countryJapan}</strong>
+                <span className="prog-prov-sub">{t.jpAdminSummary}</span>
+              </button>
+            </div>
+            <div className="prog-level-grid">
+              <div className="prog-level-flat">
+                <h4>{uiLang === 'th' ? '47 จังหวัด (Prefectures)' : '47 Prefectures'}</h4>
                 {renderBarRow(t.progressLocateLabel, jpProg.locateDone.length, 47, 'amber')}
+              </div>
+              <div className="prog-level-flat">
+                <h4>{uiLang === 'th' ? 'พิมพ์จำ (Recall)' : 'Recall Quiz'}</h4>
                 {renderBarRow(t.progressRecallLabel, jpProg.recallDone.length, 47, 'emerald')}
               </div>
             </div>

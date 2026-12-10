@@ -71,8 +71,8 @@ export const TutorialModal: React.FC = () => {
                 <li>
                   <strong>{isTh ? 'คลิกที่พื้นที่:' : 'Click territory:'}</strong>{' '}
                   {isTh
-                    ? 'ดูข้อมูล คำขวัญ เมืองสำคัญ หรือส่งคำตอบ'
-                    : 'Inspect details, motto, cities, or submit Locate answer'}
+                    ? 'ดูข้อมูล คำขวัญ หรือส่งคำตอบ (เปิดหมุดเฉพาะตอนเล่นเมืองหลวงสหรัฐฯ)'
+                    : 'Inspect details, mottos, or submit answers (pins appear only in US Capitals mode)'}
                 </li>
               </ul>
             </div>
@@ -111,8 +111,8 @@ export const TutorialModal: React.FC = () => {
                 <li>
                   <strong>{t.modeExplore}:</strong>{' '}
                   {isTh
-                    ? 'กดดูข้อมูลพื้นที่ คำขวัญ และจุดเมืองสำคัญ (ไม่นับติ๊กถูก)'
-                    : 'Browse boundaries, mottos, and city pins without checkmarks'}
+                    ? 'กดดูข้อมูลพื้นที่และคำขวัญบนแผนที่โล่งสะอาดตา (ไม่นับติ๊กถูก)'
+                    : 'Browse clean 3D boundaries and mottos without checkmarks'}
                 </li>
                 <li>
                   <strong>{t.modeLocate}:</strong>{' '}
@@ -123,8 +123,8 @@ export const TutorialModal: React.FC = () => {
                 <li>
                   <strong>{t.modeRecall}:</strong>{' '}
                   {isTh
-                    ? 'พิมพ์ชื่อจังหวัด รัฐ อำเภอ หรือตำบล รองรับทั้งไทยและอังกฤษ'
-                    : 'Type names from memory (supports Thai & English)'}
+                    ? 'พิมพ์ชื่อจังหวัด รัฐ หรือเมืองหลวง (เช่น sacramento, california) รองรับไทย / อังกฤษ'
+                    : 'Type names from memory (e.g. sacramento, california — supports TH & EN)'}
                 </li>
               </ul>
             </div>
@@ -133,7 +133,7 @@ export const TutorialModal: React.FC = () => {
               <div className="tutorial-item-head">
                 <Globe size={16} className="accent-teal-icon" />
                 <strong>
-                  {isTh ? 'การสลับประเทศ & จุดเมืองสำคัญ' : 'Countries & City Markers'}
+                  {isTh ? 'การสลับประเทศ · เมืองหลวงสหรัฐฯ · เสียงกด' : 'Countries, US Capitals & Sound'}
                 </strong>
               </div>
               <ul className="modal-list">
@@ -146,10 +146,10 @@ export const TutorialModal: React.FC = () => {
                 </li>
                 <li>
                   <MapPin size={12} style={{ display: 'inline', verticalAlign: 'middle' }} />{' '}
-                  <strong>{isTh ? 'สหรัฐฯ (50 รัฐ) & ญี่ปุ่น (47 จังหวัด):' : 'USA & Japan:'}</strong>{' '}
+                  <strong>{isTh ? 'สหรัฐฯ & ญี่ปุ่น:' : 'USA & Japan:'}</strong>{' '}
                   {isTh
-                    ? 'สลับจากปุ่มแถบบนหรือหน้า Home พร้อมเปิด-ปิดจุดเมืองสำคัญได้ในตั้งค่า'
-                    : 'Switch from the TopBar or Home screen; toggle city markers in Settings'}
+                    ? 'สลับจากแถบบนหรือหน้า Home โดยสหรัฐฯ เลือกเล่นได้ทั้ง 50 รัฐ และ เมืองหลวง 50 รัฐ (เปิด-ปิดเสียงกดได้ที่ตั้งค่า)'
+                    : 'Switch in TopBar or Home; USA supports both 50 States and 50 State Capitals quiz modes (toggle sound in Settings)'}
                 </li>
               </ul>
             </div>

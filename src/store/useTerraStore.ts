@@ -23,6 +23,13 @@ import type {
 } from '../types/geo';
 import { cameraForBounds, computeWorldBounds } from '../utils/geoTo3d';
 import { findMatchingCandidate } from '../utils/matching';
+import {
+  playClickSound,
+  playErrorSound,
+  playSelectSound,
+  playSuccessSound,
+  setSoundEnabled as setAudioSoundEnabled,
+} from '../utils/sound';
 import thProvincesJson from '../data/th-provinces.json';
 import thAllDistrictsJson from '../data/th-all-districts.json';
 import laosJson from '../data/laos.json';
@@ -47,7 +54,7 @@ const EAGER_PROVINCES: Record<string, ProvinceDataset> = {
 };
 
 const PROGRESS_KEY = '7erra_v05_progress';
-const SETTINGS_KEY = '7erra_v05_settings';
+const SETTINGS_KEY = '7erra_v06_settings';
 const FONT_STEPS = [0.88, 0.94, 1.0, 1.1, 1.22];
 
 interface PersistedSettings {
@@ -58,7 +65,7 @@ interface PersistedSettings {
   theme: AppTheme;
   autoFollow: boolean;
   strictSpelling: boolean;
-  showCities: boolean;
+  soundEnabled: boolean;
 }
 
 const DEFAULT_SETTINGS: PersistedSettings = {
@@ -69,12 +76,14 @@ const DEFAULT_SETTINGS: PersistedSettings = {
   theme: 'dark',
   autoFollow: true,
   strictSpelling: false,
-  showCities: true,
+  soundEnabled: true,
 };
 
 function loadSettings(): PersistedSettings {
   try {
-    const raw = localStorage.getItem(SETTINGS_KEY);
+    const raw =
+      localStorage.getItem(SETTINGS_KEY) ??
+      localStorage.getItem('7erra_v05_settings');
     if (!raw) return DEFAULT_SETTINGS;
     const parsed = JSON.parse(raw) as Partial<PersistedSettings>;
     return {
@@ -83,6 +92,8 @@ function loadSettings(): PersistedSettings {
       fontScale: FONT_STEPS.includes(Number(parsed.fontScale))
         ? Number(parsed.fontScale)
         : 1.0,
+      soundEnabled:
+        typeof parsed.soundEnabled === 'boolean' ? parsed.soundEnabled : true,
     };
   } catch {
     return DEFAULT_SETTINGS;
@@ -192,7 +203,7 @@ export interface TerraState {
   fontScale: number;
   autoFollow: boolean;
   strictSpelling: boolean;
-  showCities: boolean;
+  soundEnabled: boolean;
 
   // Map UI & Modals
   mode: StudyMode;
@@ -242,13 +253,14 @@ export interface TerraState {
   toggleTheme: () => void;
   setAutoFollow: (val: boolean) => void;
   setStrictSpelling: (val: boolean) => void;
-  setShowCities: (val: boolean) => void;
+  setSoundEnabled: (val: boolean) => void;
 
   setMode: (mode: StudyMode) => void;
   setRegionFilter: (region: RegionFilter) => void;
   enterThailandOverview: (region?: RegionFilter) => void;
   enterLaosOverview: (region?: RegionFilter) => void;
   enterUsaOverview: (region?: RegionFilter) => void;
+  enterUsaCapitals: (region?: RegionFilter) => void;
   enterJapanOverview: (region?: RegionFilter) => void;
   enterAllDistricts: (region?: RegionFilter) => void;
   enterAllSubdistricts: (region?: RegionFilter) => Promise<void>;
@@ -299,12 +311,13 @@ export function getActiveProvinceList(
 }
 
 export function getActiveCityList(
-  state: Pick<TerraState, 'country' | 'thailandData' | 'laosData' | 'usaData' | 'japanData'>,
+  state: Pick<TerraState, 'country' | 'scope' | 'usaData'>,
 ): CityItem[] {
-  if (state.country === 'LA') return state.laosData.cities;
-  if (state.country === 'US') return state.usaData.cities;
-  if (state.country === 'JP') return state.japanData.cities;
-  return state.thailandData.cities;
+  // Show city markers strictly in US State Capitals mode (no clutter in TH / LA / JP / US States)
+  if (state.country === 'US' && state.scope === 'capitals') {
+    return state.usaData.cities;
+  }
+  return [];
 }
 
 export function getActiveDistrictList(
@@ -346,7 +359,12 @@ export function getActiveSubdistrictList(
 }
 
 function getActiveIdsForQuiz(state: TerraState): string[] {
-  if (state.scope === 'provinces' || state.country === 'US' || state.country === 'JP') {
+  if (
+    state.scope === 'provinces' ||
+    state.scope === 'capitals' ||
+    state.country === 'US' ||
+    state.country === 'JP'
+  ) {
     return getActiveProvinceList(state)
       .filter((p) => state.regionFilter === 'all' || p.regionCode === state.regionFilter)
       .map((p) => p.code);
@@ -366,11 +384,12 @@ function persistSettingsFromState(s: TerraState) {
     theme: s.theme,
     autoFollow: s.autoFollow,
     strictSpelling: s.strictSpelling,
-    showCities: s.showCities,
+    soundEnabled: s.soundEnabled,
   });
 }
 
 const initSettings = loadSettings();
+setAudioSoundEnabled(initSettings.soundEnabled);
 
 const initialBounds = computeWorldBounds(
   THAILAND_DATA.provinces.map((p) => p.geometry),
@@ -407,7 +426,7 @@ export const useTerraStore = create<TerraState>((set, get) => ({
   fontScale: initSettings.fontScale,
   autoFollow: initSettings.autoFollow,
   strictSpelling: initSettings.strictSpelling,
-  showCities: initSettings.showCities,
+  soundEnabled: initSettings.soundEnabled,
 
   mode: 'explore',
   selectedId: null,
@@ -446,6 +465,11 @@ export const useTerraStore = create<TerraState>((set, get) => ({
     const { country, scope, regionFilter, focusedProvinceCode, focusedDistrictCode } =
       get();
     if (country === 'US') {
+      if (scope === 'capitals') {
+        return regionFilter === 'all'
+          ? 'us-capitals'
+          : `us-region-${regionFilter}-capitals`;
+      }
       return regionFilter === 'all' ? 'us-states' : `us-region-${regionFilter}-states`;
     }
     if (country === 'JP') {
@@ -538,9 +562,11 @@ export const useTerraStore = create<TerraState>((set, get) => ({
     persistSettingsFromState(get());
   },
 
-  setShowCities: (showCities) => {
-    set({ showCities, hoveredCityId: null });
+  setSoundEnabled: (soundEnabled) => {
+    setAudioSoundEnabled(soundEnabled);
+    set({ soundEnabled });
     persistSettingsFromState(get());
+    if (soundEnabled) playClickSound();
   },
 
   setMode: (mode) => {
@@ -617,6 +643,27 @@ export const useTerraStore = create<TerraState>((set, get) => ({
       country: 'US',
       showHome: false,
       scope: 'provinces',
+      regionFilter: region,
+      focusedProvinceCode: null,
+      focusedDistrictCode: null,
+      activeProvince: null,
+      selectedId: null,
+      hoveredId: null,
+      hoveredCityId: null,
+      neighborHovered: null,
+      searchQuery: '',
+    });
+    get().flyToCurrentScope();
+    const m = get().mode;
+    if (m === 'locate') get().startLocateSession();
+    if (m === 'recall') get().resetRecallSession();
+  },
+
+  enterUsaCapitals: (region = 'all') => {
+    set({
+      country: 'US',
+      showHome: false,
+      scope: 'capitals',
       regionFilter: region,
       focusedProvinceCode: null,
       focusedDistrictCode: null,
@@ -795,10 +842,19 @@ export const useTerraStore = create<TerraState>((set, get) => ({
 
   setScope: async (scope) => {
     const { country, regionFilter, focusedProvinceCode } = get();
-    if (country === 'US' || country === 'JP') {
-      // States / Prefectures only (no deeper drill-down)
+    if (country === 'JP') {
+      // Prefectures only (no deeper drill-down)
       return;
     }
+    if (country === 'US') {
+      if (scope === 'capitals') {
+        get().enterUsaCapitals(regionFilter);
+      } else if (scope === 'provinces') {
+        get().enterUsaOverview(regionFilter);
+      }
+      return;
+    }
+    if (scope === 'capitals') return;
     if (scope === 'provinces') {
       if (country === 'LA') get().enterLaosOverview(regionFilter);
       else get().enterThailandOverview(regionFilter);
@@ -910,8 +966,11 @@ export const useTerraStore = create<TerraState>((set, get) => ({
       ...(isMobile && selectedId ? { mobileSheetOpen: true } : {}),
     });
 
-    if (selectedId && autoFollow) {
-      get().flyToEntity(selectedId);
+    if (selectedId) {
+      playSelectSound();
+      if (autoFollow) {
+        get().flyToEntity(selectedId);
+      }
     }
   },
 
@@ -958,7 +1017,7 @@ export const useTerraStore = create<TerraState>((set, get) => ({
     let padFactor =
       country === 'LA' ? 0.8 : country === 'US' ? 0.68 : country === 'JP' ? 0.78 : 0.72;
 
-    if (scope === 'provinces' || country === 'US' || country === 'JP') {
+    if (scope === 'provinces' || scope === 'capitals' || country === 'US' || country === 'JP') {
       const filtered = provList
         .filter((p) => regionFilter === 'all' || p.regionCode === regionFilter)
         .map((p) => p.geometry);
@@ -1015,7 +1074,7 @@ export const useTerraStore = create<TerraState>((set, get) => ({
     } = get();
     let geom = null;
 
-    if (scope === 'provinces' || country === 'US' || country === 'JP') {
+    if (scope === 'provinces' || scope === 'capitals' || country === 'US' || country === 'JP') {
       const p = getActiveProvinceList(get()).find((x) => x.code === id);
       if (p) geom = p.geometry;
     } else if (scope === 'districts') {
@@ -1081,6 +1140,7 @@ export const useTerraStore = create<TerraState>((set, get) => ({
 
     if (
       scope === 'provinces' ||
+      scope === 'capitals' ||
       scope === 'districts' ||
       country === 'US' ||
       country === 'JP'
@@ -1098,6 +1158,7 @@ export const useTerraStore = create<TerraState>((set, get) => ({
     }
 
     if (isMatch) {
+      playSuccessSound();
       const key = get().getCurrentProgressKey();
       const rec = getRecord(progress, key);
       const updatedProgress: SeparateProgressMap = {
@@ -1120,6 +1181,7 @@ export const useTerraStore = create<TerraState>((set, get) => ({
         progress: updatedProgress,
       });
     } else {
+      playErrorSound();
       const nextWrong = locateWrongCount + 1;
       set({
         locateWrongFlashId: clickedId,
@@ -1151,12 +1213,43 @@ export const useTerraStore = create<TerraState>((set, get) => ({
   activateLocateHint: () => set({ locateHintActive: true }),
 
   submitRecallInput: (rawInput) => {
-    const { country, scope, recallFoundIds, recallStreak, progress, strictSpelling } =
-      get();
+    const {
+      country,
+      scope,
+      usaData,
+      recallFoundIds,
+      recallStreak,
+      progress,
+      strictSpelling,
+    } = get();
     const activeIds = new Set(getActiveIdsForQuiz(get()));
 
-    let candidates: { id: string; nameTh: string; nameEn: string; aliases: string[] }[] = [];
-    if (scope === 'provinces' || country === 'US' || country === 'JP') {
+    interface RecallCand {
+      id: string;
+      nameTh: string;
+      nameEn: string;
+      aliases: string[];
+      feedbackLabel?: string;
+    }
+
+    let candidates: RecallCand[] = [];
+    if (country === 'US' && scope === 'capitals') {
+      const stateLookup = new Map(usaData.provinces.map((p) => [p.code, p]));
+      candidates = usaData.cities
+        .filter((c) => activeIds.has(c.parentCode))
+        .map((c) => {
+          const st = stateLookup.get(c.parentCode);
+          return {
+            id: c.parentCode,
+            nameTh: c.name.th,
+            nameEn: c.name.en,
+            aliases: c.aliases ?? [],
+            feedbackLabel: st
+              ? `${c.name.th}, ${st.name.th} (${c.name.en}, ${st.name.en})`
+              : `${c.name.th} (${c.name.en})`,
+          };
+        });
+    } else if (scope === 'provinces' || country === 'US' || country === 'JP') {
       candidates = getActiveProvinceList(get())
         .filter((p) => activeIds.has(p.code))
         .map((p) => ({
@@ -1187,6 +1280,7 @@ export const useTerraStore = create<TerraState>((set, get) => ({
 
     const match = findMatchingCandidate(rawInput, candidates, strictSpelling);
     if (!match) {
+      playErrorSound();
       set({
         recallFeedback: { type: 'wrong' },
         recallStreak: 0,
@@ -1194,16 +1288,20 @@ export const useTerraStore = create<TerraState>((set, get) => ({
       return;
     }
 
+    const label = match.feedbackLabel ?? `${match.nameTh} (${match.nameEn})`;
+
     if (recallFoundIds.includes(match.id)) {
+      playClickSound();
       set({
         recallFeedback: {
           type: 'already',
-          label: `${match.nameTh} (${match.nameEn})`,
+          label,
         },
       });
       return;
     }
 
+    playSuccessSound();
     const key = get().getCurrentProgressKey();
     const rec = getRecord(progress, key);
     const updatedProgress: SeparateProgressMap = {
@@ -1219,7 +1317,7 @@ export const useTerraStore = create<TerraState>((set, get) => ({
       recallFoundIds: [...recallFoundIds, match.id],
       recallFeedback: {
         type: 'correct',
-        label: `${match.nameTh} (${match.nameEn})`,
+        label,
       },
       recallStreak: recallStreak + 1,
       progress: updatedProgress,

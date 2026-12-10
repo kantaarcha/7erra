@@ -2,6 +2,7 @@ import React from 'react';
 import {
   BarChart3,
   Info,
+  Landmark,
   Layers,
   Moon,
   Settings,
@@ -41,7 +42,9 @@ export const TopBar: React.FC = () => {
     focusedProvinceCode && activeProvince
       ? activeProvince.meta.name[uiLang]
       : country === 'US'
-        ? `${t.countryUsa} · ${t.usAdminSummary}`
+        ? scope === 'capitals'
+          ? `${t.countryUsa} · ${t.usCapitalsSummary}`
+          : `${t.countryUsa} · ${t.usAdminSummary}`
         : country === 'JP'
           ? `${t.countryJapan} · ${t.jpAdminSummary}`
           : country === 'LA'
@@ -112,10 +115,24 @@ export const TopBar: React.FC = () => {
         {/* Scope Switcher */}
         <div className="scope-switch" role="group" aria-label="Map Scope">
           {country === 'US' ? (
-            <button type="button" className="scope-btn active">
-              <Layers size={13} />
-              <span>{t.scopeStates}</span>
-            </button>
+            <>
+              <button
+                type="button"
+                className={`scope-btn ${scope !== 'capitals' ? 'active' : ''}`}
+                onClick={() => void setScope('provinces')}
+              >
+                <Layers size={13} />
+                <span>{t.scopeStates}</span>
+              </button>
+              <button
+                type="button"
+                className={`scope-btn ${scope === 'capitals' ? 'active' : ''}`}
+                onClick={() => void setScope('capitals')}
+              >
+                <Landmark size={13} />
+                <span>{t.scopeCapitals}</span>
+              </button>
+            </>
           ) : country === 'JP' ? (
             <button type="button" className="scope-btn active">
               <Layers size={13} />
