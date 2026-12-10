@@ -33,6 +33,7 @@ import {
 import thProvincesJson from '../data/th-provinces.json';
 import thAllDistrictsJson from '../data/th-all-districts.json';
 import laosJson from '../data/laos.json';
+import myanmarJson from '../data/myanmar.json';
 import usaJson from '../data/usa.json';
 import japanJson from '../data/japan.json';
 import th10Json from '../data/provinces/th-10.json';
@@ -41,6 +42,7 @@ import th11Json from '../data/provinces/th-11.json';
 const THAILAND_DATA = thProvincesJson as unknown as ThailandProvincesDataset;
 const ALL_DISTRICTS_DATA = thAllDistrictsJson as unknown as AllDistrictsDataset;
 const LAOS_DATA = laosJson as unknown as LaosDataset;
+const MYANMAR_DATA = myanmarJson as unknown as CountryAdm1Dataset;
 const USA_DATA = usaJson as unknown as CountryAdm1Dataset;
 const JAPAN_DATA = japanJson as unknown as CountryAdm1Dataset;
 
@@ -182,6 +184,7 @@ export interface TerraState {
   allDistrictsData: AllDistrictsDataset;
   allSubdistrictsData: AllSubdistrictsDataset | null;
   laosData: LaosDataset;
+  myanmarData: CountryAdm1Dataset;
   usaData: CountryAdm1Dataset;
   japanData: CountryAdm1Dataset;
   provinceCache: Record<string, ProvinceDataset>;
@@ -259,6 +262,7 @@ export interface TerraState {
   setRegionFilter: (region: RegionFilter) => void;
   enterThailandOverview: (region?: RegionFilter) => void;
   enterLaosOverview: (region?: RegionFilter) => void;
+  enterMyanmarOverview: (region?: RegionFilter) => void;
   enterUsaOverview: (region?: RegionFilter) => void;
   enterUsaCapitals: (region?: RegionFilter) => void;
   enterJapanOverview: (region?: RegionFilter) => void;
@@ -302,9 +306,13 @@ export interface TerraState {
 }
 
 export function getActiveProvinceList(
-  state: Pick<TerraState, 'country' | 'thailandData' | 'laosData' | 'usaData' | 'japanData'>,
+  state: Pick<
+    TerraState,
+    'country' | 'thailandData' | 'laosData' | 'myanmarData' | 'usaData' | 'japanData'
+  >,
 ): ProvinceItem[] {
   if (state.country === 'LA') return state.laosData.provinces;
+  if (state.country === 'MM') return state.myanmarData.provinces;
   if (state.country === 'US') return state.usaData.provinces;
   if (state.country === 'JP') return state.japanData.provinces;
   return state.thailandData.provinces;
@@ -313,7 +321,7 @@ export function getActiveProvinceList(
 export function getActiveCityList(
   state: Pick<TerraState, 'country' | 'scope' | 'usaData'>,
 ): CityItem[] {
-  // Show city markers strictly in US State Capitals mode (no clutter in TH / LA / JP / US States)
+  // Show city markers strictly in US State Capitals mode (no clutter in TH / LA / MM / JP / US States)
   if (state.country === 'US' && state.scope === 'capitals') {
     return state.usaData.cities;
   }
@@ -326,7 +334,7 @@ export function getActiveDistrictList(
     'country' | 'focusedProvinceCode' | 'activeProvince' | 'regionFilter' | 'allDistrictsData' | 'laosData'
   >,
 ): DistrictItem[] {
-  if (state.country === 'US' || state.country === 'JP') return [];
+  if (state.country === 'US' || state.country === 'JP' || state.country === 'MM') return [];
   if (state.focusedProvinceCode && state.activeProvince) {
     return state.activeProvince.districts;
   }
@@ -363,7 +371,8 @@ function getActiveIdsForQuiz(state: TerraState): string[] {
     state.scope === 'provinces' ||
     state.scope === 'capitals' ||
     state.country === 'US' ||
-    state.country === 'JP'
+    state.country === 'JP' ||
+    state.country === 'MM'
   ) {
     return getActiveProvinceList(state)
       .filter((p) => state.regionFilter === 'all' || p.regionCode === state.regionFilter)
@@ -407,6 +416,7 @@ export const useTerraStore = create<TerraState>((set, get) => ({
   allDistrictsData: ALL_DISTRICTS_DATA,
   allSubdistrictsData: null,
   laosData: LAOS_DATA,
+  myanmarData: MYANMAR_DATA,
   usaData: USA_DATA,
   japanData: JAPAN_DATA,
   provinceCache: EAGER_PROVINCES,
@@ -464,6 +474,9 @@ export const useTerraStore = create<TerraState>((set, get) => ({
   getCurrentProgressKey: () => {
     const { country, scope, regionFilter, focusedProvinceCode, focusedDistrictCode } =
       get();
+    if (country === 'MM') {
+      return regionFilter === 'all' ? 'mm-divisions' : `mm-region-${regionFilter}-divisions`;
+    }
     if (country === 'US') {
       if (scope === 'capitals') {
         return regionFilter === 'all'
@@ -516,6 +529,7 @@ export const useTerraStore = create<TerraState>((set, get) => ({
 
   setCountry: (country, region = 'all') => {
     if (country === 'LA') get().enterLaosOverview(region);
+    else if (country === 'MM') get().enterMyanmarOverview(region);
     else if (country === 'US') get().enterUsaOverview(region);
     else if (country === 'JP') get().enterJapanOverview(region);
     else get().enterThailandOverview(region);
@@ -620,6 +634,27 @@ export const useTerraStore = create<TerraState>((set, get) => ({
   enterLaosOverview: (region = 'all') => {
     set({
       country: 'LA',
+      showHome: false,
+      scope: 'provinces',
+      regionFilter: region,
+      focusedProvinceCode: null,
+      focusedDistrictCode: null,
+      activeProvince: null,
+      selectedId: null,
+      hoveredId: null,
+      hoveredCityId: null,
+      neighborHovered: null,
+      searchQuery: '',
+    });
+    get().flyToCurrentScope();
+    const m = get().mode;
+    if (m === 'locate') get().startLocateSession();
+    if (m === 'recall') get().resetRecallSession();
+  },
+
+  enterMyanmarOverview: (region = 'all') => {
+    set({
+      country: 'MM',
       showHome: false,
       scope: 'provinces',
       regionFilter: region,
@@ -773,7 +808,11 @@ export const useTerraStore = create<TerraState>((set, get) => ({
   },
 
   enterProvince: async (provinceCode, startMode) => {
-    if (provinceCode.startsWith('US-') || provinceCode.startsWith('JP-')) {
+    if (
+      provinceCode.startsWith('US-') ||
+      provinceCode.startsWith('JP-') ||
+      provinceCode.startsWith('MM-')
+    ) {
       return;
     }
 
@@ -842,8 +881,8 @@ export const useTerraStore = create<TerraState>((set, get) => ({
 
   setScope: async (scope) => {
     const { country, regionFilter, focusedProvinceCode } = get();
-    if (country === 'JP') {
-      // Prefectures only (no deeper drill-down)
+    if (country === 'JP' || country === 'MM') {
+      // Admin-1 only (no deeper drill-down)
       return;
     }
     if (country === 'US') {
@@ -1015,9 +1054,23 @@ export const useTerraStore = create<TerraState>((set, get) => ({
     const provList = getActiveProvinceList(get());
     let geoms = provList.map((p) => p.geometry);
     let padFactor =
-      country === 'LA' ? 0.8 : country === 'US' ? 0.68 : country === 'JP' ? 0.78 : 0.72;
+      country === 'LA'
+        ? 0.8
+        : country === 'MM'
+          ? 0.78
+          : country === 'US'
+            ? 0.68
+            : country === 'JP'
+              ? 0.78
+              : 0.72;
 
-    if (scope === 'provinces' || scope === 'capitals' || country === 'US' || country === 'JP') {
+    if (
+      scope === 'provinces' ||
+      scope === 'capitals' ||
+      country === 'US' ||
+      country === 'JP' ||
+      country === 'MM'
+    ) {
       const filtered = provList
         .filter((p) => regionFilter === 'all' || p.regionCode === regionFilter)
         .map((p) => p.geometry);
@@ -1074,7 +1127,13 @@ export const useTerraStore = create<TerraState>((set, get) => ({
     } = get();
     let geom = null;
 
-    if (scope === 'provinces' || scope === 'capitals' || country === 'US' || country === 'JP') {
+    if (
+      scope === 'provinces' ||
+      scope === 'capitals' ||
+      country === 'US' ||
+      country === 'JP' ||
+      country === 'MM'
+    ) {
       const p = getActiveProvinceList(get()).find((x) => x.code === id);
       if (p) geom = p.geometry;
     } else if (scope === 'districts') {
@@ -1143,7 +1202,8 @@ export const useTerraStore = create<TerraState>((set, get) => ({
       scope === 'capitals' ||
       scope === 'districts' ||
       country === 'US' ||
-      country === 'JP'
+      country === 'JP' ||
+      country === 'MM'
     ) {
       isMatch = clickedId === targetCode;
     } else {
@@ -1249,7 +1309,12 @@ export const useTerraStore = create<TerraState>((set, get) => ({
               : `${c.name.th} (${c.name.en})`,
           };
         });
-    } else if (scope === 'provinces' || country === 'US' || country === 'JP') {
+    } else if (
+      scope === 'provinces' ||
+      country === 'US' ||
+      country === 'JP' ||
+      country === 'MM'
+    ) {
       candidates = getActiveProvinceList(get())
         .filter((p) => activeIds.has(p.code))
         .map((p) => ({

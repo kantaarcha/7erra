@@ -139,17 +139,17 @@ export const TutorialModal: React.FC = () => {
               <ul className="modal-list">
                 <li>
                   <Compass size={12} style={{ display: 'inline', verticalAlign: 'middle' }} />{' '}
-                  <strong>{isTh ? 'ไทย ↔ ลาว:' : 'Thailand ↔ Laos:'}</strong>{' '}
+                  <strong>{isTh ? 'ไทย ↔ ลาว ↔ เมียนมา:' : 'TH ↔ LA ↔ MM:'}</strong>{' '}
                   {isTh
-                    ? 'คลิกที่ประเทศเพื่อนบ้านหรือปุ่ม "ไปยังประเทศลาว / ไทย" บนแผนที่'
-                    : 'Click the neighboring country or floating pill directly on the 3D map'}
+                    ? 'คลิกประเทศเพื่อนบ้านหรือปุ่มบนแผนที่เพื่อข้ามไปมาระหว่าง ไทย ลาว และเมียนมาได้ทันที'
+                    : 'Click neighboring countries or floating pills on the 3D map to hop across Thailand, Laos, and Myanmar'}
                 </li>
                 <li>
                   <MapPin size={12} style={{ display: 'inline', verticalAlign: 'middle' }} />{' '}
                   <strong>{isTh ? 'สหรัฐฯ & ญี่ปุ่น:' : 'USA & Japan:'}</strong>{' '}
                   {isTh
-                    ? 'สลับจากแถบบนหรือหน้า Home โดยสหรัฐฯ เลือกเล่นได้ทั้ง 50 รัฐ และ เมืองหลวง 50 รัฐ (เปิด-ปิดเสียงกดได้ที่ตั้งค่า)'
-                    : 'Switch in TopBar or Home; USA supports both 50 States and 50 State Capitals quiz modes (toggle sound in Settings)'}
+                    ? 'สลับจากแถบบนหรือหน้า Home โดยสหรัฐฯ เลือกเล่นได้ทั้ง 50 รัฐ และ เมืองหลวง 50 รัฐพร้อมหมุดคริสตัล 3 มิติ (ตั้งค่าเสียงใน Settings)'
+                    : 'Switch in TopBar or Home; USA supports both 50 States and 50 State Capitals crystal beacons (toggle sound in Settings)'}
                 </li>
               </ul>
             </div>

@@ -11,21 +11,26 @@ export interface TranslationDict {
   welcomePrefix: string;
   countryThailand: string;
   countryLaos: string;
+  countryMyanmar: string;
   countryUsa: string;
   countryJapan: string;
   thAdminSummary: string;
   laAdminSummary: string;
+  mmAdminSummary: string;
   usAdminSummary: string;
   usCapitalsSummary: string;
   jpAdminSummary: string;
   goToLaos: string;
   goToThailand: string;
+  goToMyanmar: string;
   launchThailandTitle: string;
   launchThailandDesc: string;
   launchAllDistrictsTitle: string;
   launchAllDistrictsDesc: string;
   launchLaosTitle: string;
   launchLaosDesc: string;
+  launchMyanmarTitle: string;
+  launchMyanmarDesc: string;
   launchUsaTitle: string;
   launchUsaDesc: string;
   launchUsaCapitalsTitle: string;
@@ -36,11 +41,13 @@ export interface TranslationDict {
   launchProvinceDesc: string;
   thailandTitle: string;
   laosTitle: string;
+  myanmarTitle: string;
   usaTitle: string;
   japanTitle: string;
   allDistrictsTitle: string;
   allSubdistrictsNationalTitle: string;
   scopeProvinces: string;
+  scopeDivisions: string;
   scopeStates: string;
   scopeCapitals: string;
   scopePrefectures: string;
@@ -84,6 +91,7 @@ export interface TranslationDict {
   skipBtn: string;
   hintBtn: string;
   recallPlaceholderProvince: string;
+  recallPlaceholderMyanmar: string;
   recallPlaceholderState: string;
   recallPlaceholderCapital: string;
   recallPlaceholderPrefecture: string;
@@ -142,24 +150,27 @@ export const translations: Record<Language, TranslationDict> = {
   th: {
     brandName: '7erra',
     brandTagline: 'สตูดิโอแผนที่ 3 มิติเพื่อการท่องจำ',
-    patchLabel: 'Patch 0.6',
+    patchLabel: 'Patch 0.7',
     homeTitle: 'หน้าหลัก',
     homeSubtitle:
-      'ฝึกท่องจำภูมิศาสตร์ ประเทศไทย (76 จังหวัด และ 1 การปกครองพิเศษ) · ประเทศลาว (18 แขวง) · สหรัฐอเมริกา (50 รัฐ + เมืองหลวงรัฐ) และ ญี่ปุ่น (47 จังหวัด)',
+      'ฝึกท่องจำภูมิศาสตร์ ประเทศไทย (76 + 1) · ลาว (18 แขวง) · เมียนมา (14 รัฐ / เขตภาค) · สหรัฐฯ (50 รัฐ + เมืองหลวง) และ ญี่ปุ่น (47 จังหวัด)',
     usernameLabel: 'ชื่อผู้เล่น (Username)',
     usernamePlaceholder: 'ตั้งชื่อของคุณ เช่น คุณภูมิศาสตร์...',
     welcomePrefix: 'สวัสดี,',
     countryThailand: 'ประเทศไทย',
     countryLaos: 'ประเทศลาว',
+    countryMyanmar: 'ประเทศเมียนมา',
     countryUsa: 'สหรัฐอเมริกา',
     countryJapan: 'ประเทศญี่ปุ่น',
     thAdminSummary: '76 จังหวัด และ 1 การปกครองพิเศษ',
     laAdminSummary: '17 แขวง และ 1 นครหลวง',
+    mmAdminSummary: '7 รัฐ และ 7 เขตภาค (14 พื้นที่)',
     usAdminSummary: '50 รัฐ (States)',
     usCapitalsSummary: 'เมืองหลวง 50 รัฐ (State Capitals)',
     jpAdminSummary: '47 จังหวัด (Prefectures)',
-    goToLaos: 'ไปยังประเทศลาว →',
-    goToThailand: 'ไปยังประเทศไทย →',
+    goToLaos: 'ประเทศลาว · ไปยังลาว →',
+    goToThailand: 'ประเทศไทย · ไปยังไทย →',
+    goToMyanmar: '← ประเทศเมียนมา · ไปยังเมียนมา',
     launchThailandTitle: 'ประเทศไทย · ผังจังหวัด 6 ภาค',
     launchThailandDesc:
       '76 จังหวัด และ 1 การปกครองพิเศษ พร้อมคำขวัญประจำจังหวัดครบทุกแห่ง',
@@ -168,6 +179,9 @@ export const translations: Record<Language, TranslationDict> = {
     launchLaosTitle: 'ประเทศลาว · 18 แขวง / 148 เมือง',
     launchLaosDesc:
       '17 แขวง และ 1 นครหลวงเวียงจันทน์ พร้อมคำแปลไทยครบทั้ง 148 เมือง',
+    launchMyanmarTitle: 'ประเทศเมียนมา · 14 รัฐ / เขตภาค',
+    launchMyanmarDesc:
+      '7 รัฐ และ 7 เขตภาค ติดแนวพรมแดนไทยฝั่งตะวันตก กดสลับข้ามประเทศบนแมพได้',
     launchJapanTitle: 'ประเทศญี่ปุ่น · 47 จังหวัด (Prefectures)',
     launchJapanDesc:
       'แผนที่ 3 มิติครบทั้ง 47 จังหวัด แยกตาม 8 ภูมิภาค พร้อมคำบรรยายภาษาไทย',
@@ -175,17 +189,19 @@ export const translations: Record<Language, TranslationDict> = {
     launchUsaDesc: 'แผนที่ 3 มิติครบ 50 รัฐ แยกตาม 4 ภาค (รวมอะแลสกาและฮาวาย)',
     launchUsaCapitalsTitle: 'สหรัฐอเมริกา · เมืองหลวง 50 รัฐ',
     launchUsaCapitalsDesc:
-      'เปิดหมุดเมืองหลวงรัฐบนแผนที่ 3 มิติ ฝึกทายตำแหน่งหรือพิมพ์ตอบ เช่น Sacramento, California',
+      'หมุดคริสตัล 3 มิติสำหรับฝึกทายและพิมพ์เมืองหลวงรัฐ เช่น Sacramento, California',
     launchProvinceTitle: 'เจาะลึกรายจังหวัด / แขวง',
     launchProvinceDesc:
       'เลือกจังหวัดหรือแขวงของไทย / ลาว เพื่อดูอำเภอ / เขต และตำบล / แขวงข้างในได้ทันที',
     thailandTitle: 'ประเทศไทย',
     laosTitle: 'ประเทศลาว',
+    myanmarTitle: 'ประเทศเมียนมา',
     usaTitle: 'สหรัฐอเมริกา',
     japanTitle: 'ประเทศญี่ปุ่น',
     allDistrictsTitle: 'ผังอำเภอ / เขตทั่วไทย',
     allSubdistrictsNationalTitle: 'ผังตำบล / แขวงทั่วไทย',
     scopeProvinces: 'จังหวัด / แขวง',
+    scopeDivisions: '14 รัฐ / เขตภาค',
     scopeStates: '50 รัฐ',
     scopeCapitals: 'เมืองหลวง 50 รัฐ',
     scopePrefectures: '47 จังหวัด',
@@ -217,7 +233,7 @@ export const translations: Record<Language, TranslationDict> = {
     mottoLabel: 'คำขวัญประจำจังหวัด',
     explorePromptTitle: 'เลือกพื้นที่บนแผนที่ 3 มิติ',
     explorePromptHint:
-      'แตะพื้นที่บนแผนที่ 3 มิติเพื่อดูข้อมูล หรือคลิกปุ่มในเขตลาว / ไทยเพื่อข้ามประเทศ (เปลี่ยนสหรัฐฯ / ญี่ปุ่นได้จากแถบบน)',
+      'แตะพื้นที่บนแผนที่ 3 มิติเพื่อดูข้อมูล หรือคลิกปุ่มในเขตลาว / เมียนมา / ไทยเพื่อข้ามประเทศ (เปลี่ยนสหรัฐฯ / ญี่ปุ่นได้จากแถบบน)',
     searchPlaceholder: 'ค้นหาชื่อพื้นที่ / เมืองหลวง / รหัส...',
     locatePrompt: 'คลิกหาพื้นที่:',
     locateCapitalPrompt: 'คลิกหารัฐที่เป็นที่ตั้งเมืองหลวง:',
@@ -230,6 +246,7 @@ export const translations: Record<Language, TranslationDict> = {
     skipBtn: 'ข้าม',
     hintBtn: 'ใบ้พื้นที่',
     recallPlaceholderProvince: 'พิมพ์ชื่อจังหวัด / แขวง เช่น เชียงใหม่, หลวงพระบาง...',
+    recallPlaceholderMyanmar: 'พิมพ์ชื่อรัฐ / เขตภาคพม่า เช่น ย่างกุ้ง, มัณฑะเลย์, Shan...',
     recallPlaceholderState: 'พิมพ์ชื่อรัฐ เช่น แคลิฟอร์เนีย, Texas, NY...',
     recallPlaceholderCapital:
       'พิมพ์ชื่อเมืองหลวงรัฐ เช่น sacramento, california หรือ แซคราเมนโต...',
@@ -280,58 +297,66 @@ export const translations: Record<Language, TranslationDict> = {
     tutorialSubtitle: 'การควบคุมกล้องบนคอมพิวเตอร์ มือถือ และเทคนิคการท่องจำ',
     aboutTitle: 'เกี่ยวกับ 7erra & บันทึกการอัปเดต',
     aboutTabOverview: 'ภาพรวม & ข้อมูล',
-    aboutTabChangelog: 'บันทึกการอัปเดต (0.0 – 0.6)',
+    aboutTabChangelog: 'บันทึกการอัปเดต (0.0 – 0.7)',
     aboutDesc:
-      'เว็บแอปสำหรับฝึกท่องจำภูมิศาสตร์ด้วยแผนที่ 3 มิติ ครอบคลุม ประเทศไทย (76 จังหวัด และ 1 การปกครองพิเศษ), ประเทศลาว (18 แขวง / 148 เมือง), สหรัฐอเมริกา (50 รัฐ + เมืองหลวงรัฐ) และ ประเทศญี่ปุ่น (47 จังหวัด)',
+      'เว็บแอปสำหรับฝึกท่องจำภูมิศาสตร์ด้วยแผนที่ 3 มิติ ครอบคลุม ประเทศไทย (76 จังหวัด และ 1 การปกครองพิเศษ), ลาว (18 แขวง / 148 เมือง), เมียนมา (14 รัฐ / เขตภาค), สหรัฐฯ (50 รัฐ + เมืองหลวงรัฐ) และ ญี่ปุ่น (47 จังหวัด)',
     aboutDataTitle: 'แหล่งข้อมูลขอบเขตพื้นที่',
     aboutFontTitle: 'แบบอักษร (Typography)',
-    changelogBtnLabel: 'อัปเดต (0.0 – 0.6)',
+    changelogBtnLabel: 'อัปเดต (0.0 – 0.7)',
     closeBtn: 'ปิดหน้าต่าง',
   },
   en: {
     brandName: '7erra',
     brandTagline: '3D Cartographic Memory Studio',
-    patchLabel: 'Patch 0.6',
+    patchLabel: 'Patch 0.7',
     homeTitle: 'Home',
     homeSubtitle:
-      'Master Thailand (76 + 1), Laos (18 Divisions), USA (50 States + Capitals), and Japan (47 Prefectures) on an interactive 3D map.',
+      'Master Thailand (76 + 1), Laos (18 Divisions), Myanmar (14 Regions & States), USA (50 States + Capitals), and Japan (47 Prefectures).',
     usernameLabel: 'Player Username',
     usernamePlaceholder: 'Enter username e.g. คุณภูมิศาสตร์...',
     welcomePrefix: 'Welcome,',
     countryThailand: 'Thailand',
     countryLaos: 'Laos',
+    countryMyanmar: 'Myanmar',
     countryUsa: 'United States',
     countryJapan: 'Japan',
     thAdminSummary: '76 Provinces & 1 Special Admin',
     laAdminSummary: '17 Provinces & 1 Prefecture',
+    mmAdminSummary: '7 States & 7 Regions (14 Divisions)',
     usAdminSummary: '50 States',
     usCapitalsSummary: '50 State Capitals',
     jpAdminSummary: '47 Prefectures',
-    goToLaos: 'Go to Laos →',
-    goToThailand: 'Go to Thailand →',
+    goToLaos: 'Laos · Go to Laos →',
+    goToThailand: 'Thailand · Go to Thailand →',
+    goToMyanmar: '← Myanmar · Go to Myanmar',
     launchThailandTitle: 'Thailand · 6 Regions Overview',
     launchThailandDesc: '76 Provinces & 1 Special Admin with official provincial mottos.',
     launchAllDistrictsTitle: 'Thailand · Full Districts Layout (928)',
     launchAllDistrictsDesc: 'View all 928 districts nationwide across all 77 provinces.',
     launchLaosTitle: 'Laos · 18 Provinces / 148 Districts',
     launchLaosDesc: '17 Provinces & Vientiane Prefecture with 148 Thai-translated districts.',
+    launchMyanmarTitle: 'Myanmar · 14 Regions & States',
+    launchMyanmarDesc:
+      '7 States & 7 Regions bordering western Thailand with direct on-map switching.',
     launchJapanTitle: 'Japan · 47 Prefectures',
     launchJapanDesc: 'Explore and quiz all 47 Japanese prefectures across 8 regions.',
     launchUsaTitle: 'United States · 50 States',
     launchUsaDesc: 'Explore and quiz all 50 US states across 4 census regions.',
     launchUsaCapitalsTitle: 'United States · 50 State Capitals',
     launchUsaCapitalsDesc:
-      'Dedicated 3D pin mode for locating and typing US state capitals (e.g. Sacramento, California).',
+      '3D geometric crystal beacons for locating & typing US state capitals (e.g. Sacramento, California).',
     launchProvinceTitle: 'Province / Division Drill-Down',
     launchProvinceDesc:
       'Pick any Thai or Lao province to explore its districts and subdistricts inside.',
     thailandTitle: 'Thailand',
     laosTitle: 'Laos',
+    myanmarTitle: 'Myanmar',
     usaTitle: 'United States',
     japanTitle: 'Japan',
     allDistrictsTitle: 'All Thailand Districts',
     allSubdistrictsNationalTitle: 'All Thailand Subdistricts',
     scopeProvinces: 'Provinces',
+    scopeDivisions: '14 Divisions',
     scopeStates: '50 States',
     scopeCapitals: '50 Capitals',
     scopePrefectures: '47 Prefectures',
@@ -363,12 +388,12 @@ export const translations: Record<Language, TranslationDict> = {
     mottoLabel: 'Regional Highlight / Motto',
     explorePromptTitle: 'Select a 3D Block on the Map',
     explorePromptHint:
-      'Tap any state or province to inspect details, or click Laos / Thailand directly on the 3D map (switch USA / Japan from the top bar).',
+      'Tap any area to inspect details, or click Laos / Myanmar / Thailand directly on the 3D map (switch USA / Japan from the top bar).',
     searchPlaceholder: 'Search territory / state capital / code...',
     locatePrompt: 'Locate on map:',
     locateCapitalPrompt: 'Find the state with capital:',
     locateSubPrompt: 'Tap the matching 3D polygon block',
-    locateCapitalSubPrompt: 'Click the state or gold capital pin for this city',
+    locateCapitalSubPrompt: 'Click the state or crystal beacon for this city',
     locateHintPrefix: 'Area hint:',
     locateSkipped: 'Skipped',
     locateCompleted: 'Well done! You located every item in this set.',
@@ -376,6 +401,7 @@ export const translations: Record<Language, TranslationDict> = {
     skipBtn: 'Skip',
     hintBtn: 'Hint',
     recallPlaceholderProvince: 'Type province e.g. Chiang Mai, หลวงพระบาง...',
+    recallPlaceholderMyanmar: 'Type state/region e.g. Yangon, ย่างกุ้ง, มัณฑะเลย์, Shan...',
     recallPlaceholderState: 'Type state e.g. California, แคลิฟอร์เนีย, TX...',
     recallPlaceholderCapital:
       'Type state capital e.g. sacramento, california or austin...',
@@ -428,12 +454,12 @@ export const translations: Record<Language, TranslationDict> = {
     tutorialSubtitle: 'Mouse & touch controls plus country & US capitals tips',
     aboutTitle: 'About 7erra & Update Notes',
     aboutTabOverview: 'Overview & Sources',
-    aboutTabChangelog: 'Patch Notes (0.0 – 0.6)',
+    aboutTabChangelog: 'Patch Notes (0.0 – 0.7)',
     aboutDesc:
-      'A custom 3D interactive geography studio covering Thailand (76 Provinces & 1 Special Admin), Laos (18 divisions / 148 districts), United States (50 states + 50 state capitals), and Japan (47 prefectures).',
+      'A custom 3D interactive geography studio covering Thailand (76 + 1), Laos (18 divisions / 148 districts), Myanmar (14 states & regions), United States (50 states + 50 state capitals), and Japan (47 prefectures).',
     aboutDataTitle: 'Boundary Data Attribution',
     aboutFontTitle: 'Typography',
-    changelogBtnLabel: 'Notes (0.0 – 0.6)',
+    changelogBtnLabel: 'Notes (0.0 – 0.7)',
     closeBtn: 'Close',
   },
 };

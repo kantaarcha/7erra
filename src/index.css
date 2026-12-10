@@ -2293,7 +2293,7 @@ button {
 
   .world-jump-switch {
     order: 2;
-    flex: 1 1 auto;
+    flex: 0 0 auto;
     overflow-x: auto;
   }
 
@@ -2305,8 +2305,8 @@ button {
 
   .prov-btn,
   .scope-btn {
-    padding: 4px 7px;
-    font-size: 0.74rem;
+    padding: 4px 5px;
+    font-size: 0.71rem;
     justify-content: center;
     flex: 1;
   }

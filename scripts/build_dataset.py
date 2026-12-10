@@ -18,6 +18,7 @@ from world_meta import (
     US_STATES_META,
     US_STATE_CAPITALS,
     JP_PREFECTURES_META,
+    MYANMAR_DIVISIONS_META,
     TH_MAJOR_CITIES,
     LA_MAJOR_CITIES,
 )
@@ -693,6 +694,67 @@ def build_japan():
         json.dump(bundle, f, ensure_ascii=False, separators=(",", ":"))
     kb = os.path.getsize(out_path) / 1024.0
     print(f"Built japan.json: {len(provinces_out)} prefectures, {len(cities_out)} cities ({kb:.1f} KB)")
+
+
+def build_myanmar():
+    src = os.path.join(GEO_DIR, "mmr_adm1.geojson")
+    with open(src, encoding="utf-8") as f:
+        raw = json.load(f)
+
+    provinces_out = []
+    region_map = {}
+
+    for ft in sorted(raw["features"], key=lambda x: x["properties"]["iso_3166_2"]):
+        code = ft["properties"]["iso_3166_2"].strip()
+        if code not in MYANMAR_DIVISIONS_META:
+            continue
+        th_name, en_name, rcode, r_th, r_en, t_th, t_en, motto, extra_aliases = MYANMAR_DIVISIONS_META[code]
+        geom = simplify_geom(ft["geometry"], 0.012)
+        centroid, area = geom_metrics(geom)
+
+        provinces_out.append({
+            "id": code,
+            "code": code,
+            "countryCode": "MM",
+            "adminLevel": 1,
+            "regionCode": rcode,
+            "regionName": {"th": r_th, "en": r_en},
+            "typeLabel": {"th": t_th, "en": t_en},
+            "districtType": {"th": "เขตเมือง", "en": "Districts"},
+            "subdistrictType": {"th": "", "en": ""},
+            "name": {"th": th_name, "en": en_name},
+            "motto": motto,
+            "isSpecialAdmin": False,
+            "aliases": build_aliases(th_name, en_name, ["รัฐ", "เขต", "ภาค"], ["state", "region", "division"]) + extra_aliases,
+            "centroid": centroid,
+            "areaSqKm": area,
+            "districtCount": 0,
+            "subdistrictCount": 0,
+            "geometry": geom,
+        })
+
+        region_map.setdefault(rcode, {"code": rcode, "name": {"th": r_th, "en": r_en}, "provinceCodes": []})
+        region_map[rcode]["provinceCodes"].append(code)
+
+    regions_out = [region_map[k] for k in sorted(region_map.keys())]
+    bundle = {
+        "meta": {
+            "countryCode": "MM",
+            "name": {"th": "ประเทศเมียนมา", "en": "Myanmar"},
+            "version": "NaturalEarth-MMR-14",
+            "provinceCount": len(provinces_out),
+            "regionCount": len(regions_out),
+            "attribution": "Natural Earth 10m Admin-1 Myanmar",
+        },
+        "regions": regions_out,
+        "provinces": provinces_out,
+        "cities": [],
+    }
+    out_path = os.path.join(DATA_DIR, "myanmar.json")
+    with open(out_path, "w", encoding="utf-8") as f:
+        json.dump(bundle, f, ensure_ascii=False, separators=(",", ":"))
+    kb = os.path.getsize(out_path) / 1024.0
+    print(f"Built myanmar.json: {len(provinces_out)} divisions, {len(regions_out)} regions ({kb:.1f} KB)")
 
 
 def main():

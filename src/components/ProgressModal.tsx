@@ -15,6 +15,7 @@ export const ProgressModal: React.FC = () => {
     resetAllProgress,
     enterThailandOverview,
     enterLaosOverview,
+    enterMyanmarOverview,
     enterUsaOverview,
     enterUsaCapitals,
     enterJapanOverview,
@@ -63,6 +64,7 @@ export const ProgressModal: React.FC = () => {
   const thAllSubProg = getRec('th-all-subdistricts');
   const laProg = getRec('la-provinces');
   const laDistProg = getRec('la-districts');
+  const mmProg = getRec('mm-divisions');
   const usProg = getRec('us-states');
   const usCapProg = getRec('us-capitals');
   const jpProg = getRec('jp-prefectures');
@@ -246,6 +248,35 @@ export const ProgressModal: React.FC = () => {
                 <h4>{uiLang === 'th' ? 'เมืองทั้งหมด (148)' : 'All Districts (148)'}</h4>
                 {renderBarRow(t.progressLocateLabel, laDistProg.locateDone.length, 148, 'amber')}
                 {renderBarRow(t.progressRecallLabel, laDistProg.recallDone.length, 148, 'emerald')}
+              </div>
+            </div>
+          </div>
+
+          {/* Myanmar Overview Progress */}
+          <div className="prog-section">
+            <div className="prog-province-head">
+              <button
+                type="button"
+                className="prog-prov-title-btn"
+                onClick={() => {
+                  enterMyanmarOverview('all');
+                  setProgressOpen(false);
+                }}
+              >
+                <strong>{t.myanmarTitle}</strong>
+                <span className="prog-prov-sub">{t.mmAdminSummary}</span>
+              </button>
+            </div>
+
+            <div className="prog-level-grid">
+              <div className="prog-level-flat">
+                <h4>{uiLang === 'th' ? 'คลิกหา (Locate)' : 'Locate Quiz'}</h4>
+                {renderBarRow(t.progressLocateLabel, mmProg.locateDone.length, 14, 'amber')}
+              </div>
+
+              <div className="prog-level-flat">
+                <h4>{uiLang === 'th' ? 'พิมพ์จำ (Recall)' : 'Recall Quiz'}</h4>
+                {renderBarRow(t.progressRecallLabel, mmProg.recallDone.length, 14, 'emerald')}
               </div>
             </div>
           </div>

@@ -47,15 +47,17 @@ export const TopBar: React.FC = () => {
           : `${t.countryUsa} · ${t.usAdminSummary}`
         : country === 'JP'
           ? `${t.countryJapan} · ${t.jpAdminSummary}`
-          : country === 'LA'
-            ? scope === 'districts'
-              ? `${t.countryLaos} · 148 ${t.districtsCountLabel}`
-              : `${t.countryLaos} · ${t.laAdminSummary}`
-            : scope === 'districts'
-              ? t.allDistrictsTitle
-              : scope === 'subdistricts'
-                ? t.allSubdistrictsNationalTitle
-                : `${t.countryThailand} · ${t.thAdminSummary}`;
+          : country === 'MM'
+            ? `${t.countryMyanmar} · ${t.mmAdminSummary}`
+            : country === 'LA'
+              ? scope === 'districts'
+                ? `${t.countryLaos} · 148 ${t.districtsCountLabel}`
+                : `${t.countryLaos} · ${t.laAdminSummary}`
+              : scope === 'districts'
+                ? t.allDistrictsTitle
+                : scope === 'subdistricts'
+                  ? t.allSubdistrictsNationalTitle
+                  : `${t.countryThailand} · ${t.thAdminSummary}`;
 
   return (
     <header className="topbar">
@@ -85,14 +87,14 @@ export const TopBar: React.FC = () => {
           </div>
         </button>
 
-        {/* Distant Country Quick Buttons (TH-LA cluster | USA | Japan; TH<->LA switched on map!) */}
+        {/* Distant Country Quick Buttons (TH-LA-MM mainland SEA | USA | Japan; TH<->LA<->MM switched on map!) */}
         <div className="world-jump-switch" role="group" aria-label="Region Hub">
           <button
             type="button"
-            className={`prov-btn ${country === 'TH' || country === 'LA' ? 'active' : ''}`}
+            className={`prov-btn ${country === 'TH' || country === 'LA' || country === 'MM' ? 'active' : ''}`}
             onClick={() => setCountry('TH', 'all')}
           >
-            {uiLang === 'th' ? 'ไทย · ลาว' : 'TH · LA'}
+            {uiLang === 'th' ? 'ไทย · เพื่อนบ้าน' : 'TH · LA · MM'}
           </button>
           <button
             type="button"
@@ -137,6 +139,11 @@ export const TopBar: React.FC = () => {
             <button type="button" className="scope-btn active">
               <Layers size={13} />
               <span>{t.scopePrefectures}</span>
+            </button>
+          ) : country === 'MM' ? (
+            <button type="button" className="scope-btn active">
+              <Layers size={13} />
+              <span>{t.scopeDivisions}</span>
             </button>
           ) : (
             <>

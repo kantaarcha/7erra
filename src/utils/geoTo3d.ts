@@ -21,6 +21,12 @@ const PROJECTIONS: Record<CountryCode, ProjectionSpec> = {
     cosLat: Math.cos((13.1 * Math.PI) / 180),
     scale: 40,
   },
+  MM: {
+    originLon: 100.85,
+    originLat: 13.1,
+    cosLat: Math.cos((13.1 * Math.PI) / 180),
+    scale: 40,
+  },
   US: {
     originLon: -96.5,
     originLat: 36.5,

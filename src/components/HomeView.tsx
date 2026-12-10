@@ -29,6 +29,7 @@ export const HomeView: React.FC = () => {
     enterThailandOverview,
     enterAllDistricts,
     enterLaosOverview,
+    enterMyanmarOverview,
     enterUsaOverview,
     enterUsaCapitals,
     enterJapanOverview,
@@ -216,14 +217,14 @@ export const HomeView: React.FC = () => {
           <button
             type="button"
             className="launch-card"
-            onClick={() => enterJapanOverview('all')}
+            onClick={() => enterMyanmarOverview('all')}
           >
-            <div className="launch-icon forge">
+            <div className="launch-icon emerald">
               <Globe size={18} />
             </div>
             <div className="launch-body">
-              <h3>{t.launchJapanTitle}</h3>
-              <p>{t.launchJapanDesc}</p>
+              <h3>{t.launchMyanmarTitle}</h3>
+              <p>{t.launchMyanmarDesc}</p>
             </div>
             <ArrowRight size={15} className="launch-arrow" />
           </button>
@@ -254,6 +255,21 @@ export const HomeView: React.FC = () => {
             <div className="launch-body">
               <h3>{t.launchUsaCapitalsTitle}</h3>
               <p>{t.launchUsaCapitalsDesc}</p>
+            </div>
+            <ArrowRight size={15} className="launch-arrow" />
+          </button>
+
+          <button
+            type="button"
+            className="launch-card full-span"
+            onClick={() => enterJapanOverview('all')}
+          >
+            <div className="launch-icon forge">
+              <Globe size={18} />
+            </div>
+            <div className="launch-body">
+              <h3>{t.launchJapanTitle}</h3>
+              <p>{t.launchJapanDesc}</p>
             </div>
             <ArrowRight size={15} className="launch-arrow" />
           </button>

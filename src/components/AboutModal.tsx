@@ -14,6 +14,19 @@ interface ReleaseEntry {
 
 const RELEASE_HISTORY: ReleaseEntry[] = [
   {
+    version: 'Patch 0.7',
+    titleTh: 'เพิ่มประเทศเมียนมา (14 รัฐ / เขตภาคติดพรมแดนไทย) · หมุดคริสตัล 3 มิติธีม 7erra',
+    titleEn: 'Bordering Myanmar (14 Divisions) & Redesigned 7erra Hex-Crystal 3D Beacons',
+    bulletsTh: [
+      'เพิ่มประเทศเมียนมาเบื้องต้น (7 รัฐ และ 7 เขตภาค ครบ 14 พื้นที่) เชื่อมต่อแนวพรมแดนไทยฝั่งตะวันตก กดสลับข้ามประเทศบนแผนที่ 3 มิติได้ทันที',
+      'ออกแบบตัวปักหมุด 3 มิติใหม่เป็นหมุดคริสตัลทรงเรขาคณิตล้อมวงแหวนหกเหลี่ยมพร้อมฐานเป้าหมาย ล้อกับโทนสีส้ม Forge Orange และ Teal ของเว็บ 7erra',
+    ],
+    bulletsEn: [
+      'Added basic Myanmar coverage (7 States & 7 Regions, 14 divisions) positioned flush along western Thailand for seamless on-map border switching',
+      'Redesigned 3D city pins as rotating faceted octahedron crystal beacons with hexagonal halos and ground target collars matching 7erra’s Forge Orange + Teal identity',
+    ],
+  },
+  {
     version: 'Patch 0.6',
     titleTh: 'เสียงกดในเว็บ · ล้างจุดเมืองทั่วไป · โหมดทายเมืองหลวงสหรัฐฯ 50 รัฐ',
     titleEn: 'Tactile Click Sounds, Clean Pinless General Maps & US 50 State Capitals Quiz Mode',
@@ -136,7 +149,7 @@ export const AboutModal: React.FC = () => {
             <div>
               <h2 id="about-modal-title">{t.aboutTitle}</h2>
               <span className="patch-tag-italic">
-                v0.6 · TH (77) · LA (18) · US (50 + Capitals) · JP (47)
+                v0.7 · TH (77) · LA (18) · MM (14) · US (50 + Capitals) · JP (47)
               </span>
             </div>
           </div>
@@ -178,7 +191,7 @@ export const AboutModal: React.FC = () => {
             <>
               <p className="modal-lead">{t.aboutDesc}</p>
 
-              <h3>Patch 0.6</h3>
+              <h3>Patch 0.7</h3>
               <ul className="modal-list">
                 {(uiLang === 'th'
                   ? RELEASE_HISTORY[0].bulletsTh
@@ -195,7 +208,7 @@ export const AboutModal: React.FC = () => {
 
               <h3>{t.aboutDataTitle}</h3>
               <p className="modal-note">
-                Thailand: GeoThai / OCHA COD-AB (CC BY 3.0 IGO) · Laos: geoBoundaries (CC BY 4.0) · USA: PublicaMundi US States · Japan: dataofjapan/land Prefectures
+                Thailand: GeoThai / OCHA COD-AB (CC BY 3.0 IGO) · Laos: geoBoundaries (CC BY 4.0) · Myanmar: Natural Earth Admin-1 · USA: PublicaMundi US States · Japan: dataofjapan/land Prefectures
               </p>
             </>
           ) : (

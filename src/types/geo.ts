@@ -1,4 +1,4 @@
-export type CountryCode = 'TH' | 'LA' | 'US' | 'JP';
+export type CountryCode = 'TH' | 'LA' | 'MM' | 'US' | 'JP';
 export type Language = 'th' | 'en';
 export type AnswerLanguage = 'th' | 'en' | 'both';
 export type AppTheme = 'dark' | 'light';

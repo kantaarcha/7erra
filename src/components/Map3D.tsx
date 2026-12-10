@@ -379,7 +379,7 @@ MergedMapLayer.displayName = 'MergedMapLayer';
 
 interface NeighborCountryLayerProps {
   provinces: ProvinceItem[];
-  countryCode: 'TH' | 'LA';
+  countryCode: 'TH' | 'LA' | 'MM';
   label: string;
   anchorLonLat: [number, number];
   unitH: number;
@@ -520,6 +520,230 @@ const NeighborCountryLayer: React.FC<NeighborCountryLayerProps> = React.memo(
 
 NeighborCountryLayer.displayName = 'NeighborCountryLayer';
 
+interface CityBeaconProps {
+  city: CityItem;
+  country: CountryCode;
+  unitH: number;
+  theme: 'dark' | 'light';
+  uiLang: 'th' | 'en';
+  mode: 'explore' | 'locate' | 'recall';
+  isHovered: boolean;
+  isParentSelected: boolean;
+  isParentHovered: boolean;
+  isSolved: boolean;
+  isRevealed: boolean;
+  showLabels: boolean;
+  diamondGeo: THREE.OctahedronGeometry;
+  haloGeo: THREE.TorusGeometry;
+  collarGeo: THREE.RingGeometry;
+  spireGeo: THREE.CylinderGeometry;
+  onHoverCity: (id: string | null) => void;
+  onSelectCityParent: (parentCode: string) => void;
+}
+
+const CityBeacon: React.FC<CityBeaconProps> = React.memo(
+  ({
+    city,
+    country,
+    unitH,
+    theme,
+    uiLang,
+    mode,
+    isHovered,
+    isParentSelected,
+    isParentHovered,
+    isSolved,
+    isRevealed,
+    showLabels,
+    diamondGeo,
+    haloGeo,
+    collarGeo,
+    spireGeo,
+    onHoverCity,
+    onSelectCityParent,
+  }) => {
+    const downPos = useRef<[number, number] | null>(null);
+    const crystalGroupRef = useRef<THREE.Group>(null);
+
+    const active = isHovered || (mode === 'explore' && isParentSelected);
+    const scaleUnit = unitH * (isHovered ? 0.68 : active ? 0.6 : 0.48);
+    const spireHeight = unitH * (active ? 1.45 : 1.05);
+    const baseHeight = unitH * 1.42;
+    const beaconHeight = baseHeight + spireHeight + scaleUnit * 0.72;
+
+    const beaconPos = projectToWorld(city.lonLat[0], city.lonLat[1], beaconHeight, country);
+    const spirePos = projectToWorld(
+      city.lonLat[0],
+      city.lonLat[1],
+      baseHeight + spireHeight * 0.5,
+      country,
+    );
+    const collarPos = projectToWorld(
+      city.lonLat[0],
+      city.lonLat[1],
+      baseHeight + 0.02,
+      country,
+    );
+    const labelPos = projectToWorld(
+      city.lonLat[0],
+      city.lonLat[1],
+      beaconHeight + scaleUnit * 1.75,
+      country,
+    );
+
+    const crystalColor = active
+      ? '#FBBF24'
+      : isSolved
+        ? '#10B981'
+        : isRevealed
+          ? '#F59E0B'
+          : '#F97316';
+
+    const haloColor = active
+      ? '#FFF7ED'
+      : isSolved
+        ? '#6EE7B7'
+        : theme === 'dark'
+          ? '#14B8A6'
+          : '#0F766E';
+
+    const collarColor = active
+      ? '#FBBF24'
+      : isSolved
+        ? '#34D399'
+        : theme === 'dark'
+          ? '#38BDF8'
+          : '#0284C7';
+
+    const spireColor = active
+      ? '#FDBA74'
+      : theme === 'dark'
+        ? '#94A3B8'
+        : '#475569';
+
+    useFrame((state, delta) => {
+      if (!crystalGroupRef.current) return;
+      crystalGroupRef.current.rotation.y += delta * (active ? 1.85 : 0.75);
+      const bob = Math.sin(state.clock.elapsedTime * 2.2 + city.lonLat[0]) * (unitH * 0.08);
+      crystalGroupRef.current.position.y = beaconPos[1] + bob;
+    });
+
+    const displayLabel =
+      mode === 'explore'
+        ? isHovered || (showLabels && !isParentSelected && !isParentHovered)
+        : isHovered && (isSolved || isRevealed);
+
+    return (
+      <group>
+        {/* Hexagonal ground target pad */}
+        <mesh
+          geometry={collarGeo}
+          position={collarPos}
+          rotation={[-Math.PI / 2, 0, Math.PI / 6]}
+          scale={[scaleUnit * 1.25, scaleUnit * 1.25, 1]}
+        >
+          <meshStandardMaterial
+            color={collarColor}
+            emissive={collarColor}
+            emissiveIntensity={active ? 0.5 : 0.25}
+            roughness={0.35}
+            transparent
+            opacity={active ? 0.92 : 0.72}
+            side={THREE.DoubleSide}
+          />
+        </mesh>
+
+        {/* Tapered hexagonal steel spire */}
+        <mesh
+          geometry={spireGeo}
+          position={spirePos}
+          scale={[scaleUnit, spireHeight, scaleUnit]}
+        >
+          <meshStandardMaterial
+            color={spireColor}
+            roughness={0.42}
+            metalness={0.35}
+          />
+        </mesh>
+
+        {/* Rotating faceted octahedron crystal + hexagonal halo */}
+        <group ref={crystalGroupRef} position={beaconPos}>
+          <mesh
+            geometry={diamondGeo}
+            scale={[scaleUnit * 0.85, scaleUnit * 1.18, scaleUnit * 0.85]}
+            onPointerDown={(e) => {
+              e.stopPropagation();
+              downPos.current = [e.clientX, e.clientY];
+            }}
+            onClick={(e) => {
+              e.stopPropagation();
+              if (e.button !== 0) return;
+              if (downPos.current) {
+                const dist = Math.hypot(
+                  e.clientX - downPos.current[0],
+                  e.clientY - downPos.current[1],
+                );
+                if (dist > 7) return;
+              }
+              onSelectCityParent(city.parentCode);
+            }}
+            onPointerOver={(e) => {
+              e.stopPropagation();
+              document.body.style.cursor = 'pointer';
+              onHoverCity(city.id);
+            }}
+            onPointerOut={(e) => {
+              e.stopPropagation();
+              document.body.style.cursor = 'auto';
+              onHoverCity(null);
+            }}
+          >
+            <meshStandardMaterial
+              color={crystalColor}
+              emissive={crystalColor}
+              emissiveIntensity={active ? 0.5 : isSolved ? 0.36 : 0.24}
+              roughness={0.24}
+              metalness={0.28}
+              flatShading
+            />
+          </mesh>
+
+          <mesh
+            geometry={haloGeo}
+            rotation={[Math.PI / 2.25, 0, 0]}
+            scale={[scaleUnit * 0.96, scaleUnit * 0.96, scaleUnit * 0.96]}
+          >
+            <meshStandardMaterial
+              color={haloColor}
+              emissive={haloColor}
+              emissiveIntensity={active ? 0.45 : 0.22}
+              roughness={0.3}
+              metalness={0.4}
+              flatShading
+            />
+          </mesh>
+        </group>
+
+        {displayLabel && (
+          <Html
+            position={labelPos}
+            center
+            zIndexRange={[11, 0]}
+            style={{ pointerEvents: 'none' }}
+          >
+            <div className={`city-3d-label ${theme} ${active ? 'active' : ''}`}>
+              {city.isCapital && <span className="city-star">◆</span>}
+              <span>{uiLang === 'th' ? city.name.th : city.name.en}</span>
+            </div>
+          </Html>
+        )}
+      </group>
+    );
+  },
+);
+
+CityBeacon.displayName = 'CityBeacon';
+
 interface CityMarkersLayerProps {
   cities: CityItem[];
   country: CountryCode;
@@ -554,130 +778,47 @@ const CityMarkersLayer: React.FC<CityMarkersLayerProps> = React.memo(
     onHoverCity,
     onSelectCityParent,
   }) => {
-    const downPos = useRef<[number, number] | null>(null);
-
-    const sphereGeo = useMemo(() => new THREE.SphereGeometry(1, 14, 14), []);
-    const stemGeo = useMemo(() => new THREE.CylinderGeometry(0.18, 0.18, 1, 8), []);
+    const diamondGeo = useMemo(() => new THREE.OctahedronGeometry(1, 0), []);
+    const haloGeo = useMemo(() => new THREE.TorusGeometry(1.18, 0.12, 6, 6), []);
+    const collarGeo = useMemo(() => new THREE.RingGeometry(0.62, 1.05, 6), []);
+    const spireGeo = useMemo(() => new THREE.CylinderGeometry(0.15, 0.04, 1, 6), []);
 
     useEffect(() => {
       return () => {
-        sphereGeo.dispose();
-        stemGeo.dispose();
+        diamondGeo.dispose();
+        haloGeo.dispose();
+        collarGeo.dispose();
+        spireGeo.dispose();
       };
-    }, [sphereGeo, stemGeo]);
+    }, [diamondGeo, haloGeo, collarGeo, spireGeo]);
 
     if (cities.length === 0) return null;
 
     return (
       <group>
-        {cities.map((city) => {
-          const isHovered = hoveredCityId === city.id;
-          const isParentSelected = selectedParentId === city.parentCode;
-          const isParentHovered = hoveredParentId === city.parentCode;
-          const isSolved = solvedParentIds.has(city.parentCode);
-          const isRevealed = revealedParentIds.has(city.parentCode);
-          const active = isHovered || (mode === 'explore' && isParentSelected);
-          const pinRadius = unitH * (city.isCapital ? 0.52 : 0.36) * (isHovered ? 1.25 : 1);
-          const stemHeight = unitH * (active ? 1.35 : 0.95);
-          const baseHeight = unitH * 1.35;
-          const dotHeight = baseHeight + stemHeight;
-          const dotPos = projectToWorld(city.lonLat[0], city.lonLat[1], dotHeight, country);
-          const stemPos = projectToWorld(
-            city.lonLat[0],
-            city.lonLat[1],
-            baseHeight + stemHeight * 0.5,
-            country,
-          );
-          const labelPos = projectToWorld(
-            city.lonLat[0],
-            city.lonLat[1],
-            dotHeight + pinRadius * 1.9,
-            country,
-          );
-
-          const pinColor = active
-            ? '#F97316'
-            : isSolved
-              ? '#10B981'
-              : isRevealed
-                ? '#F59E0B'
-                : '#FBBF24';
-          const stemColor = active
-            ? '#FB923C'
-            : theme === 'dark'
-              ? '#94A3B8'
-              : '#475569';
-
-          const displayLabel =
-            mode === 'explore'
-              ? isHovered || (showLabels && !isParentSelected && !isParentHovered)
-              : isHovered && (isSolved || isRevealed);
-
-          return (
-            <group key={city.id}>
-              <mesh
-                geometry={stemGeo}
-                position={stemPos}
-                scale={[pinRadius, stemHeight, pinRadius]}
-              >
-                <meshStandardMaterial color={stemColor} roughness={0.6} />
-              </mesh>
-              <mesh
-                geometry={sphereGeo}
-                position={dotPos}
-                scale={[pinRadius, pinRadius, pinRadius]}
-                onPointerDown={(e) => {
-                  e.stopPropagation();
-                  downPos.current = [e.clientX, e.clientY];
-                }}
-                onClick={(e) => {
-                  e.stopPropagation();
-                  if (e.button !== 0) return;
-                  if (downPos.current) {
-                    const dist = Math.hypot(
-                      e.clientX - downPos.current[0],
-                      e.clientY - downPos.current[1],
-                    );
-                    if (dist > 7) return;
-                  }
-                  onSelectCityParent(city.parentCode);
-                }}
-                onPointerOver={(e) => {
-                  e.stopPropagation();
-                  document.body.style.cursor = 'pointer';
-                  onHoverCity(city.id);
-                }}
-                onPointerOut={(e) => {
-                  e.stopPropagation();
-                  document.body.style.cursor = 'auto';
-                  onHoverCity(null);
-                }}
-              >
-                <meshStandardMaterial
-                  color={pinColor}
-                  emissive={pinColor}
-                  emissiveIntensity={active ? 0.45 : isSolved ? 0.35 : 0.25}
-                  roughness={0.32}
-                  metalness={0.15}
-                />
-              </mesh>
-
-              {displayLabel && (
-                <Html
-                  position={labelPos}
-                  center
-                  zIndexRange={[11, 0]}
-                  style={{ pointerEvents: 'none' }}
-                >
-                  <div className={`city-3d-label ${theme} ${active ? 'active' : ''}`}>
-                    {city.isCapital && <span className="city-star">★</span>}
-                    <span>{uiLang === 'th' ? city.name.th : city.name.en}</span>
-                  </div>
-                </Html>
-              )}
-            </group>
-          );
-        })}
+        {cities.map((city) => (
+          <CityBeacon
+            key={city.id}
+            city={city}
+            country={country}
+            unitH={unitH}
+            theme={theme}
+            uiLang={uiLang}
+            mode={mode}
+            isHovered={hoveredCityId === city.id}
+            isParentSelected={selectedParentId === city.parentCode}
+            isParentHovered={hoveredParentId === city.parentCode}
+            isSolved={solvedParentIds.has(city.parentCode)}
+            isRevealed={revealedParentIds.has(city.parentCode)}
+            showLabels={showLabels}
+            diamondGeo={diamondGeo}
+            haloGeo={haloGeo}
+            collarGeo={collarGeo}
+            spireGeo={spireGeo}
+            onHoverCity={onHoverCity}
+            onSelectCityParent={onSelectCityParent}
+          />
+        ))}
       </group>
     );
   },
@@ -772,6 +913,7 @@ const SceneContent: React.FC = () => {
   const allDistrictsData = useTerraStore((s) => s.allDistrictsData);
   const allSubdistrictsData = useTerraStore((s) => s.allSubdistrictsData);
   const laosData = useTerraStore((s) => s.laosData);
+  const myanmarData = useTerraStore((s) => s.myanmarData);
   const usaData = useTerraStore((s) => s.usaData);
   const japanData = useTerraStore((s) => s.japanData);
   const activeProvince = useTerraStore((s) => s.activeProvince);
@@ -811,7 +953,7 @@ const SceneContent: React.FC = () => {
       ? scope === 'capitals'
         ? 'capitals'
         : 'provinces'
-      : country === 'JP'
+      : country === 'JP' || country === 'MM'
         ? 'provinces'
         : scope;
   const isProvinceLikeScope =
@@ -953,10 +1095,11 @@ const SceneContent: React.FC = () => {
         country,
         thailandData,
         laosData,
+        myanmarData,
         usaData,
         japanData,
       }),
-    [country, thailandData, laosData, usaData, japanData],
+    [country, thailandData, laosData, myanmarData, usaData, japanData],
   );
 
   const capitalByParentMap = useMemo(() => {
@@ -1145,8 +1288,8 @@ const SceneContent: React.FC = () => {
         />
       </mesh>
 
-      {/* AMBIENT CLICKABLE NEIGHBOR COUNTRY (Direct Map Switching!) */}
-      {showNeighborLayer && country === 'TH' && (
+      {/* AMBIENT CLICKABLE NEIGHBOR COUNTRIES (Direct Map Switching across TH <-> LA <-> MM!) */}
+      {showNeighborLayer && (country === 'TH' || country === 'MM') && (
         <NeighborCountryLayer
           provinces={laosData.provinces}
           countryCode="LA"
@@ -1162,7 +1305,25 @@ const SceneContent: React.FC = () => {
         />
       )}
 
-      {showNeighborLayer && country === 'LA' && (
+      {showNeighborLayer && (country === 'TH' || country === 'LA') && (
+        <NeighborCountryLayer
+          provinces={myanmarData.provinces}
+          countryCode="MM"
+          label={
+            uiLang === 'th'
+              ? '← ประเทศเมียนมา · ไปยังเมียนมา'
+              : '← Myanmar · Go to Myanmar'
+          }
+          anchorLonLat={[97.0, 16.6]}
+          unitH={unitH}
+          theme={theme}
+          isHovered={neighborHovered === 'MM'}
+          onHover={(h) => setNeighborHovered(h ? 'MM' : null)}
+          onActivate={() => setCountry('MM', 'all')}
+        />
+      )}
+
+      {showNeighborLayer && (country === 'LA' || country === 'MM') && (
         <NeighborCountryLayer
           provinces={thailandData.provinces}
           countryCode="TH"

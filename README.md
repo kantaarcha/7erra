@@ -1,8 +1,12 @@
-# 7erra — Patch 0.6
+# 7erra — Patch 0.7
 
-> 3D Cartographic Memory Studio for **Thailand** (**76 Provinces & 1 Special Administrative Area**, 6 Regions, 928 Districts, 7,436 Subdistricts), **Laos** (**17 Provinces & 1 Prefecture**, 3 Regions, 148 Districts), **United States** (**50 States & 50 State Capitals**, 4 Regions, Alaska & Hawaii insets), and **Japan** (**47 Prefectures**, 8 Regions) with tactile Web Audio sound effects and full Thai/English support.
+> 3D Cartographic Memory Studio for **Thailand** (**76 + 1**), **Laos** (**18 Divisions / 148 Districts**), **Myanmar** (**14 States & Regions** bordering western Thailand), **United States** (**50 States & 50 State Capitals**), and **Japan** (**47 Prefectures**) with redesigned 7erra hex-crystal 3D beacons and tactile sound effects.
 
-## Release History (Patch 0.0 – 0.6)
+## Release History (Patch 0.0 – 0.7)
+
+### Patch 0.7
+- **Bordering Myanmar Coverage (14 States & Regions):** Added basic Level-1 coverage for **Myanmar** (**7 States & 7 Regions**, 4 geographical regions, Thai/English names & highlights) flush along Thailand’s western border with clickable on-map switching across **Thailand ↔ Laos ↔ Myanmar**.
+- **Redesigned 7erra Geometric 3D Beacons:** Replaced the generic round lollipop pins in **US State Capitals** mode with rotating faceted **Octahedron crystal beacons** ringed by hexagonal equator halos and hexagonal ground target collars styled in **7erra**’s Forge Orange (`#F97316`), Teal (`#14B8A6`), and Emerald (`#10B981`) palette.
 
 ### Patch 0.6
 - **Tactile UI & Quiz Audio Feedback:** Added subtle Web Audio API click, selection, success, and error sound effects across buttons, 3D map interactions, and quizzes (toggleable in Settings).

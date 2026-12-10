@@ -65,6 +65,13 @@ const JP_SHORT_REGION_LABELS: Record<string, { th: string; en: string }> = {
   '8': { th: 'คิวชู-โอกินาวะ', en: 'Kyushu' },
 };
 
+const MM_SHORT_REGION_LABELS: Record<string, { th: string; en: string }> = {
+  '1': { th: 'พม่าตอนบน', en: 'Upper' },
+  '2': { th: 'พม่าตอนกลาง', en: 'Central' },
+  '3': { th: 'พม่าตะวันตก', en: 'Western' },
+  '4': { th: 'ใต้-ชายแดน', en: 'Lower' },
+};
+
 export const ControlPanel: React.FC = () => {
   const {
     country,
@@ -72,6 +79,7 @@ export const ControlPanel: React.FC = () => {
     allDistrictsData,
     allSubdistrictsData,
     laosData,
+    myanmarData,
     usaData,
     japanData,
     activeProvince,
@@ -125,8 +133,16 @@ export const ControlPanel: React.FC = () => {
   const t = translations[uiLang];
 
   const allProvincesInCountry = useMemo(
-    () => getActiveProvinceList({ country, thailandData, laosData, usaData, japanData }),
-    [country, thailandData, laosData, usaData, japanData],
+    () =>
+      getActiveProvinceList({
+        country,
+        thailandData,
+        laosData,
+        myanmarData,
+        usaData,
+        japanData,
+      }),
+    [country, thailandData, laosData, myanmarData, usaData, japanData],
   );
 
   const capitalByParentMap = useMemo(() => {
@@ -141,10 +157,18 @@ export const ControlPanel: React.FC = () => {
 
   const regionsInCountry = useMemo(() => {
     if (country === 'LA') return laosData.regions;
+    if (country === 'MM') return myanmarData.regions;
     if (country === 'US') return usaData.regions;
     if (country === 'JP') return japanData.regions;
     return thailandData.regions;
-  }, [country, laosData.regions, usaData.regions, japanData.regions, thailandData.regions]);
+  }, [
+    country,
+    laosData.regions,
+    myanmarData.regions,
+    usaData.regions,
+    japanData.regions,
+    thailandData.regions,
+  ]);
 
   const activeProvinces = useMemo(() => {
     return allProvincesInCountry.filter(
@@ -197,7 +221,7 @@ export const ControlPanel: React.FC = () => {
       ? scope === 'capitals'
         ? 'capitals'
         : 'provinces'
-      : country === 'JP'
+      : country === 'JP' || country === 'MM'
         ? 'provinces'
         : scope;
   const isProvinceLikeScope =
@@ -458,13 +482,15 @@ export const ControlPanel: React.FC = () => {
           : t.usaTitle
         : country === 'JP'
           ? t.japanTitle
-          : country === 'LA'
-            ? t.laosTitle
-            : effectiveScope === 'districts'
-              ? t.allDistrictsTitle
-              : effectiveScope === 'subdistricts'
-                ? t.allSubdistrictsNationalTitle
-                : t.thailandTitle);
+          : country === 'MM'
+            ? t.myanmarTitle
+            : country === 'LA'
+              ? t.laosTitle
+              : effectiveScope === 'districts'
+                ? t.allDistrictsTitle
+                : effectiveScope === 'subdistricts'
+                  ? t.allSubdistrictsNationalTitle
+                  : t.thailandTitle);
 
   const renderQuizLangPills = () => (
     <div className="quiz-lang-row">
@@ -487,11 +513,13 @@ export const ControlPanel: React.FC = () => {
   const shortLabels =
     country === 'LA'
       ? LA_SHORT_REGION_LABELS
-      : country === 'US'
-        ? US_SHORT_REGION_LABELS
-        : country === 'JP'
-          ? JP_SHORT_REGION_LABELS
-          : TH_SHORT_REGION_LABELS;
+      : country === 'MM'
+        ? MM_SHORT_REGION_LABELS
+        : country === 'US'
+          ? US_SHORT_REGION_LABELS
+          : country === 'JP'
+            ? JP_SHORT_REGION_LABELS
+            : TH_SHORT_REGION_LABELS;
 
   const visibleDistrictRows =
     focusedProvinceCode ? filteredDistricts : filteredDistricts.slice(0, 140);
@@ -505,9 +533,11 @@ export const ControlPanel: React.FC = () => {
         : t.usAdminSummary
       : country === 'JP'
         ? t.jpAdminSummary
-        : country === 'LA'
-          ? t.laAdminSummary
-          : t.thAdminSummary;
+        : country === 'MM'
+          ? t.mmAdminSummary
+          : country === 'LA'
+            ? t.laAdminSummary
+            : t.thAdminSummary;
 
   const canDrillIntoProvince = country === 'TH' || country === 'LA';
 
@@ -1394,11 +1424,13 @@ export const ControlPanel: React.FC = () => {
                         ? t.recallPlaceholderState
                         : country === 'JP'
                           ? t.recallPlaceholderPrefecture
-                          : effectiveScope === 'provinces'
-                            ? t.recallPlaceholderProvince
-                            : effectiveScope === 'districts'
-                              ? t.recallPlaceholderDistrict
-                              : t.recallPlaceholderSubdistrict
+                          : country === 'MM'
+                            ? t.recallPlaceholderMyanmar
+                            : effectiveScope === 'provinces'
+                              ? t.recallPlaceholderProvince
+                              : effectiveScope === 'districts'
+                                ? t.recallPlaceholderDistrict
+                                : t.recallPlaceholderSubdistrict
                   }
                   className="recall-input"
                   autoComplete="off"
