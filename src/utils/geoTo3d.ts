@@ -1,29 +1,22 @@
 import * as THREE from 'three';
 import type { GeoPolygonGeometry } from '../types/geo';
 
-// Bangkok bounding center (approx)
-const ORIGIN_LON = 100.625;
-const ORIGIN_LAT = 13.755;
+const ORIGIN_LON = 100.85;
+const ORIGIN_LAT = 13.1;
 const COS_LAT = Math.cos((ORIGIN_LAT * Math.PI) / 180);
-const WORLD_SCALE = 38; // ~22 world units across Bangkok
+const WORLD_SCALE = 40;
 
-/**
- * Convert [lon, lat] into local 2D plane coordinates (x = East, y = North).
- * When extruded along +Z and rotated [-PI/2, 0, 0]:
- *   worldX = x (East is right)
- *   worldY = extrusionHeight (Up)
- *   worldZ = -y (North is away / top of screen)
- */
 export function projectLonLat(lon: number, lat: number): [number, number] {
   const x = (lon - ORIGIN_LON) * COS_LAT * WORLD_SCALE;
   const y = (lat - ORIGIN_LAT) * WORLD_SCALE;
   return [x, y];
 }
 
-/**
- * Convert [lon, lat] directly to 3D world coordinates [x, yHeight, z]
- */
-export function projectToWorld(lon: number, lat: number, yHeight = 0): [number, number, number] {
+export function projectToWorld(
+  lon: number,
+  lat: number,
+  yHeight = 0,
+): [number, number, number] {
   const [x, y] = projectLonLat(lon, lat);
   return [x, yHeight, -y];
 }
@@ -48,7 +41,6 @@ export function buildShapesFromGeometry(geometry: GeoPolygonGeometry): THREE.Sha
     });
     shape.closePath();
 
-    // Holes
     for (let h = 1; h < poly.length; h++) {
       const holeRing = poly[h];
       if (holeRing.length < 3) continue;
@@ -74,15 +66,11 @@ export function buildExtrudedGeo(geometry: GeoPolygonGeometry): {
 } {
   const shapes = buildShapesFromGeometry(geometry);
   const extrudeGeometry = new THREE.ExtrudeGeometry(shapes, {
-    depth: 1, // Unit depth; scaled dynamically via mesh.scale.z before rotation or mesh.scale.y after rotation
-    bevelEnabled: true,
-    bevelThickness: 0.02,
-    bevelSize: 0.015,
-    bevelSegments: 2,
+    depth: 1,
+    bevelEnabled: false,
     curveSegments: 1,
   });
 
-  // Build crisp top-cap border line segments (at z = 1.022 in local pre-rotated coords)
   const positions: number[] = [];
   const polygons =
     geometry.type === 'Polygon'
@@ -94,7 +82,7 @@ export function buildExtrudedGeo(geometry: GeoPolygonGeometry): {
       for (let i = 0; i < ring.length - 1; i++) {
         const [x1, y1] = projectLonLat(ring[i][0], ring[i][1]);
         const [x2, y2] = projectLonLat(ring[i + 1][0], ring[i + 1][1]);
-        positions.push(x1, y1, 1.025, x2, y2, 1.025);
+        positions.push(x1, y1, 1.004, x2, y2, 1.004);
       }
     }
   }
@@ -136,12 +124,12 @@ export function computeWorldBounds(geometries: GeoPolygonGeometry[]): {
   }
 
   if (!Number.isFinite(minX)) {
-    return { center: [0, 0, 0], span: 16 };
+    return { center: [0, 0, 0], span: 20 };
   }
 
   const cx = (minX + maxX) / 2;
   const cz = (minZ + maxZ) / 2;
-  const span = Math.max(maxX - minX, maxZ - minZ, 1.2);
+  const span = Math.max(maxX - minX, maxZ - minZ, 1.4);
   return { center: [cx, 0, cz], span };
 }
 
@@ -149,17 +137,23 @@ export function cameraForBounds(
   center: [number, number, number],
   span: number,
   topDown: boolean,
-): { target: [number, number, number]; position: [number, number, number] } {
+): {
+  target: [number, number, number];
+  position: [number, number, number];
+  span: number;
+} {
   const [cx, , cz] = center;
-  const dist = Math.max(span * 0.92, 2.6);
+  const dist = Math.max(span * 0.98, 2.2);
   if (topDown) {
     return {
-      target: [cx, 0.3, cz],
-      position: [cx, dist * 1.15, cz + 0.35],
+      target: [cx, span * 0.015, cz],
+      position: [cx, dist * 1.18, cz + dist * 0.04],
+      span,
     };
   }
   return {
-    target: [cx, 0.3, cz],
-    position: [cx, dist * 0.85, cz + dist * 0.72],
+    target: [cx, span * 0.015, cz],
+    position: [cx, dist * 0.88, cz + dist * 0.7],
+    span,
   };
 }

@@ -20,18 +20,21 @@ import {
 } from 'lucide-react';
 import { useTerraStore } from '../store/useTerraStore';
 import { translations } from '../i18n/translations';
-import type { AnswerLanguage } from '../types/geo';
+import type { AnswerLanguage, RegionFilter } from '../types/geo';
 
 export const ControlPanel: React.FC = () => {
   const {
-    provinceCode,
-    dataset,
+    thailandData,
+    centralDistrictsData,
+    activeProvince,
     uiLang,
     quizLang,
     mode,
     scope,
-    districtFilter,
+    regionFilter,
+    focusedProvinceCode,
     focusedDistrictCode,
+    districtFilter,
     selectedId,
     searchQuery,
     mobileSheetOpen,
@@ -48,73 +51,119 @@ export const ControlPanel: React.FC = () => {
     progress,
     setMode,
     setQuizLang,
+    setRegionFilter,
     setDistrictFilter,
+    enterThailandOverview,
+    enterCentralDistricts,
+    enterProvince,
     focusDistrict,
     setSelectedId,
     setSearchQuery,
     setMobileSheetOpen,
     setProgressOpen,
-    flyToDistrict,
+    flyToEntity,
     startLocateSession,
     skipLocateQuestion,
     activateLocateHint,
     submitRecallInput,
     revealRemainingRecall,
     resetRecallSession,
+    getCurrentProgressKey,
   } = useTerraStore();
 
   const [recallInput, setRecallInput] = useState('');
   const t = translations[uiLang];
 
+  // Active items per scope
+  const activeProvinces = useMemo(() => {
+    return thailandData.provinces.filter(
+      (p) => regionFilter === 'all' || p.regionCode === regionFilter,
+    );
+  }, [thailandData.provinces, regionFilter]);
+
   const activeDistricts = useMemo(() => {
-    if (!dataset) return [];
-    return dataset.districts.filter((d) => {
-      if (districtFilter === 'inner') return d.isInnerCore;
-      if (districtFilter === 'outer') return !d.isInnerCore;
-      return true;
-    });
-  }, [dataset, districtFilter]);
+    if (focusedProvinceCode && activeProvince) {
+      return activeProvince.districts.filter((d) => {
+        if (districtFilter === 'inner') return d.isInnerCore;
+        if (districtFilter === 'outer') return !d.isInnerCore;
+        return true;
+      });
+    }
+    return centralDistrictsData.districts;
+  }, [focusedProvinceCode, activeProvince, districtFilter, centralDistrictsData.districts]);
 
   const activeSubdistricts = useMemo(() => {
-    if (!dataset) return [];
+    if (!activeProvince) return [];
     if (focusedDistrictCode) {
-      return dataset.subdistricts.filter(
+      return activeProvince.subdistricts.filter(
         (s) => s.districtCode === focusedDistrictCode,
       );
     }
-    return dataset.subdistricts;
-  }, [dataset, focusedDistrictCode]);
+    return activeProvince.subdistricts;
+  }, [activeProvince, focusedDistrictCode]);
+
+  // Selected entity for Explore detail card
+  const selectedProvince = useMemo(() => {
+    if (scope !== 'provinces' || !selectedId) return null;
+    return thailandData.provinces.find((p) => p.code === selectedId) ?? null;
+  }, [scope, selectedId, thailandData.provinces]);
 
   const selectedDistrict = useMemo(() => {
-    if (!dataset || !selectedId || scope !== 'districts') return null;
-    return dataset.districts.find((d) => d.code === selectedId) ?? null;
-  }, [dataset, selectedId, scope]);
+    if (scope !== 'districts' || !selectedId) return null;
+    return activeDistricts.find((d) => d.code === selectedId) ?? null;
+  }, [scope, selectedId, activeDistricts]);
+
+  // Subdistricts inside selectedDistrict (if activeProvince matches)
+  const subdistrictsOfSelectedDistrict = useMemo(() => {
+    if (!selectedDistrict || !activeProvince) return [];
+    if (selectedDistrict.parentId !== activeProvince.meta.provinceCode) return [];
+    return activeProvince.subdistricts.filter(
+      (s) => s.districtCode === selectedDistrict.code,
+    );
+  }, [selectedDistrict, activeProvince]);
 
   const selectedSubdistrictInfo = useMemo(() => {
-    if (!dataset || !selectedId || scope !== 'subdistricts') return null;
-    const shape = dataset.subdistrictShapes.find(
+    if (scope !== 'subdistricts' || !selectedId || !activeProvince) return null;
+    const shape = activeProvince.subdistrictShapes.find(
       (s) => s.shapeId === selectedId,
     );
     if (!shape) return null;
-    const item = dataset.subdistricts.find((sub) => sub.code === shape.codes[0]);
+    const item = activeProvince.subdistricts.find(
+      (sub) => sub.code === shape.codes[0],
+    );
     if (!item) return null;
-    const parentDistrict = dataset.districts.find(
+    const parentDistrict = activeProvince.districts.find(
       (d) => d.code === shape.districtCode,
     );
     return { shape, item, parentDistrict };
-  }, [dataset, selectedId, scope]);
+  }, [scope, selectedId, activeProvince]);
 
-  const filteredList = useMemo(() => {
+  // Filtered list for Explore
+  const filteredProvinces = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
-    if (scope === 'districts') {
-      return activeDistricts.filter(
-        (d) =>
-          !q ||
-          d.name.th.toLowerCase().includes(q) ||
-          d.name.en.toLowerCase().includes(q) ||
-          d.code.includes(q),
-      );
-    }
+    return activeProvinces.filter(
+      (p) =>
+        !q ||
+        p.name.th.toLowerCase().includes(q) ||
+        p.name.en.toLowerCase().includes(q) ||
+        p.code.includes(q),
+    );
+  }, [activeProvinces, searchQuery]);
+
+  const filteredDistricts = useMemo(() => {
+    const q = searchQuery.trim().toLowerCase();
+    return activeDistricts.filter(
+      (d) =>
+        !q ||
+        d.name.th.toLowerCase().includes(q) ||
+        d.name.en.toLowerCase().includes(q) ||
+        (d.provinceName?.th.toLowerCase().includes(q) ?? false) ||
+        d.code.includes(q),
+    );
+  }, [activeDistricts, searchQuery]);
+
+  const filteredSubdistricts = useMemo(() => {
+    const q = searchQuery.trim().toLowerCase();
     return activeSubdistricts.filter(
       (s) =>
         !q ||
@@ -122,32 +171,44 @@ export const ControlPanel: React.FC = () => {
         s.name.en.toLowerCase().includes(q) ||
         s.postalCodes.some((pc) => pc.includes(q)),
     );
-  }, [scope, activeDistricts, activeSubdistricts, searchQuery]);
+  }, [activeSubdistricts, searchQuery]);
 
+  // Locate target
   const locateTarget = useMemo(() => {
-    if (!dataset || mode !== 'locate' || locateIndex >= locateQueue.length) {
-      return null;
-    }
+    if (mode !== 'locate' || locateIndex >= locateQueue.length) return null;
     const targetCode = locateQueue[locateIndex];
-    if (scope === 'districts') {
-      const dist = dataset.districts.find((d) => d.code === targetCode);
-      if (!dist) return null;
+    if (scope === 'provinces') {
+      const p = thailandData.provinces.find((x) => x.code === targetCode);
+      if (!p) return null;
       return {
-        code: dist.code,
-        th: `${dist.typeLabel.th}${dist.name.th}`,
-        en: `${dist.name.en} ${dist.typeLabel.en}`,
-        hintZone: dist.isInnerCore
-          ? uiLang === 'th'
-            ? 'โซนชั้นใน / ริมแม่น้ำ'
-            : 'Inner / Riverside Core'
-          : uiLang === 'th'
-            ? 'โซนรอบนอก'
-            : 'Outer Ring',
+        code: p.code,
+        th: `${p.typeLabel.th}${p.name.th}`,
+        en: p.name.en,
+        hintZone: p.regionName[uiLang],
       };
     }
-    const sub = dataset.subdistricts.find((s) => s.code === targetCode);
+    if (scope === 'districts') {
+      const d = activeDistricts.find((x) => x.code === targetCode);
+      if (!d) return null;
+      return {
+        code: d.code,
+        th: `${d.typeLabel.th}${d.name.th}`,
+        en: `${d.name.en} ${d.typeLabel.en}`,
+        hintZone: d.provinceName
+          ? d.provinceName[uiLang]
+          : d.isInnerCore
+            ? uiLang === 'th'
+              ? 'โซนชั้นใน'
+              : 'Inner Core'
+            : uiLang === 'th'
+              ? 'โซนรอบนอก'
+              : 'Outer Ring',
+      };
+    }
+    if (!activeProvince) return null;
+    const sub = activeProvince.subdistricts.find((s) => s.code === targetCode);
     if (!sub) return null;
-    const dist = dataset.districts.find((d) => d.code === sub.districtCode);
+    const dist = activeProvince.districts.find((d) => d.code === sub.districtCode);
     return {
       code: sub.code,
       th: `${sub.typeLabel.th}${sub.name.th}`,
@@ -158,37 +219,56 @@ export const ControlPanel: React.FC = () => {
           : `Located in ${dist.name.en}`
         : '',
     };
-  }, [dataset, mode, locateIndex, locateQueue, scope, uiLang]);
+  }, [
+    mode,
+    locateIndex,
+    locateQueue,
+    scope,
+    thailandData.provinces,
+    activeDistricts,
+    activeProvince,
+    uiLang,
+  ]);
 
-  // Separate mode progress (count / total, NO 0% / 100%)
-  const currentLevelProg = progress[provinceCode][scope];
+  // Separate progress for current scope (NO 0% / 100%)
+  const progKey = getCurrentProgressKey();
+  const currentProg = useMemo(
+    () =>
+      progress[progKey] ?? {
+        explored: [],
+        locateDone: [],
+        recallDone: [],
+      },
+    [progress, progKey],
+  );
+
   const activeIdsSet = useMemo(() => {
-    const ids =
-      scope === 'districts'
-        ? activeDistricts.map((d) => d.code)
-        : activeSubdistricts.map((s) => s.code);
-    return new Set(ids);
-  }, [scope, activeDistricts, activeSubdistricts]);
+    if (scope === 'provinces') return new Set(activeProvinces.map((p) => p.code));
+    if (scope === 'districts') return new Set(activeDistricts.map((d) => d.code));
+    return new Set(activeSubdistricts.map((s) => s.code));
+  }, [scope, activeProvinces, activeDistricts, activeSubdistricts]);
 
   const modeDoneCount = useMemo(() => {
-    const list =
+    const arr =
       mode === 'explore'
-        ? currentLevelProg.explored
+        ? currentProg.explored
         : mode === 'locate'
-          ? currentLevelProg.locateDone
-          : currentLevelProg.recallDone;
-    return list.filter((id) => activeIdsSet.has(id)).length;
-  }, [mode, currentLevelProg, activeIdsSet]);
+          ? currentProg.locateDone
+          : currentProg.recallDone;
+    return arr.filter((id) => activeIdsSet.has(id)).length;
+  }, [mode, currentProg, activeIdsSet]);
 
   const modeDoneSet = useMemo(() => {
-    const list =
+    const arr =
       mode === 'explore'
-        ? currentLevelProg.explored
+        ? currentProg.explored
         : mode === 'locate'
-          ? currentLevelProg.locateDone
-          : currentLevelProg.recallDone;
-    return new Set(list);
-  }, [mode, currentLevelProg]);
+          ? currentProg.locateDone
+          : currentProg.recallDone;
+    return new Set(arr);
+  }, [mode, currentProg]);
+
+  const totalTargetCount = activeIdsSet.size;
 
   const handleRecallSubmit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -198,14 +278,19 @@ export const ControlPanel: React.FC = () => {
   };
 
   const focusedDistrictObj =
-    focusedDistrictCode && dataset
-      ? dataset.districts.find((d) => d.code === focusedDistrictCode)
+    focusedDistrictCode && activeProvince
+      ? activeProvince.districts.find((d) => d.code === focusedDistrictCode)
       : null;
 
-  const totalTargetCount =
-    scope === 'districts' ? activeDistricts.length : activeSubdistricts.length;
-
-  const provinceName = dataset?.meta.name[uiLang] ?? t.provinceBangkok;
+  const mobileSummaryTitle =
+    selectedProvince?.name[uiLang] ??
+    selectedDistrict?.name[uiLang] ??
+    selectedSubdistrictInfo?.item.name[uiLang] ??
+    (scope === 'provinces'
+      ? t.thailandTitle
+      : focusedProvinceCode && activeProvince
+        ? activeProvince.meta.name[uiLang]
+        : t.centralTitle);
 
   const renderQuizLangPills = () => (
     <div className="quiz-lang-row">
@@ -230,7 +315,7 @@ export const ControlPanel: React.FC = () => {
       className={`control-panel ${mobileSheetOpen ? 'mobile-expanded' : 'mobile-collapsed'}`}
       aria-label="Study Controls"
     >
-      {/* Mobile drag/tap bar + compact active prompt */}
+      {/* Mobile Bottom Sheet Handle */}
       <div
         className="mobile-sheet-header"
         onClick={() => setMobileSheetOpen(!mobileSheetOpen)}
@@ -262,13 +347,7 @@ export const ControlPanel: React.FC = () => {
             ) : (
               <>
                 <span className="badge-teal-italic">{t.modeExplore}</span>
-                <strong className="mobile-target-text">
-                  {selectedDistrict
-                    ? uiLang === 'th'
-                      ? `${selectedDistrict.typeLabel.th}${selectedDistrict.name.th}`
-                      : selectedDistrict.name.en
-                    : provinceName}
-                </strong>
+                <strong className="mobile-target-text">{mobileSummaryTitle}</strong>
               </>
             )}
           </div>
@@ -322,66 +401,144 @@ export const ControlPanel: React.FC = () => {
         </button>
       </div>
 
-      {/* Scope / District Filter / Drill-down Breadcrumb */}
+      {/* Scope Filters & Left-Aligned Clean Dropdowns */}
       <div className="panel-subbar">
-        {scope === 'districts' ? (
-          <div className="filter-pills">
-            {(['all', 'inner', 'outer'] as const).map((f) => (
-              <button
-                key={f}
-                type="button"
-                className={`filter-pill ${districtFilter === f ? 'active' : ''}`}
-                onClick={() => setDistrictFilter(f)}
+        {scope === 'provinces' && (
+          <div className="subbar-stack">
+            <div className="select-wrap">
+              <select
+                className="clean-select"
+                value={regionFilter}
+                onChange={(e) => setRegionFilter(e.target.value as RegionFilter)}
+                aria-label="Filter Region"
               >
-                {f === 'all'
-                  ? `${t.filterAll} (${dataset?.meta.districtCount ?? 0})`
-                  : f === 'inner'
-                    ? t.filterInner
-                    : t.filterOuter}
-              </button>
-            ))}
+                <option value="all">{t.regionAll}</option>
+                {thailandData.regions.map((r) => (
+                  <option key={r.code} value={r.code}>
+                    {uiLang === 'th'
+                      ? `${r.name.th} (${r.provinceCodes.length})`
+                      : `${r.name.en} (${r.provinceCodes.length})`}
+                  </option>
+                ))}
+              </select>
+              <ChevronDown size={15} className="select-chevron" />
+            </div>
           </div>
-        ) : (
-          <div className="subdistrict-nav">
+        )}
+
+        {scope === 'districts' && (
+          <div className="subbar-stack">
+            <div className="subbar-actions-row">
+              <button
+                type="button"
+                className="back-chip"
+                onClick={() => enterThailandOverview('all')}
+              >
+                <ArrowLeft size={13} />
+                <span>{t.backToThailand}</span>
+              </button>
+
+              {focusedProvinceCode ? (
+                <button
+                  type="button"
+                  className="back-chip secondary"
+                  onClick={() => enterCentralDistricts()}
+                >
+                  <span>{t.centralTitle}</span>
+                </button>
+              ) : null}
+            </div>
+
+            <div className="select-wrap">
+              <select
+                className="clean-select"
+                value={focusedProvinceCode ?? ''}
+                onChange={(e) => {
+                  const val = e.target.value;
+                  if (val) {
+                    void enterProvince(val);
+                  } else {
+                    enterCentralDistricts();
+                  }
+                }}
+                aria-label="Select Province"
+              >
+                <option value="">{t.allCentralDistrictsLabel} (232)</option>
+                {thailandData.provinces.map((p) => (
+                  <option key={p.code} value={p.code}>
+                    {uiLang === 'th'
+                      ? `${p.name.th} (${p.districtCount} ${p.districtType.th})`
+                      : `${p.name.en} (${p.districtCount})`}
+                  </option>
+                ))}
+              </select>
+              <ChevronDown size={15} className="select-chevron" />
+            </div>
+
+            {focusedProvinceCode && (
+              <div className="filter-pills">
+                {(['all', 'inner', 'outer'] as const).map((f) => (
+                  <button
+                    key={f}
+                    type="button"
+                    className={`filter-pill ${districtFilter === f ? 'active' : ''}`}
+                    onClick={() => setDistrictFilter(f)}
+                  >
+                    {f === 'all'
+                      ? `${t.filterAll} (${activeProvince?.meta.districtCount ?? 0})`
+                      : f === 'inner'
+                        ? t.filterInner
+                        : t.filterOuter}
+                  </button>
+                ))}
+              </div>
+            )}
+          </div>
+        )}
+
+        {scope === 'subdistricts' && activeProvince && (
+          <div className="subbar-stack">
             <button
               type="button"
               className="back-chip"
               onClick={() => focusDistrict(null)}
             >
-              <ArrowLeft size={14} />
-              <span>{t.backToAllDistricts}</span>
+              <ArrowLeft size={13} />
+              <span>
+                {t.backToProvince} ({activeProvince.meta.name[uiLang]})
+              </span>
             </button>
 
-            <select
-              className="district-select"
-              value={focusedDistrictCode ?? ''}
-              onChange={(e) => {
-                const val = e.target.value;
-                focusDistrict(val || null);
-                if (!val) {
-                  useTerraStore.getState().setScope('subdistricts', null);
-                }
-              }}
-              aria-label="Select District"
-            >
-              <option value="">
-                {t.allSubdistrictsLabel} ({dataset?.meta.subdistrictCount ?? 0})
-              </option>
-              {dataset?.districts.map((d) => (
-                <option key={d.code} value={d.code}>
-                  {uiLang === 'th'
-                    ? `${d.typeLabel.th}${d.name.th} (${d.subdistrictCount})`
-                    : `${d.name.en} (${d.subdistrictCount})`}
+            <div className="select-wrap">
+              <select
+                className="clean-select"
+                value={focusedDistrictCode ?? ''}
+                onChange={(e) => {
+                  const val = e.target.value;
+                  focusDistrict(val || null);
+                }}
+                aria-label="Select District"
+              >
+                <option value="">
+                  {t.allSubdistrictsLabel} ({activeProvince.meta.subdistrictCount})
                 </option>
-              ))}
-            </select>
+                {activeProvince.districts.map((d) => (
+                  <option key={d.code} value={d.code}>
+                    {uiLang === 'th'
+                      ? `${d.typeLabel.th}${d.name.th} (${d.subdistrictCount})`
+                      : `${d.name.en} (${d.subdistrictCount})`}
+                  </option>
+                ))}
+              </select>
+              <ChevronDown size={15} className="select-chevron" />
+            </div>
           </div>
         )}
       </div>
 
       {/* Scrollable Body */}
       <div className="panel-body">
-        {/* Clean Separate Mode Status Strip (NO 0% / 100%) */}
+        {/* Clean Separate Mode Counter (NO 0% / 100%) */}
         <div className="mode-progress-bar">
           <div className="mode-progress-info">
             <span className="mode-progress-label">
@@ -417,12 +574,70 @@ export const ControlPanel: React.FC = () => {
         {/* MODE 1: EXPLORE */}
         {mode === 'explore' && (
           <div className="explore-content">
-            {selectedDistrict ? (
+            {selectedProvince ? (
               <div className="detail-card">
                 <div className="detail-header">
                   <div>
                     <span className="detail-type-italic">
-                      {selectedDistrict.typeLabel[uiLang]} · #{selectedDistrict.code}
+                      {selectedProvince.regionName[uiLang]} · #{selectedProvince.code}
+                    </span>
+                    <h2 className="detail-title">{selectedProvince.name.th}</h2>
+                    <p className="detail-subtitle-italic">
+                      {selectedProvince.name.en}
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    className="btn-ghost-sm"
+                    onClick={() => flyToEntity(selectedProvince.code)}
+                  >
+                    <MapPin size={14} />
+                  </button>
+                </div>
+
+                <div className="detail-metrics">
+                  <span>
+                    <strong>{selectedProvince.areaSqKm.toLocaleString()}</strong>{' '}
+                    {t.areaSqKm}
+                  </span>
+                  <span>
+                    <strong>{selectedProvince.districtCount}</strong>{' '}
+                    {selectedProvince.districtType[uiLang]}
+                  </span>
+                  <span>
+                    <strong>{selectedProvince.subdistrictCount}</strong>{' '}
+                    {selectedProvince.subdistrictType[uiLang]}
+                  </span>
+                </div>
+
+                <div className="detail-actions-stack">
+                  <button
+                    type="button"
+                    className="btn-forge-primary"
+                    onClick={() => void enterProvince(selectedProvince.code, 'explore')}
+                  >
+                    <Sparkles size={15} />
+                    <span>{t.zoomIntoProvince}</span>
+                  </button>
+                  <button
+                    type="button"
+                    className="btn-secondary"
+                    onClick={() => void enterProvince(selectedProvince.code, 'recall')}
+                  >
+                    <Keyboard size={14} />
+                    <span>{t.practiceThisProvince}</span>
+                  </button>
+                </div>
+              </div>
+            ) : selectedDistrict ? (
+              <div className="detail-card">
+                <div className="detail-header">
+                  <div>
+                    <span className="detail-type-italic">
+                      {selectedDistrict.typeLabel[uiLang]}
+                      {selectedDistrict.provinceName
+                        ? ` · ${selectedDistrict.provinceName[uiLang]}`
+                        : ''}
                     </span>
                     <h2 className="detail-title">{selectedDistrict.name.th}</h2>
                     <p className="detail-subtitle-italic">
@@ -432,7 +647,7 @@ export const ControlPanel: React.FC = () => {
                   <button
                     type="button"
                     className="btn-ghost-sm"
-                    onClick={() => flyToDistrict(selectedDistrict.code)}
+                    onClick={() => flyToEntity(selectedDistrict.code)}
                   >
                     <MapPin size={14} />
                   </button>
@@ -448,14 +663,48 @@ export const ControlPanel: React.FC = () => {
                   </span>
                 </div>
 
-                <button
-                  type="button"
-                  className="btn-forge-primary"
-                  onClick={() => focusDistrict(selectedDistrict.code)}
-                >
-                  <Sparkles size={15} />
-                  <span>{t.zoomIntoSubdistricts}</span>
-                </button>
+                {/* Display subdistricts list inside this district! */}
+                {subdistrictsOfSelectedDistrict.length > 0 && (
+                  <div className="inline-subdistricts-box">
+                    <span className="inline-sub-title">
+                      {t.subdistrictListHeader} ({subdistrictsOfSelectedDistrict.length})
+                    </span>
+                    <div className="inline-sub-chips">
+                      {subdistrictsOfSelectedDistrict.map((sub) => (
+                        <button
+                          key={sub.code}
+                          type="button"
+                          className="inline-sub-chip"
+                          onClick={() => {
+                            focusDistrict(selectedDistrict.code, 'explore');
+                            setTimeout(() => setSelectedId(sub.shapeId), 60);
+                          }}
+                        >
+                          {uiLang === 'th' ? sub.name.th : sub.name.en}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                )}
+
+                <div className="detail-actions-stack">
+                  <button
+                    type="button"
+                    className="btn-forge-primary"
+                    onClick={() => focusDistrict(selectedDistrict.code, 'explore')}
+                  >
+                    <Sparkles size={15} />
+                    <span>{t.zoomIntoSubdistricts}</span>
+                  </button>
+                  <button
+                    type="button"
+                    className="btn-secondary"
+                    onClick={() => focusDistrict(selectedDistrict.code, 'recall')}
+                  >
+                    <Keyboard size={14} />
+                    <span>{t.practiceThisDistrict}</span>
+                  </button>
+                </div>
               </div>
             ) : selectedSubdistrictInfo ? (
               <div className="detail-card">
@@ -465,7 +714,7 @@ export const ControlPanel: React.FC = () => {
                       {selectedSubdistrictInfo.parentDistrict
                         ? uiLang === 'th'
                           ? `${selectedSubdistrictInfo.parentDistrict.typeLabel.th}${selectedSubdistrictInfo.parentDistrict.name.th}`
-                          : `${selectedSubdistrictInfo.parentDistrict.name.en}`
+                          : selectedSubdistrictInfo.parentDistrict.name.en
                         : ''}
                     </span>
                     <h2 className="detail-title">
@@ -479,6 +728,13 @@ export const ControlPanel: React.FC = () => {
                         : ''}
                     </p>
                   </div>
+                  <button
+                    type="button"
+                    className="btn-ghost-sm"
+                    onClick={() => flyToEntity(selectedSubdistrictInfo.shape.shapeId)}
+                  >
+                    <MapPin size={14} />
+                  </button>
                 </div>
 
                 <div className="detail-metrics">
@@ -495,7 +751,7 @@ export const ControlPanel: React.FC = () => {
               </div>
             )}
 
-            {/* Search Input with generous spacing below card */}
+            {/* Search Input */}
             <div className="search-box">
               <Search size={15} className="search-icon" />
               <input
@@ -507,80 +763,112 @@ export const ControlPanel: React.FC = () => {
               />
             </div>
 
+            {/* List */}
             <div className="area-list">
-              {scope === 'districts'
-                ? filteredList.map((item) => {
-                    const d = item as (typeof activeDistricts)[number];
-                    const isVisited = modeDoneSet.has(d.code);
-                    return (
-                      <button
-                        key={d.code}
-                        type="button"
-                        className={`area-row ${selectedId === d.code ? 'selected' : ''}`}
-                        onClick={() => {
-                          setSelectedId(d.code);
-                          flyToDistrict(d.code);
-                        }}
-                      >
-                        <div className="area-row-names">
-                          <span className="area-name-main">
-                            {uiLang === 'th' ? d.name.th : d.name.en}
+              {scope === 'provinces' &&
+                filteredProvinces.map((p) => {
+                  const isVisited = modeDoneSet.has(p.code);
+                  return (
+                    <button
+                      key={p.code}
+                      type="button"
+                      className={`area-row ${selectedId === p.code ? 'selected' : ''}`}
+                      onClick={() => setSelectedId(p.code)}
+                    >
+                      <div className="area-row-names">
+                        <span className="area-name-main">
+                          {uiLang === 'th' ? p.name.th : p.name.en}
+                        </span>
+                        <span className="area-name-sub">
+                          {uiLang === 'th' ? p.name.en : p.name.th} ·{' '}
+                          {p.regionName[uiLang]}
+                        </span>
+                      </div>
+                      <div className="area-row-meta">
+                        <span className="area-count-pill">{p.districtCount}</span>
+                        {isVisited && (
+                          <span className="visited-check">
+                            <Check size={13} />
                           </span>
-                          <span className="area-name-sub">
-                            {uiLang === 'th' ? d.name.en : d.name.th}
+                        )}
+                      </div>
+                    </button>
+                  );
+                })}
+
+              {scope === 'districts' &&
+                filteredDistricts.map((d) => {
+                  const isVisited = modeDoneSet.has(d.code);
+                  return (
+                    <button
+                      key={d.code}
+                      type="button"
+                      className={`area-row ${selectedId === d.code ? 'selected' : ''}`}
+                      onClick={() => setSelectedId(d.code)}
+                    >
+                      <div className="area-row-names">
+                        <span className="area-name-main">
+                          {uiLang === 'th' ? d.name.th : d.name.en}
+                        </span>
+                        <span className="area-name-sub">
+                          {uiLang === 'th' ? d.name.en : d.name.th}
+                          {!focusedProvinceCode && d.provinceName
+                            ? ` · ${d.provinceName[uiLang]}`
+                            : ''}
+                        </span>
+                      </div>
+                      <div className="area-row-meta">
+                        <span className="area-count-pill">
+                          {d.subdistrictCount}
+                        </span>
+                        {isVisited && (
+                          <span className="visited-check">
+                            <Check size={13} />
                           </span>
-                        </div>
-                        <div className="area-row-meta">
+                        )}
+                      </div>
+                    </button>
+                  );
+                })}
+
+              {scope === 'subdistricts' &&
+                filteredSubdistricts.map((s) => {
+                  const isVisited = modeDoneSet.has(s.code);
+                  return (
+                    <button
+                      key={s.code}
+                      type="button"
+                      className={`area-row ${selectedId === s.shapeId ? 'selected' : ''}`}
+                      onClick={() => setSelectedId(s.shapeId)}
+                    >
+                      <div className="area-row-names">
+                        <span className="area-name-main">
+                          {uiLang === 'th' ? s.name.th : s.name.en}
+                        </span>
+                        <span className="area-name-sub">
+                          {uiLang === 'th' ? s.name.en : s.name.th}
+                        </span>
+                      </div>
+                      <div className="area-row-meta">
+                        {s.postalCodes[0] && (
                           <span className="area-count-pill">
-                            {d.subdistrictCount}
+                            {s.postalCodes[0]}
                           </span>
-                          {isVisited && (
-                            <span className="visited-check" title={t.progressExploreLabel}>
-                              <Check size={13} />
-                            </span>
-                          )}
-                        </div>
-                      </button>
-                    );
-                  })
-                : filteredList.map((item) => {
-                    const s = item as (typeof activeSubdistricts)[number];
-                    const isVisited = modeDoneSet.has(s.code);
-                    return (
-                      <button
-                        key={s.code}
-                        type="button"
-                        className={`area-row ${selectedId === s.shapeId ? 'selected' : ''}`}
-                        onClick={() => setSelectedId(s.shapeId)}
-                      >
-                        <div className="area-row-names">
-                          <span className="area-name-main">
-                            {uiLang === 'th' ? s.name.th : s.name.en}
+                        )}
+                        {isVisited && (
+                          <span className="visited-check">
+                            <Check size={13} />
                           </span>
-                          <span className="area-name-sub">
-                            {uiLang === 'th' ? s.name.en : s.name.th}
-                          </span>
-                        </div>
-                        <div className="area-row-meta">
-                          {s.postalCodes[0] && (
-                            <span className="area-count-pill">
-                              {s.postalCodes[0]}
-                            </span>
-                          )}
-                          {isVisited && (
-                            <span className="visited-check" title={t.progressExploreLabel}>
-                              <Check size={13} />
-                            </span>
-                          )}
-                        </div>
-                      </button>
-                    );
-                  })}
+                        )}
+                      </div>
+                    </button>
+                  );
+                })}
             </div>
           </div>
         )}
 
-        {/* MODE 2: LOCATE (CLICK QUIZ) */}
+        {/* MODE 2: LOCATE */}
         {mode === 'locate' && (
           <div className="quiz-content">
             {renderQuizLangPills()}
@@ -682,7 +970,7 @@ export const ControlPanel: React.FC = () => {
           </div>
         )}
 
-        {/* MODE 3: RECALL (TYPE QUIZ) */}
+        {/* MODE 3: RECALL */}
         {mode === 'recall' && (
           <div className="quiz-content">
             <div className="quiz-card">
@@ -717,9 +1005,11 @@ export const ControlPanel: React.FC = () => {
                   value={recallInput}
                   onChange={(e) => setRecallInput(e.target.value)}
                   placeholder={
-                    scope === 'districts'
-                      ? t.recallPlaceholderDistrict
-                      : t.recallPlaceholderSubdistrict
+                    scope === 'provinces'
+                      ? t.recallPlaceholderProvince
+                      : scope === 'districts'
+                        ? t.recallPlaceholderDistrict
+                        : t.recallPlaceholderSubdistrict
                   }
                   className="recall-input"
                   autoComplete="off"
@@ -774,7 +1064,12 @@ export const ControlPanel: React.FC = () => {
             </div>
 
             <div className="recall-chips">
-              {(scope === 'districts' ? activeDistricts : activeSubdistricts)
+              {(scope === 'provinces'
+                ? activeProvinces
+                : scope === 'districts'
+                  ? activeDistricts
+                  : activeSubdistricts
+              )
                 .filter(
                   (item) =>
                     recallFoundIds.includes(item.code) ||

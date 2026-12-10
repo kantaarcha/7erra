@@ -1,10 +1,11 @@
 export type Language = 'th' | 'en';
 export type AnswerLanguage = 'th' | 'en' | 'both';
 export type AppTheme = 'dark' | 'light';
+export type FontChoice = 'google-sans' | 'cmprasanmit';
 export type StudyMode = 'explore' | 'locate' | 'recall';
-export type MapScope = 'districts' | 'subdistricts';
+export type MapScope = 'provinces' | 'districts' | 'subdistricts';
+export type RegionFilter = 'all' | '1' | '2' | '3' | '4' | '5' | '6';
 export type DistrictFilter = 'all' | 'inner' | 'outer';
-export type ProvinceCode = '10' | '11';
 
 export interface LocalizedText {
   th: string;
@@ -16,12 +17,59 @@ export interface GeoPolygonGeometry {
   coordinates: number[][][] | number[][][][];
 }
 
+export interface RegionInfo {
+  code: string;
+  name: LocalizedText;
+  provinceCodes: string[];
+}
+
+export interface RiverItem {
+  id: string;
+  name: LocalizedText;
+  region: string;
+  coordinates: [number, number][];
+}
+
+export interface ProvinceItem {
+  id: string;
+  code: string;
+  countryCode: string;
+  adminLevel: number;
+  regionCode: string;
+  regionName: LocalizedText;
+  typeLabel: LocalizedText;
+  districtType: LocalizedText;
+  subdistrictType: LocalizedText;
+  name: LocalizedText;
+  aliases: string[];
+  centroid: [number, number];
+  areaSqKm: number;
+  districtCount: number;
+  subdistrictCount: number;
+  geometry: GeoPolygonGeometry;
+}
+
+export interface ThailandProvincesDataset {
+  meta: {
+    countryCode: string;
+    name: LocalizedText;
+    version: string;
+    provinceCount: number;
+    regionCount: number;
+    attribution: string;
+  };
+  regions: RegionInfo[];
+  provinces: ProvinceItem[];
+  rivers: RiverItem[];
+}
+
 export interface DistrictItem {
   id: string;
   code: string;
   countryCode: string;
   adminLevel: number;
   parentId: string;
+  provinceName?: LocalizedText;
   typeLabel: LocalizedText;
   name: LocalizedText;
   aliases: string[];
@@ -30,6 +78,16 @@ export interface DistrictItem {
   isInnerCore: boolean;
   subdistrictCount: number;
   geometry: GeoPolygonGeometry;
+}
+
+export interface CentralDistrictsDataset {
+  meta: {
+    regionCode: string;
+    name: LocalizedText;
+    provinceCount: number;
+    districtCount: number;
+  };
+  districts: DistrictItem[];
 }
 
 export interface SubdistrictItem {
@@ -43,14 +101,12 @@ export interface SubdistrictItem {
   aliases: string[];
   postalCodes: string[];
   shapeId: string;
-  sharedWith: string[];
 }
 
 export interface SubdistrictShape {
   shapeId: string;
   districtCode: string;
   codes: string[];
-  isShared: boolean;
   centroid: [number, number];
   areaSqKm: number;
   geometry: GeoPolygonGeometry;
@@ -60,6 +116,8 @@ export interface ProvinceDataset {
   meta: {
     countryCode: string;
     provinceCode: string;
+    regionCode: string;
+    regionName: LocalizedText;
     name: LocalizedText;
     districtType: LocalizedText;
     subdistrictType: LocalizedText;
@@ -72,10 +130,6 @@ export interface ProvinceDataset {
   districts: DistrictItem[];
   subdistricts: SubdistrictItem[];
   subdistrictShapes: SubdistrictShape[];
-  river: {
-    name: LocalizedText;
-    coordinates: [number, number][];
-  };
 }
 
 export interface ModeProgressRecord {
@@ -84,7 +138,5 @@ export interface ModeProgressRecord {
   recallDone: string[];
 }
 
-export type SeparateProgressMap = Record<ProvinceCode, {
-  districts: ModeProgressRecord;
-  subdistricts: ModeProgressRecord;
-}>;
+export type ScopeProgressKey = string; // e.g. 'th-provinces', 'th-central-districts', 'th-10-districts', 'th-10-subdistricts'
+export type SeparateProgressMap = Record<ScopeProgressKey, ModeProgressRecord>;

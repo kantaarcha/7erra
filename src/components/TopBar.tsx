@@ -1,37 +1,48 @@
 import React from 'react';
-import { BarChart3, Info, Layers, Moon, Sun } from 'lucide-react';
+import {
+  BarChart3,
+  Home,
+  Info,
+  Layers,
+  Moon,
+  Settings,
+  Sun,
+  User,
+} from 'lucide-react';
 import { useTerraStore } from '../store/useTerraStore';
 import { translations } from '../i18n/translations';
-import type { ProvinceCode } from '../types/geo';
 import logoImg from '../assets/logo.png';
 
 export const TopBar: React.FC = () => {
   const {
-    provinceCode,
-    dataset,
+    username,
     uiLang,
     theme,
     fontScale,
     scope,
-    focusedDistrictCode,
+    regionFilter,
+    focusedProvinceCode,
+    activeProvince,
+    setShowHome,
     setUiLang,
     toggleTheme,
     increaseFontScale,
     decreaseFontScale,
+    enterThailandOverview,
+    enterCentralDistricts,
     setScope,
-    loadProvince,
     setAboutOpen,
     setProgressOpen,
+    setSettingsOpen,
   } = useTerraStore();
 
   const t = translations[uiLang];
 
-  const districtCount = dataset?.meta.districtCount ?? (provinceCode === '10' ? 50 : 6);
-  const subdistrictCount = dataset?.meta.subdistrictCount ?? (provinceCode === '10' ? 180 : 50);
-  const districtUnit =
-    dataset?.meta.districtType[uiLang] ?? (provinceCode === '10' ? 'เขต' : 'อำเภอ');
-  const subdistrictUnit =
-    dataset?.meta.subdistrictType[uiLang] ?? (provinceCode === '10' ? 'แขวง' : 'ตำบล');
+  const contextLabel = focusedProvinceCode && activeProvince
+    ? activeProvince.meta.name[uiLang]
+    : scope === 'districts' || regionFilter === '2'
+      ? t.centralTitle
+      : t.thailandTitle;
 
   return (
     <header className="topbar">
@@ -39,8 +50,8 @@ export const TopBar: React.FC = () => {
         <button
           type="button"
           className="brand-button"
-          onClick={() => setAboutOpen(true)}
-          title={t.aboutTitle}
+          onClick={() => setShowHome(true)}
+          title={t.homeBtn}
         >
           <img src={logoImg} alt="Terraguessr Logo" className="brand-logo" />
           <div className="brand-text">
@@ -48,51 +59,71 @@ export const TopBar: React.FC = () => {
               <h1 className="brand-title">{t.brandName}</h1>
               <span className="patch-tag">{t.patchLabel}</span>
             </div>
-            <p className="brand-subtitle">{t.brandTagline}</p>
+            <p className="brand-subtitle">{contextLabel}</p>
           </div>
         </button>
 
-        {/* Province Switcher */}
-        <div className="province-switch" role="group" aria-label={t.provinceLabel}>
+        {/* Quick Context Switcher: Thailand (77) | Central (22) */}
+        <div className="province-switch" role="group" aria-label="Region Context">
           <button
             type="button"
-            className={`prov-btn ${provinceCode === '10' ? 'active' : ''}`}
-            onClick={() => loadProvince('10' as ProvinceCode)}
+            className={`prov-btn ${scope === 'provinces' && regionFilter === 'all' ? 'active' : ''}`}
+            onClick={() => enterThailandOverview('all')}
           >
-            {uiLang === 'th' ? 'กรุงเทพฯ' : 'Bangkok'}
+            {uiLang === 'th' ? 'ไทย 77 จ.' : 'Thailand 77'}
           </button>
           <button
             type="button"
-            className={`prov-btn ${provinceCode === '11' ? 'active' : ''}`}
-            onClick={() => loadProvince('11' as ProvinceCode)}
+            className={`prov-btn ${
+              (scope === 'provinces' && regionFilter === '2') ||
+              (scope === 'districts' && !focusedProvinceCode)
+                ? 'active'
+                : ''
+            }`}
+            onClick={() => enterCentralDistricts()}
           >
-            {uiLang === 'th' ? 'สมุทรปราการ' : 'Samut Prakan'}
+            {uiLang === 'th' ? 'ภาคกลาง' : 'Central'}
           </button>
         </div>
       </div>
 
       <div className="topbar-right">
+        {/* 3-Level Scope Switcher */}
         <div className="scope-switch" role="group" aria-label="Map Scope">
           <button
             type="button"
-            className={`scope-btn ${scope === 'districts' ? 'active' : ''}`}
-            onClick={() => setScope('districts', null)}
+            className={`scope-btn ${scope === 'provinces' ? 'active' : ''}`}
+            onClick={() => void setScope('provinces')}
           >
-            <Layers size={14} />
-            <span>
-              {districtCount} {districtUnit}
-            </span>
+            <Layers size={13} />
+            <span>{t.scopeProvinces}</span>
+          </button>
+          <button
+            type="button"
+            className={`scope-btn ${scope === 'districts' ? 'active' : ''}`}
+            onClick={() => void setScope('districts')}
+          >
+            <span>{t.scopeDistricts}</span>
           </button>
           <button
             type="button"
             className={`scope-btn ${scope === 'subdistricts' ? 'active' : ''}`}
-            onClick={() => setScope('subdistricts', focusedDistrictCode)}
+            onClick={() => void setScope('subdistricts')}
           >
-            <span>
-              {subdistrictCount} {subdistrictUnit}
-            </span>
+            <span>{t.scopeSubdistricts}</span>
           </button>
         </div>
+
+        {/* User badge on desktop */}
+        <button
+          type="button"
+          className="user-pill-btn"
+          onClick={() => setShowHome(true)}
+          title={t.homeBtn}
+        >
+          <User size={13} className="accent-teal-icon" />
+          <span>{username.trim() || 'Geonerd'}</span>
+        </button>
 
         {/* Text Scale A- / A+ */}
         <div className="font-scale-switch" role="group" aria-label="Text Size">
@@ -137,30 +168,50 @@ export const TopBar: React.FC = () => {
 
         <button
           type="button"
+          className="icon-btn home-nav-btn"
+          onClick={() => setShowHome(true)}
+          title={t.homeBtn}
+          aria-label={t.homeBtn}
+        >
+          <Home size={15} />
+        </button>
+
+        <button
+          type="button"
           className="icon-btn"
           onClick={() => setProgressOpen(true)}
           title={t.progressTitle}
           aria-label={t.progressTitle}
         >
-          <BarChart3 size={16} />
+          <BarChart3 size={15} />
         </button>
 
         <button
           type="button"
           className="icon-btn"
+          onClick={() => setSettingsOpen(true)}
+          title={t.settingsTitle}
+          aria-label={t.settingsTitle}
+        >
+          <Settings size={15} />
+        </button>
+
+        <button
+          type="button"
+          className="icon-btn theme-nav-btn"
           onClick={toggleTheme}
           aria-label="Toggle Theme"
         >
-          {theme === 'dark' ? <Sun size={16} /> : <Moon size={16} />}
+          {theme === 'dark' ? <Sun size={15} /> : <Moon size={15} />}
         </button>
 
         <button
           type="button"
-          className="icon-btn"
+          className="icon-btn about-nav-btn"
           onClick={() => setAboutOpen(true)}
           aria-label={t.aboutTitle}
         >
-          <Info size={16} />
+          <Info size={15} />
         </button>
       </div>
     </header>

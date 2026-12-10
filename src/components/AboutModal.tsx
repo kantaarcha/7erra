@@ -25,7 +25,7 @@ export const AboutModal: React.FC = () => {
             <div>
               <h2 id="about-modal-title">{t.aboutTitle}</h2>
               <span className="patch-tag-italic">
-                v0.1 · Bangkok &amp; Samut Prakan
+                v0.2 · Thailand 77 Provinces &amp; Central Region
               </span>
             </div>
           </div>
@@ -45,48 +45,39 @@ export const AboutModal: React.FC = () => {
           <h3>{t.aboutFeaturesTitle}</h3>
           <ul className="modal-list">
             <li>
-              <strong>{uiLang === 'th' ? 'เพิ่มจังหวัดสมุทรปราการ:' : 'Added Samut Prakan:'}</strong>{' '}
+              <strong>{uiLang === 'th' ? 'ประเทศไทยครบ 77 จังหวัด (6 ภาค) & ภาคกลาง:' : 'Thailand 77 Provinces (6 Regions) & Central Region:'}</strong>{' '}
               {uiLang === 'th'
-                ? 'ครบ 6 อำเภอ และ 50 ตำบล พร้อมแนวแม่น้ำเจ้าพระยาต่อเนื่องสู่อ่าวไทย'
-                : 'Complete 6 Amphoe & 50 Tambon with Chao Phraya River estuary'}
+                ? 'รองรับครบ 77 จังหวัด 928 อำเภอ/เขต และ 7,436 ตำบล/แขวง พร้อมข้อมูลภาคกลาง 22 จังหวัดตามเกณฑ์ 6 ภาค'
+                : 'Complete 77 provinces, 928 districts, and 7,436 subdistricts with official 6-region classification'}
             </li>
             <li>
-              <strong>{uiLang === 'th' ? 'แยก 180 แขวง กทม. ครบ 1:1:' : 'Separated all 180 Bangkok Khwaeng:'}</strong>{' '}
+              <strong>{uiLang === 'th' ? 'Lineup แม่น้ำสายสำคัญ 13 สาย:' : '13 Major Rivers Lineup:'}</strong>{' '}
               {uiLang === 'th'
-                ? 'แยกพื้นที่ทั้ง 7 เขตที่เคยรวมชื่อกันออกเป็นรูปทรงเดี่ยวทั้งหมดแล้ว ไม่มีชื่อซ้ำซ้อน'
-                : 'Split all 7 formerly combined subdistrict shapes into 180 distinct 3D polygons'}
+                ? 'เจ้าพระยา ปิง วัง ยม น่าน ป่าสัก ท่าจีน แม่กลอง บางปะกง มูล ชี โขง และตาปี แสดงบนแผนที่ 3 มิติอัตโนมัติ'
+                : 'Chao Phraya, Ping, Wang, Yom, Nan, Pa Sak, Tha Chin, Mae Klong, Bang Pakong, Mun, Chi, Mekong, and Tapi'}
             </li>
             <li>
-              <strong>{uiLang === 'th' ? 'ปุ่มปรับขนาดตัวอักษร A+ / A-:' : 'Text Zoom Controls (A- / A+):'}</strong>{' '}
+              <strong>{uiLang === 'th' ? 'หน้า Home, Username & Settings:' : 'Home Screen, Username & Settings:'}</strong>{' '}
               {uiLang === 'th'
-                ? 'ย่อ-ขยายขนาดข้อความทั้งหน้าเว็บและป้ายชื่อได้ทันที'
-                : 'Scale all UI typography across desktop and mobile'}
+                ? 'ตั้งชื่อผู้เล่น เลือกฟอนต์ Google Sans (ค่าเริ่มต้น) หรือ CMPrasanmit และปรับ Auto-Follow กล้องตามพื้นที่ที่กด'
+                : 'Player username, Google Sans default font + CMPrasanmit option, and camera auto-follow settings'}
             </li>
             <li>
-              <strong>{uiLang === 'th' ? 'Progress แยกตามจังหวัดและโหมด:' : 'Separate Progress View:'}</strong>{' '}
+              <strong>{uiLang === 'th' ? 'จัดกึ่งกลาง 3D ใหม่ & ดูรายชื่อตำบล/แขวงทันที:' : 'Centered 3D Viewport & Inline Subdistricts:'}</strong>{' '}
               {uiLang === 'th'
-                ? 'แยกสถิติระหว่างสำรวจ / คลิกหา / พิมพ์ตอบ และระหว่างจังหวัดอย่างชัดเจน'
-                : 'Dedicated progress breakdown per province, level, and mode without % clutter'}
+                ? 'ขยับมุมกล้องพ้นแถบซ้าย แสดงรายชื่อตำบล/แขวงเมื่อกดอำเภอ/เขต และฝึกจำแยกเป็นรายจังหวัดหรืออำเภอได้'
+                : 'Optically centered 3D view clear of sidebar, inline subdistrict chips, and per-province/district quizzes'}
             </li>
           </ul>
 
           <h3>{t.aboutFontTitle}</h3>
           <p className="modal-note">
-            <strong>TEPC CMPrasanmit</strong> (Regular, Bold, Italic, Bold Italic)
-            — <em>Designed by Somsak Ngamrungsirichien &amp; Kanlayanamit Noraratputti</em>
+            <strong>Google Sans</strong> (Default) &amp; <strong>TEPC CMPrasanmit</strong> (Regular, Bold, Italic, Bold Italic)
           </p>
 
           <h3>{t.aboutDataTitle}</h3>
           <p className="modal-note">
-            GeoThai Boundaries &amp; Data (OCHA COD-AB / Royal Thai Survey
-            Department &amp; DOPA, CC BY 3.0 IGO / CC BY 4.0)
-          </p>
-
-          <h3>{t.aboutRoadmapTitle}</h3>
-          <p className="modal-note">
-            {uiLang === 'th'
-              ? 'Patch 0.2+ เตรียมขยายสู่ปริมณฑลและครบ 77 จังหวัดทั่วประเทศไทย รวมถึงโหมดต่างประเทศ'
-              : 'Patch 0.2+ expands across Greater Bangkok, all 77 provinces in Thailand, and international regions.'}
+            GeoThai Boundaries &amp; Data (OCHA COD-AB / Royal Thai Survey Department &amp; DOPA, CC BY 3.0 IGO / CC BY 4.0) · 6-Region Classification (National Geographical Committee)
           </p>
         </div>
 

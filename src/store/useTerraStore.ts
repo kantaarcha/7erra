@@ -2,59 +2,100 @@ import { create } from 'zustand';
 import type {
   AnswerLanguage,
   AppTheme,
+  CentralDistrictsDataset,
   DistrictFilter,
+  DistrictItem,
+  FontChoice,
   Language,
   MapScope,
-  ProvinceCode,
+  ModeProgressRecord,
   ProvinceDataset,
+  RegionFilter,
   SeparateProgressMap,
   StudyMode,
+  ThailandProvincesDataset,
 } from '../types/geo';
 import { cameraForBounds, computeWorldBounds } from '../utils/geoTo3d';
 import { findMatchingCandidate } from '../utils/matching';
-import th10Json from '../data/th-10.json';
-import th11Json from '../data/th-11.json';
+import thProvincesJson from '../data/th-provinces.json';
+import thCentralDistrictsJson from '../data/th-central-districts.json';
+import th10Json from '../data/provinces/th-10.json';
+import th11Json from '../data/provinces/th-11.json';
 
-const BUNDLED_DATASETS: Record<ProvinceCode, ProvinceDataset> = {
+const THAILAND_DATA = thProvincesJson as unknown as ThailandProvincesDataset;
+const CENTRAL_DISTRICTS_DATA =
+  thCentralDistrictsJson as unknown as CentralDistrictsDataset;
+
+const PROVINCE_MODULES = import.meta.glob<{ default: ProvinceDataset }>(
+  '../data/provinces/th-*.json',
+);
+
+const EAGER_PROVINCES: Record<string, ProvinceDataset> = {
   '10': th10Json as unknown as ProvinceDataset,
   '11': th11Json as unknown as ProvinceDataset,
 };
 
-const PROGRESS_KEY = 'terraguessr_v01_progress';
-const FONT_SCALE_KEY = 'terraguessr_font_scale';
+const PROGRESS_KEY = 'terraguessr_v02_progress';
+const SETTINGS_KEY = 'terraguessr_v02_settings';
 const FONT_STEPS = [0.85, 0.92, 1.0, 1.12, 1.25];
 
-function emptyProgress(): SeparateProgressMap {
-  return {
-    '10': {
-      districts: { explored: [], locateDone: [], recallDone: [] },
-      subdistricts: { explored: [], locateDone: [], recallDone: [] },
-    },
-    '11': {
-      districts: { explored: [], locateDone: [], recallDone: [] },
-      subdistricts: { explored: [], locateDone: [], recallDone: [] },
-    },
-  };
+interface PersistedSettings {
+  username: string;
+  fontFamily: FontChoice;
+  fontScale: number;
+  uiLang: Language;
+  quizLang: AnswerLanguage;
+  theme: AppTheme;
+  autoFollow: boolean;
+  showRivers: boolean;
+  showRiverLabels: boolean;
+  strictSpelling: boolean;
+}
+
+const DEFAULT_SETTINGS: PersistedSettings = {
+  username: 'Geonerd',
+  fontFamily: 'google-sans',
+  fontScale: 1.0,
+  uiLang: 'th',
+  quizLang: 'both',
+  theme: 'dark',
+  autoFollow: true,
+  showRivers: true,
+  showRiverLabels: false,
+  strictSpelling: false,
+};
+
+function loadSettings(): PersistedSettings {
+  try {
+    const raw = localStorage.getItem(SETTINGS_KEY);
+    if (!raw) return DEFAULT_SETTINGS;
+    const parsed = JSON.parse(raw) as Partial<PersistedSettings>;
+    return {
+      ...DEFAULT_SETTINGS,
+      ...parsed,
+      fontScale: FONT_STEPS.includes(Number(parsed.fontScale))
+        ? Number(parsed.fontScale)
+        : 1.0,
+    };
+  } catch {
+    return DEFAULT_SETTINGS;
+  }
+}
+
+function saveSettings(s: PersistedSettings) {
+  try {
+    localStorage.setItem(SETTINGS_KEY, JSON.stringify(s));
+  } catch {
+    // Ignore storage errors
+  }
 }
 
 function loadProgress(): SeparateProgressMap {
   try {
     const raw = localStorage.getItem(PROGRESS_KEY);
-    if (!raw) return emptyProgress();
-    const parsed = JSON.parse(raw) as Partial<SeparateProgressMap>;
-    const base = emptyProgress();
-    return {
-      '10': {
-        districts: { ...base['10'].districts, ...parsed['10']?.districts },
-        subdistricts: { ...base['10'].subdistricts, ...parsed['10']?.subdistricts },
-      },
-      '11': {
-        districts: { ...base['11'].districts, ...parsed['11']?.districts },
-        subdistricts: { ...base['11'].subdistricts, ...parsed['11']?.subdistricts },
-      },
-    };
+    return raw ? (JSON.parse(raw) as SeparateProgressMap) : {};
   } catch {
-    return emptyProgress();
+    return {};
   }
 }
 
@@ -62,17 +103,7 @@ function saveProgress(progress: SeparateProgressMap) {
   try {
     localStorage.setItem(PROGRESS_KEY, JSON.stringify(progress));
   } catch {
-    // Ignore storage quota errors
-  }
-}
-
-function loadFontScale(): number {
-  try {
-    const raw = localStorage.getItem(FONT_SCALE_KEY);
-    const val = raw ? Number(raw) : 1.0;
-    return FONT_STEPS.includes(val) ? val : 1.0;
-  } catch {
-    return 1.0;
+    // Ignore storage errors
   }
 }
 
@@ -85,43 +116,64 @@ function shuffleArray<T>(arr: T[]): T[] {
   return copy;
 }
 
+function addUnique(arr: string[], id: string): string[] {
+  return arr.includes(id) ? arr : [...arr, id];
+}
+
+function getRecord(map: SeparateProgressMap, key: string): ModeProgressRecord {
+  return map[key] ?? { explored: [], locateDone: [], recallDone: [] };
+}
+
 export interface CameraPreset {
   id: number;
   target: [number, number, number];
   position: [number, number, number];
+  span: number;
 }
 
 export interface TerraState {
-  provinceCode: ProvinceCode;
-  datasetsByProvince: Partial<Record<ProvinceCode, ProvinceDataset>>;
-  dataset: ProvinceDataset | null;
-  loading: boolean;
-  error: string | null;
+  thailandData: ThailandProvincesDataset;
+  centralDistrictsData: CentralDistrictsDataset;
+  provinceCache: Record<string, ProvinceDataset>;
+  activeProvince: ProvinceDataset | null;
+  loadingProvince: boolean;
 
-  // Preferences
+  // Navigation & Home
+  showHome: boolean;
+  username: string;
+  scope: MapScope;
+  regionFilter: RegionFilter;
+  focusedProvinceCode: string | null;
+  focusedDistrictCode: string | null;
+  districtFilter: DistrictFilter;
+
+  // Settings & Preferences
   uiLang: Language;
   quizLang: AnswerLanguage;
   theme: AppTheme;
+  fontFamily: FontChoice;
   fontScale: number;
-  mode: StudyMode;
-  scope: MapScope;
-  districtFilter: DistrictFilter;
-  focusedDistrictCode: string | null;
+  autoFollow: boolean;
+  showRivers: boolean;
+  showRiverLabels: boolean;
+  strictSpelling: boolean;
 
-  // Map UI & Visuals
+  // Map UI & Modals
+  mode: StudyMode;
   selectedId: string | null;
   hoveredId: string | null;
+  hoveredRiverId: string | null;
   isTopDown: boolean;
   showLabels: boolean;
-  showRiver: boolean;
   showMastery: boolean;
   mobileSheetOpen: boolean;
   aboutOpen: boolean;
   progressOpen: boolean;
+  settingsOpen: boolean;
   searchQuery: string;
   cameraPreset: CameraPreset;
 
-  // Locate (Click) Quiz State
+  // Locate (Click) Quiz
   locateQueue: string[];
   locateIndex: number;
   locateCorrectIds: string[];
@@ -131,42 +183,55 @@ export interface TerraState {
   locateStreak: number;
   locateLastStatus: 'none' | 'correct' | 'wrong' | 'skipped';
 
-  // Recall (Type) Quiz State
+  // Recall (Type) Quiz
   recallFoundIds: string[];
   recallRevealedIds: string[];
   recallFeedback: { type: 'idle' | 'correct' | 'already' | 'wrong'; label?: string };
   recallStreak: number;
 
-  // Separate Progress per Province / Level / Mode
+  // Separate Progress
   progress: SeparateProgressMap;
 
   // Actions
-  loadProvince: (code: ProvinceCode) => void;
+  setShowHome: (show: boolean) => void;
+  setUsername: (name: string) => void;
+  setFontFamily: (font: FontChoice) => void;
+  increaseFontScale: () => void;
+  decreaseFontScale: () => void;
   setUiLang: (lang: Language) => void;
   setQuizLang: (lang: AnswerLanguage) => void;
   toggleTheme: () => void;
-  increaseFontScale: () => void;
-  decreaseFontScale: () => void;
+  setAutoFollow: (val: boolean) => void;
+  setShowRivers: (val: boolean) => void;
+  setShowRiverLabels: (val: boolean) => void;
+  setStrictSpelling: (val: boolean) => void;
+
   setMode: (mode: StudyMode) => void;
-  setScope: (scope: MapScope, districtCode?: string | null) => void;
+  setRegionFilter: (region: RegionFilter) => void;
   setDistrictFilter: (filter: DistrictFilter) => void;
-  focusDistrict: (districtCode: string | null) => void;
+  enterThailandOverview: (region?: RegionFilter) => void;
+  enterCentralDistricts: () => void;
+  enterProvince: (provinceCode: string, startMode?: StudyMode) => Promise<void>;
+  setScope: (scope: MapScope) => Promise<void>;
+  focusDistrict: (districtCode: string | null, startMode?: StudyMode) => void;
+
   setSelectedId: (id: string | null) => void;
   setHoveredId: (id: string | null) => void;
+  setHoveredRiverId: (id: string | null) => void;
   setSearchQuery: (q: string) => void;
   toggleTopDown: () => void;
   toggleLabels: () => void;
-  toggleRiver: () => void;
   toggleMastery: () => void;
   setMobileSheetOpen: (open: boolean) => void;
   setAboutOpen: (open: boolean) => void;
   setProgressOpen: (open: boolean) => void;
-  resetProvinceProgress: (code: ProvinceCode) => void;
-  flyToOverview: () => void;
-  flyToInnerCore: () => void;
-  flyToDistrict: (districtCode: string) => void;
+  setSettingsOpen: (open: boolean) => void;
+  resetAllProgress: () => void;
 
-  // Quiz actions
+  flyToCurrentScope: () => void;
+  flyToInnerCore: () => void;
+  flyToEntity: (id: string) => void;
+
   startLocateSession: () => void;
   submitLocateClick: (clickedId: string) => void;
   skipLocateQuestion: () => void;
@@ -174,69 +239,104 @@ export interface TerraState {
   submitRecallInput: (rawInput: string) => void;
   revealRemainingRecall: () => void;
   resetRecallSession: () => void;
+  getCurrentProgressKey: () => string;
 }
 
-const DEFAULT_CAMERA: CameraPreset = {
-  id: 1,
-  target: [0, 0.3, 0],
-  position: [0, 14.5, 12.2],
-};
-
-function getActiveItemIds(
-  dataset: ProvinceDataset | null,
-  scope: MapScope,
-  districtFilter: DistrictFilter,
-  focusedDistrictCode: string | null,
-): string[] {
-  if (!dataset) return [];
-  if (scope === 'districts') {
-    return dataset.districts
-      .filter((d) => {
-        if (districtFilter === 'inner') return d.isInnerCore;
-        if (districtFilter === 'outer') return !d.isInnerCore;
-        return true;
-      })
-      .map((d) => d.code);
+function getActiveDistrictList(state: TerraState): DistrictItem[] {
+  if (state.focusedProvinceCode && state.activeProvince) {
+    return state.activeProvince.districts.filter((d) => {
+      if (state.districtFilter === 'inner') return d.isInnerCore;
+      if (state.districtFilter === 'outer') return !d.isInnerCore;
+      return true;
+    });
   }
-  if (focusedDistrictCode) {
-    return dataset.subdistricts
-      .filter((s) => s.districtCode === focusedDistrictCode)
+  return state.centralDistrictsData.districts;
+}
+
+function getActiveIdsForQuiz(state: TerraState): string[] {
+  if (state.scope === 'provinces') {
+    return state.thailandData.provinces
+      .filter((p) => state.regionFilter === 'all' || p.regionCode === state.regionFilter)
+      .map((p) => p.code);
+  }
+  if (state.scope === 'districts') {
+    return getActiveDistrictList(state).map((d) => d.code);
+  }
+  // subdistricts
+  if (!state.activeProvince) return [];
+  if (state.focusedDistrictCode) {
+    return state.activeProvince.subdistricts
+      .filter((s) => s.districtCode === state.focusedDistrictCode)
       .map((s) => s.code);
   }
-  return dataset.subdistricts.map((s) => s.code);
+  return state.activeProvince.subdistricts.map((s) => s.code);
 }
 
-function addUnique(arr: string[], id: string): string[] {
-  return arr.includes(id) ? arr : [...arr, id];
+function persistSettingsFromState(s: TerraState) {
+  saveSettings({
+    username: s.username,
+    fontFamily: s.fontFamily,
+    fontScale: s.fontScale,
+    uiLang: s.uiLang,
+    quizLang: s.quizLang,
+    theme: s.theme,
+    autoFollow: s.autoFollow,
+    showRivers: s.showRivers,
+    showRiverLabels: s.showRiverLabels,
+    strictSpelling: s.strictSpelling,
+  });
 }
+
+const initSettings = loadSettings();
+
+// Compute initial Thailand camera bounds
+const initialBounds = computeWorldBounds(
+  THAILAND_DATA.provinces.map((p) => p.geometry),
+);
+const initialCam = cameraForBounds(
+  initialBounds.center,
+  initialBounds.span * 0.72,
+  false,
+);
 
 export const useTerraStore = create<TerraState>((set, get) => ({
-  provinceCode: '10',
-  datasetsByProvince: BUNDLED_DATASETS,
-  dataset: BUNDLED_DATASETS['10'],
-  loading: false,
-  error: null,
+  thailandData: THAILAND_DATA,
+  centralDistrictsData: CENTRAL_DISTRICTS_DATA,
+  provinceCache: EAGER_PROVINCES,
+  activeProvince: EAGER_PROVINCES['10'],
+  loadingProvince: false,
 
-  uiLang: 'th',
-  quizLang: 'both',
-  theme: 'dark',
-  fontScale: loadFontScale(),
-  mode: 'explore',
-  scope: 'districts',
-  districtFilter: 'all',
+  showHome: true,
+  username: initSettings.username,
+  scope: 'provinces',
+  regionFilter: 'all',
+  focusedProvinceCode: null,
   focusedDistrictCode: null,
+  districtFilter: 'all',
 
+  uiLang: initSettings.uiLang,
+  quizLang: initSettings.quizLang,
+  theme: initSettings.theme,
+  fontFamily: initSettings.fontFamily,
+  fontScale: initSettings.fontScale,
+  autoFollow: initSettings.autoFollow,
+  showRivers: initSettings.showRivers,
+  showRiverLabels: initSettings.showRiverLabels,
+  strictSpelling: initSettings.strictSpelling,
+
+  mode: 'explore',
   selectedId: null,
   hoveredId: null,
+  hoveredRiverId: null,
   isTopDown: false,
   showLabels: false,
-  showRiver: true,
   showMastery: false,
   mobileSheetOpen: false,
   aboutOpen: false,
   progressOpen: false,
+  settingsOpen: false,
   searchQuery: '',
-  cameraPreset: DEFAULT_CAMERA,
+  cameraPreset: { id: 1, ...initialCam },
 
   locateQueue: [],
   locateIndex: 0,
@@ -254,52 +354,88 @@ export const useTerraStore = create<TerraState>((set, get) => ({
 
   progress: loadProgress(),
 
-  loadProvince: (code) => {
-    const loaded = BUNDLED_DATASETS[code];
-    set({
-      provinceCode: code,
-      dataset: loaded,
-      loading: false,
-      error: null,
-      focusedDistrictCode: null,
-      districtFilter: 'all',
-      selectedId: null,
-      hoveredId: null,
-      searchQuery: '',
-    });
-    get().flyToOverview();
-    const mode = get().mode;
-    if (mode === 'locate') get().startLocateSession();
-    if (mode === 'recall') get().resetRecallSession();
+  getCurrentProgressKey: () => {
+    const { scope, regionFilter, focusedProvinceCode, focusedDistrictCode } = get();
+    if (scope === 'provinces') {
+      return regionFilter === 'all' ? 'th-provinces' : `th-region-${regionFilter}-provinces`;
+    }
+    if (scope === 'districts') {
+      return focusedProvinceCode
+        ? `th-${focusedProvinceCode}-districts`
+        : 'th-central-districts';
+    }
+    if (focusedDistrictCode && focusedProvinceCode) {
+      return `th-${focusedProvinceCode}-${focusedDistrictCode}-subdistricts`;
+    }
+    return `th-${focusedProvinceCode ?? '10'}-subdistricts`;
   },
 
-  setUiLang: (uiLang) => set({ uiLang }),
-  setQuizLang: (quizLang) => set({ quizLang }),
-  toggleTheme: () =>
-    set((s) => ({ theme: s.theme === 'dark' ? 'light' : 'dark' })),
+  setShowHome: (showHome) => {
+    set({ showHome });
+    if (!showHome) {
+      get().flyToCurrentScope();
+    }
+  },
+
+  setUsername: (username) => {
+    set({ username });
+    persistSettingsFromState(get());
+  },
+
+  setFontFamily: (fontFamily) => {
+    set({ fontFamily });
+    persistSettingsFromState(get());
+  },
 
   increaseFontScale: () => {
     const cur = get().fontScale;
     const idx = FONT_STEPS.indexOf(cur);
     const next = FONT_STEPS[Math.min(FONT_STEPS.length - 1, (idx === -1 ? 2 : idx) + 1)];
-    try {
-      localStorage.setItem(FONT_SCALE_KEY, String(next));
-    } catch {
-      // Ignore
-    }
     set({ fontScale: next });
+    persistSettingsFromState(get());
   },
 
   decreaseFontScale: () => {
     const cur = get().fontScale;
     const idx = FONT_STEPS.indexOf(cur);
     const next = FONT_STEPS[Math.max(0, (idx === -1 ? 2 : idx) - 1)];
-    try {
-      localStorage.setItem(FONT_SCALE_KEY, String(next));
-    } catch {
-      // Ignore
-    }
     set({ fontScale: next });
+    persistSettingsFromState(get());
+  },
+
+  setUiLang: (uiLang) => {
+    set({ uiLang });
+    persistSettingsFromState(get());
+  },
+
+  setQuizLang: (quizLang) => {
+    set({ quizLang });
+    persistSettingsFromState(get());
+  },
+
+  toggleTheme: () => {
+    set((s) => ({ theme: s.theme === 'dark' ? 'light' : 'dark' }));
+    persistSettingsFromState(get());
+  },
+
+  setAutoFollow: (autoFollow) => {
+    set({ autoFollow });
+    persistSettingsFromState(get());
+  },
+
+  setShowRivers: (showRivers) => {
+    set({ showRivers });
+    persistSettingsFromState(get());
+  },
+
+  setShowRiverLabels: (showRiverLabels) => {
+    set({ showRiverLabels });
+    persistSettingsFromState(get());
+  },
+
+  setStrictSpelling: (strictSpelling) => {
+    set({ strictSpelling });
+    persistSettingsFromState(get());
   },
 
   setMode: (mode) => {
@@ -311,216 +447,363 @@ export const useTerraStore = create<TerraState>((set, get) => ({
       recallFeedback: { type: 'idle' },
       ...(isMobile && mode === 'recall' ? { mobileSheetOpen: true } : {}),
     });
-    if (mode === 'locate') {
-      get().startLocateSession();
-    } else if (mode === 'recall') {
-      get().resetRecallSession();
-    }
-  },
-
-  setScope: (scope, districtCode = undefined) => {
-    const nextFocused =
-      scope === 'districts'
-        ? null
-        : districtCode !== undefined
-          ? districtCode
-          : get().focusedDistrictCode;
-
-    set({
-      scope,
-      focusedDistrictCode: nextFocused,
-      selectedId: null,
-      hoveredId: null,
-    });
-
-    if (scope === 'districts') {
-      get().flyToOverview();
-    } else if (nextFocused) {
-      get().flyToDistrict(nextFocused);
-    } else {
-      get().flyToOverview();
-    }
-
-    const mode = get().mode;
     if (mode === 'locate') get().startLocateSession();
     if (mode === 'recall') get().resetRecallSession();
+  },
+
+  setRegionFilter: (regionFilter) => {
+    set({
+      scope: 'provinces',
+      regionFilter,
+      focusedProvinceCode: null,
+      focusedDistrictCode: null,
+      selectedId: null,
+      searchQuery: '',
+    });
+    get().flyToCurrentScope();
+    const m = get().mode;
+    if (m === 'locate') get().startLocateSession();
+    if (m === 'recall') get().resetRecallSession();
   },
 
   setDistrictFilter: (districtFilter) => {
     set({ districtFilter, selectedId: null });
-    if (districtFilter === 'inner') {
-      get().flyToInnerCore();
-    } else {
-      get().flyToOverview();
-    }
-    const mode = get().mode;
-    if (mode === 'locate') get().startLocateSession();
-    if (mode === 'recall') get().resetRecallSession();
+    if (districtFilter === 'inner') get().flyToInnerCore();
+    else get().flyToCurrentScope();
+    const m = get().mode;
+    if (m === 'locate') get().startLocateSession();
+    if (m === 'recall') get().resetRecallSession();
   },
 
-  focusDistrict: (districtCode) => {
-    if (!districtCode) {
-      get().setScope('districts', null);
+  enterThailandOverview: (region = 'all') => {
+    set({
+      showHome: false,
+      scope: 'provinces',
+      regionFilter: region,
+      focusedProvinceCode: null,
+      focusedDistrictCode: null,
+      districtFilter: 'all',
+      selectedId: null,
+      hoveredId: null,
+      searchQuery: '',
+    });
+    get().flyToCurrentScope();
+    const m = get().mode;
+    if (m === 'locate') get().startLocateSession();
+    if (m === 'recall') get().resetRecallSession();
+  },
+
+  enterCentralDistricts: () => {
+    set({
+      showHome: false,
+      scope: 'districts',
+      regionFilter: '2',
+      focusedProvinceCode: null,
+      focusedDistrictCode: null,
+      districtFilter: 'all',
+      selectedId: null,
+      hoveredId: null,
+      searchQuery: '',
+    });
+    get().flyToCurrentScope();
+    const m = get().mode;
+    if (m === 'locate') get().startLocateSession();
+    if (m === 'recall') get().resetRecallSession();
+  },
+
+  enterProvince: async (provinceCode, startMode) => {
+    let prov = get().provinceCache[provinceCode];
+    if (!prov) {
+      set({ loadingProvince: true });
+      const key = `../data/provinces/th-${provinceCode}.json`;
+      const loader = PROVINCE_MODULES[key];
+      if (loader) {
+        const mod = await loader();
+        prov = mod.default;
+        set((s) => ({
+          provinceCache: { ...s.provinceCache, [provinceCode]: prov },
+          loadingProvince: false,
+        }));
+      } else {
+        set({ loadingProvince: false });
+        return;
+      }
+    }
+
+    set({
+      showHome: false,
+      scope: 'districts',
+      focusedProvinceCode: provinceCode,
+      focusedDistrictCode: null,
+      activeProvince: prov,
+      districtFilter: 'all',
+      selectedId: null,
+      hoveredId: null,
+      searchQuery: '',
+      ...(startMode ? { mode: startMode } : {}),
+    });
+    get().flyToCurrentScope();
+    const m = startMode ?? get().mode;
+    if (m === 'locate') get().startLocateSession();
+    if (m === 'recall') get().resetRecallSession();
+  },
+
+  setScope: async (scope) => {
+    if (scope === 'provinces') {
+      get().enterThailandOverview(get().regionFilter);
       return;
     }
+    if (scope === 'districts') {
+      if (get().focusedProvinceCode) {
+        set({
+          scope: 'districts',
+          focusedDistrictCode: null,
+          selectedId: null,
+          hoveredId: null,
+          searchQuery: '',
+        });
+        get().flyToCurrentScope();
+      } else {
+        get().enterCentralDistricts();
+      }
+      const m = get().mode;
+      if (m === 'locate') get().startLocateSession();
+      if (m === 'recall') get().resetRecallSession();
+      return;
+    }
+    // subdistricts
+    let pCode = get().focusedProvinceCode;
+    if (!pCode) {
+      pCode = '10';
+      await get().enterProvince(pCode);
+    }
+    set({
+      scope: 'subdistricts',
+      selectedId: null,
+      hoveredId: null,
+      searchQuery: '',
+    });
+    get().flyToCurrentScope();
+    const m = get().mode;
+    if (m === 'locate') get().startLocateSession();
+    if (m === 'recall') get().resetRecallSession();
+  },
+
+  focusDistrict: (districtCode, startMode) => {
+    if (!districtCode) {
+      set({
+        scope: 'districts',
+        focusedDistrictCode: null,
+        selectedId: null,
+        hoveredId: null,
+      });
+      get().flyToCurrentScope();
+      const m = startMode ?? get().mode;
+      if (m === 'locate') get().startLocateSession();
+      if (m === 'recall') get().resetRecallSession();
+      return;
+    }
+    // If currently in Central-wide districts, find parent province and load it first
+    const { focusedProvinceCode, centralDistrictsData } = get();
+    if (!focusedProvinceCode) {
+      const dist = centralDistrictsData.districts.find((d) => d.code === districtCode);
+      if (dist) {
+        void get().enterProvince(dist.parentId, startMode).then(() => {
+          set({
+            scope: 'subdistricts',
+            focusedDistrictCode: districtCode,
+            selectedId: null,
+            hoveredId: null,
+            ...(startMode ? { mode: startMode } : {}),
+          });
+          get().flyToCurrentScope();
+          const m = startMode ?? get().mode;
+          if (m === 'locate') get().startLocateSession();
+          if (m === 'recall') get().resetRecallSession();
+        });
+        return;
+      }
+    }
+
     set({
       scope: 'subdistricts',
       focusedDistrictCode: districtCode,
       selectedId: null,
       hoveredId: null,
+      ...(startMode ? { mode: startMode } : {}),
     });
-    get().flyToDistrict(districtCode);
-    const mode = get().mode;
-    if (mode === 'locate') get().startLocateSession();
-    if (mode === 'recall') get().resetRecallSession();
+    get().flyToCurrentScope();
+    const m = startMode ?? get().mode;
+    if (m === 'locate') get().startLocateSession();
+    if (m === 'recall') get().resetRecallSession();
   },
 
   setSelectedId: (selectedId) => {
     const isMobile = typeof window !== 'undefined' && window.innerWidth <= 768;
-    const { mode, scope, provinceCode, dataset, progress } = get();
+    const { mode, scope, autoFollow, activeProvince, progress } = get();
 
-    // Record separate Explore progress when selecting an area
-    if (selectedId && mode === 'explore' && dataset) {
-      const provProg = progress[provinceCode];
-      if (scope === 'districts') {
-        const updated: SeparateProgressMap = {
-          ...progress,
-          [provinceCode]: {
-            ...provProg,
-            districts: {
-              ...provProg.districts,
-              explored: addUnique(provProg.districts.explored, selectedId),
-            },
-          },
-        };
-        saveProgress(updated);
-        set({
-          selectedId,
-          progress: updated,
-          ...(isMobile ? { mobileSheetOpen: true } : {}),
-        });
-        return;
-      } else {
-        const shape = dataset.subdistrictShapes.find(
+    if (selectedId && mode === 'explore') {
+      const key = get().getCurrentProgressKey();
+      const rec = getRecord(progress, key);
+      let recordId = selectedId;
+      if (scope === 'subdistricts' && activeProvince) {
+        const shape = activeProvince.subdistrictShapes.find(
           (s) => s.shapeId === selectedId,
         );
-        const targetCode = shape?.codes[0];
-        if (targetCode) {
-          const updated: SeparateProgressMap = {
-            ...progress,
-            [provinceCode]: {
-              ...provProg,
-              subdistricts: {
-                ...provProg.subdistricts,
-                explored: addUnique(provProg.subdistricts.explored, targetCode),
-              },
-            },
-          };
-          saveProgress(updated);
-          set({
-            selectedId,
-            progress: updated,
-            ...(isMobile ? { mobileSheetOpen: true } : {}),
-          });
-          return;
-        }
+        if (shape?.codes[0]) recordId = shape.codes[0];
       }
+      const updated: SeparateProgressMap = {
+        ...progress,
+        [key]: {
+          ...rec,
+          explored: addUnique(rec.explored, recordId),
+        },
+      };
+      saveProgress(updated);
+      set({
+        selectedId,
+        progress: updated,
+        ...(isMobile ? { mobileSheetOpen: true } : {}),
+      });
+    } else {
+      set({
+        selectedId,
+        ...(isMobile && selectedId ? { mobileSheetOpen: true } : {}),
+      });
     }
 
-    set({
-      selectedId,
-      ...(isMobile && selectedId ? { mobileSheetOpen: true } : {}),
-    });
+    // Auto-follow selected province / district / subdistrict!
+    if (selectedId && autoFollow) {
+      get().flyToEntity(selectedId);
+    }
   },
 
   setHoveredId: (hoveredId) => set({ hoveredId }),
+  setHoveredRiverId: (hoveredRiverId) => set({ hoveredRiverId }),
   setSearchQuery: (searchQuery) => set({ searchQuery }),
 
   toggleTopDown: () => {
-    const nextTopDown = !get().isTopDown;
-    set({ isTopDown: nextTopDown });
-    const { scope, focusedDistrictCode, districtFilter } = get();
-    if (scope === 'subdistricts' && focusedDistrictCode) {
-      get().flyToDistrict(focusedDistrictCode);
-    } else if (districtFilter === 'inner') {
-      get().flyToInnerCore();
-    } else {
-      get().flyToOverview();
-    }
+    set((s) => ({ isTopDown: !s.isTopDown }));
+    get().flyToCurrentScope();
   },
 
   toggleLabels: () => set((s) => ({ showLabels: !s.showLabels })),
-  toggleRiver: () => set((s) => ({ showRiver: !s.showRiver })),
   toggleMastery: () => set((s) => ({ showMastery: !s.showMastery })),
   setMobileSheetOpen: (mobileSheetOpen) => set({ mobileSheetOpen }),
   setAboutOpen: (aboutOpen) => set({ aboutOpen }),
   setProgressOpen: (progressOpen) => set({ progressOpen }),
+  setSettingsOpen: (settingsOpen) => set({ settingsOpen }),
 
-  resetProvinceProgress: (code) => {
-    const updated: SeparateProgressMap = {
-      ...get().progress,
-      [code]: {
-        districts: { explored: [], locateDone: [], recallDone: [] },
-        subdistricts: { explored: [], locateDone: [], recallDone: [] },
-      },
-    };
-    saveProgress(updated);
-    set({ progress: updated });
+  resetAllProgress: () => {
+    const empty: SeparateProgressMap = {};
+    saveProgress(empty);
+    set({ progress: empty });
   },
 
-  flyToOverview: () => {
-    const { dataset, isTopDown } = get();
-    if (!dataset) return;
-    const { center, span } = computeWorldBounds(
-      dataset.districts.map((d) => d.geometry),
-    );
-    const frame = cameraForBounds(center, span * 0.72, isTopDown);
+  flyToCurrentScope: () => {
+    const {
+      thailandData,
+      scope,
+      regionFilter,
+      focusedProvinceCode,
+      focusedDistrictCode,
+      activeProvince,
+      isTopDown,
+    } = get();
+
+    let geoms = thailandData.provinces.map((p) => p.geometry);
+    let padFactor = 0.72;
+
+    if (scope === 'provinces') {
+      const filtered = thailandData.provinces
+        .filter((p) => regionFilter === 'all' || p.regionCode === regionFilter)
+        .map((p) => p.geometry);
+      if (filtered.length > 0) geoms = filtered;
+      padFactor = regionFilter === 'all' ? 0.72 : 0.85;
+    } else if (scope === 'districts') {
+      const list = getActiveDistrictList(get());
+      if (list.length > 0) geoms = list.map((d) => d.geometry);
+      padFactor = focusedProvinceCode ? 0.82 : 0.85;
+    } else if (scope === 'subdistricts' && activeProvince) {
+      if (focusedDistrictCode) {
+        const dist = activeProvince.districts.find(
+          (d) => d.code === focusedDistrictCode,
+        );
+        if (dist) geoms = [dist.geometry];
+        padFactor = 1.1;
+      } else {
+        geoms = activeProvince.districts.map((d) => d.geometry);
+        padFactor = 0.82;
+      }
+    }
+
+    const { center, span } = computeWorldBounds(geoms);
+    const frame = cameraForBounds(center, span * padFactor, isTopDown);
     set((s) => ({
       cameraPreset: { id: s.cameraPreset.id + 1, ...frame },
     }));
   },
 
   flyToInnerCore: () => {
-    const { dataset, isTopDown } = get();
-    if (!dataset) return;
-    const innerGeoms = dataset.districts
-      .filter((d) => d.isInnerCore)
-      .map((d) => d.geometry);
-    const { center, span } = computeWorldBounds(
-      innerGeoms.length > 0 ? innerGeoms : dataset.districts.map((d) => d.geometry),
-    );
-    const frame = cameraForBounds(center, span * 0.85, isTopDown);
+    const { scope, activeProvince, isTopDown } = get();
+    if (scope === 'provinces') {
+      get().enterCentralDistricts();
+      return;
+    }
+    const list = getActiveDistrictList(get());
+    const inner = list.filter((d) => d.isInnerCore);
+    const geoms = (inner.length > 0 ? inner : list).map((d) => d.geometry);
+    if (geoms.length === 0 && activeProvince) {
+      geoms.push(...activeProvince.districts.map((d) => d.geometry));
+    }
+    const { center, span } = computeWorldBounds(geoms);
+    const frame = cameraForBounds(center, span * 0.9, isTopDown);
     set((s) => ({
       cameraPreset: { id: s.cameraPreset.id + 1, ...frame },
     }));
   },
 
-  flyToDistrict: (districtCode) => {
-    const { dataset, isTopDown } = get();
-    if (!dataset) return;
-    const dist = dataset.districts.find((d) => d.code === districtCode);
-    if (!dist) return;
-    const { center, span } = computeWorldBounds([dist.geometry]);
-    const frame = cameraForBounds(center, span * 1.15, isTopDown);
-    set((s) => ({
-      cameraPreset: { id: s.cameraPreset.id + 1, ...frame },
+  flyToEntity: (id) => {
+    const { scope, thailandData, activeProvince, isTopDown } = get();
+    let geom = null;
+    let factor = 1.45;
+
+    if (scope === 'provinces') {
+      const p = thailandData.provinces.find((x) => x.code === id);
+      if (p) {
+        geom = p.geometry;
+        factor = 1.85;
+      }
+    } else if (scope === 'districts') {
+      const list = getActiveDistrictList(get());
+      const d = list.find((x) => x.code === id);
+      if (d) {
+        geom = d.geometry;
+        factor = 1.45;
+      }
+    } else if (scope === 'subdistricts' && activeProvince) {
+      const s = activeProvince.subdistrictShapes.find((x) => x.shapeId === id);
+      if (s) {
+        geom = s.geometry;
+        factor = 1.75;
+      }
+    }
+
+    if (!geom) return;
+    const { center, span } = computeWorldBounds([geom]);
+    const frame = cameraForBounds(center, Math.max(span * factor, 2.2), isTopDown);
+    set((st) => ({
+      cameraPreset: { id: st.cameraPreset.id + 1, ...frame },
     }));
   },
 
   startLocateSession: () => {
-    const {
-      dataset,
-      provinceCode,
-      scope,
-      districtFilter,
-      focusedDistrictCode,
-      progress,
-    } = get();
-    const ids = getActiveItemIds(dataset, scope, districtFilter, focusedDistrictCode);
-    const doneSet = new Set(progress[provinceCode][scope].locateDone);
+    const ids = getActiveIdsForQuiz(get());
+    const key = get().getCurrentProgressKey();
+    const doneSet = new Set(getRecord(get().progress, key).locateDone);
     const notDone = shuffleArray(ids.filter((id) => !doneSet.has(id)));
-    const alreadyDone = shuffleArray(ids.filter((id) => doneSet.has(id)));
-    const queue = [...notDone, ...alreadyDone];
+    const done = shuffleArray(ids.filter((id) => doneSet.has(id)));
+    const queue = [...notDone, ...done];
 
     set({
       locateQueue: queue,
@@ -536,41 +819,40 @@ export const useTerraStore = create<TerraState>((set, get) => ({
 
   submitLocateClick: (clickedId) => {
     const {
-      dataset,
-      provinceCode,
       scope,
+      activeProvince,
       locateQueue,
       locateIndex,
       locateCorrectIds,
       locateStreak,
       locateWrongCount,
       progress,
+      autoFollow,
     } = get();
-    if (!dataset || locateIndex >= locateQueue.length) return;
+    if (locateIndex >= locateQueue.length) return;
 
     const targetCode = locateQueue[locateIndex];
     let isMatch = false;
 
-    if (scope === 'districts') {
+    if (scope === 'provinces' || scope === 'districts') {
       isMatch = clickedId === targetCode;
-    } else {
-      const shape = dataset.subdistrictShapes.find((s) => s.shapeId === clickedId);
+    } else if (activeProvince) {
+      const shape = activeProvince.subdistrictShapes.find(
+        (s) => s.shapeId === clickedId,
+      );
       if (shape && shape.codes.includes(targetCode)) {
         isMatch = true;
       }
     }
 
     if (isMatch) {
-      const provProg = progress[provinceCode];
-      const levelProg = provProg[scope];
+      const key = get().getCurrentProgressKey();
+      const rec = getRecord(progress, key);
       const updatedProgress: SeparateProgressMap = {
         ...progress,
-        [provinceCode]: {
-          ...provProg,
-          [scope]: {
-            ...levelProg,
-            locateDone: addUnique(levelProg.locateDone, targetCode),
-          },
+        [key]: {
+          ...rec,
+          locateDone: addUnique(rec.locateDone, targetCode),
         },
       };
       saveProgress(updatedProgress);
@@ -585,6 +867,10 @@ export const useTerraStore = create<TerraState>((set, get) => ({
         locateLastStatus: 'correct',
         progress: updatedProgress,
       });
+
+      if (autoFollow) {
+        get().flyToEntity(clickedId);
+      }
     } else {
       const nextWrong = locateWrongCount + 1;
       set({
@@ -618,41 +904,49 @@ export const useTerraStore = create<TerraState>((set, get) => ({
 
   submitRecallInput: (rawInput) => {
     const {
-      dataset,
-      provinceCode,
       scope,
-      districtFilter,
-      focusedDistrictCode,
+      thailandData,
+      activeProvince,
       recallFoundIds,
       recallStreak,
       progress,
+      strictSpelling,
+      autoFollow,
     } = get();
-    if (!dataset) return;
 
-    const activeIds = new Set(
-      getActiveItemIds(dataset, scope, districtFilter, focusedDistrictCode),
-    );
+    const activeIds = new Set(getActiveIdsForQuiz(get()));
 
-    const candidates =
-      scope === 'districts'
-        ? dataset.districts
-            .filter((d) => activeIds.has(d.code))
-            .map((d) => ({
-              id: d.code,
-              nameTh: d.name.th,
-              nameEn: d.name.en,
-              aliases: d.aliases,
-            }))
-        : dataset.subdistricts
-            .filter((s) => activeIds.has(s.code))
-            .map((s) => ({
-              id: s.code,
-              nameTh: s.name.th,
-              nameEn: s.name.en,
-              aliases: s.aliases,
-            }));
+    let candidates: { id: string; nameTh: string; nameEn: string; aliases: string[] }[] = [];
+    if (scope === 'provinces') {
+      candidates = thailandData.provinces
+        .filter((p) => activeIds.has(p.code))
+        .map((p) => ({
+          id: p.code,
+          nameTh: p.name.th,
+          nameEn: p.name.en,
+          aliases: p.aliases,
+        }));
+    } else if (scope === 'districts') {
+      candidates = getActiveDistrictList(get())
+        .filter((d) => activeIds.has(d.code))
+        .map((d) => ({
+          id: d.code,
+          nameTh: d.name.th,
+          nameEn: d.name.en,
+          aliases: d.aliases,
+        }));
+    } else if (activeProvince) {
+      candidates = activeProvince.subdistricts
+        .filter((s) => activeIds.has(s.code))
+        .map((s) => ({
+          id: s.code,
+          nameTh: s.name.th,
+          nameEn: s.name.en,
+          aliases: s.aliases,
+        }));
+    }
 
-    const match = findMatchingCandidate(rawInput, candidates);
+    const match = findMatchingCandidate(rawInput, candidates, strictSpelling);
     if (!match) {
       set({
         recallFeedback: { type: 'wrong' },
@@ -671,16 +965,13 @@ export const useTerraStore = create<TerraState>((set, get) => ({
       return;
     }
 
-    const provProg = progress[provinceCode];
-    const levelProg = provProg[scope];
+    const key = get().getCurrentProgressKey();
+    const rec = getRecord(progress, key);
     const updatedProgress: SeparateProgressMap = {
       ...progress,
-      [provinceCode]: {
-        ...provProg,
-        [scope]: {
-          ...levelProg,
-          recallDone: addUnique(levelProg.recallDone, match.id),
-        },
+      [key]: {
+        ...rec,
+        recallDone: addUnique(rec.recallDone, match.id),
       },
     };
     saveProgress(updatedProgress);
@@ -694,19 +985,21 @@ export const useTerraStore = create<TerraState>((set, get) => ({
       recallStreak: recallStreak + 1,
       progress: updatedProgress,
     });
+
+    if (autoFollow) {
+      if (scope === 'subdistricts' && activeProvince) {
+        const sub = activeProvince.subdistricts.find((s) => s.code === match.id);
+        if (sub) get().flyToEntity(sub.shapeId);
+      } else {
+        get().flyToEntity(match.id);
+      }
+    }
   },
 
   revealRemainingRecall: () => {
-    const { dataset, scope, districtFilter, focusedDistrictCode, recallFoundIds } =
-      get();
-    const activeIds = getActiveItemIds(
-      dataset,
-      scope,
-      districtFilter,
-      focusedDistrictCode,
-    );
-    const remaining = activeIds.filter((id) => !recallFoundIds.includes(id));
-    set({ recallRevealedIds: remaining });
+    const activeIds = getActiveIdsForQuiz(get());
+    const found = new Set(get().recallFoundIds);
+    set({ recallRevealedIds: activeIds.filter((id) => !found.has(id)) });
   },
 
   resetRecallSession: () =>
