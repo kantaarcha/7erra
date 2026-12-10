@@ -11,15 +11,14 @@ import { AboutModal } from './components/AboutModal';
 import logoImg from './assets/logo.png';
 
 export function App() {
-  const { theme, uiLang, fontScale, fontFamily, showHome, loadingProvince } =
+  const { theme, uiLang, fontScale, showHome, loadingProvince } =
     useTerraStore();
 
   useEffect(() => {
     document.documentElement.setAttribute('data-theme', theme);
-    document.documentElement.setAttribute('data-font', fontFamily);
     document.documentElement.lang = uiLang;
     document.documentElement.style.setProperty('--font-scale', String(fontScale));
-  }, [theme, uiLang, fontScale, fontFamily]);
+  }, [theme, uiLang, fontScale]);
 
   return (
     <div className={`app-shell theme-${theme}`}>
@@ -39,8 +38,8 @@ export function App() {
       {loadingProvince && (
         <div className="loading-overlay">
           <div className="loading-card">
-            <img src={logoImg} alt="Terraguessr" className="loading-logo" />
-            <p>Loading province geometry...</p>
+            <img src={logoImg} alt="7erra" className="loading-logo" />
+            <p>Loading map geometry...</p>
           </div>
         </div>
       )}

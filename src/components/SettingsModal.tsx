@@ -8,25 +8,19 @@ export const SettingsModal: React.FC = () => {
     uiLang,
     quizLang,
     theme,
-    fontFamily,
     fontScale,
     username,
     autoFollow,
-    showRivers,
-    showRiverLabels,
     strictSpelling,
     settingsOpen,
     setSettingsOpen,
     setUsername,
-    setFontFamily,
     increaseFontScale,
     decreaseFontScale,
     setUiLang,
     setQuizLang,
     toggleTheme,
     setAutoFollow,
-    setShowRivers,
-    setShowRiverLabels,
     setStrictSpelling,
     resetAllProgress,
   } = useTerraStore();
@@ -48,7 +42,9 @@ export const SettingsModal: React.FC = () => {
             <Settings size={20} className="accent-teal-icon" />
             <div>
               <h2 id="settings-modal-title">{t.settingsTitle}</h2>
-              <span className="patch-tag-italic">{t.brandName}</span>
+              <span className="patch-tag-italic">
+                {t.brandName} · {t.patchLabel}
+              </span>
             </div>
           </div>
           <button
@@ -77,30 +73,15 @@ export const SettingsModal: React.FC = () => {
             />
           </div>
 
-          {/* Font Family */}
+          {/* Font Info */}
           <div className="setting-row">
             <div className="setting-info">
-              <strong>{t.settingFontLabel}</strong>
-            </div>
-            <div className="pill-group-mini">
-              <button
-                type="button"
-                className={`mini-pill ${fontFamily === 'google-sans' ? 'active' : ''}`}
-                onClick={() => setFontFamily('google-sans')}
-              >
-                Google Sans
-              </button>
-              <button
-                type="button"
-                className={`mini-pill ${fontFamily === 'cmprasanmit' ? 'active' : ''}`}
-                onClick={() => setFontFamily('cmprasanmit')}
-              >
-                CMPrasanmit
-              </button>
+              <strong>{t.settingFontInfoLabel}</strong>
+              <span>{t.settingFontInfoDesc}</span>
             </div>
           </div>
 
-          {/* Font Scale A-/A+ */}
+          {/* Font Scale A- / A+ */}
           <div className="setting-row">
             <div className="setting-info">
               <strong>{uiLang === 'th' ? 'ขนาดตัวอักษร' : 'Text Size'}</strong>
@@ -110,7 +91,7 @@ export const SettingsModal: React.FC = () => {
                 type="button"
                 className="mini-pill"
                 onClick={decreaseFontScale}
-                disabled={fontScale <= 0.85}
+                disabled={fontScale <= 0.88}
               >
                 A-
               </button>
@@ -118,7 +99,7 @@ export const SettingsModal: React.FC = () => {
                 type="button"
                 className="mini-pill"
                 onClick={increaseFontScale}
-                disabled={fontScale >= 1.25}
+                disabled={fontScale >= 1.22}
               >
                 A+
               </button>
@@ -176,7 +157,7 @@ export const SettingsModal: React.FC = () => {
             </button>
           </div>
 
-          {/* Toggles */}
+          {/* Auto Follow & Strict Spelling */}
           <label className="setting-toggle-row">
             <div className="setting-info">
               <strong>{t.settingAutoFollowLabel}</strong>
@@ -186,28 +167,6 @@ export const SettingsModal: React.FC = () => {
               type="checkbox"
               checked={autoFollow}
               onChange={(e) => setAutoFollow(e.target.checked)}
-            />
-          </label>
-
-          <label className="setting-toggle-row">
-            <div className="setting-info">
-              <strong>{t.settingRiversLabel}</strong>
-            </div>
-            <input
-              type="checkbox"
-              checked={showRivers}
-              onChange={(e) => setShowRivers(e.target.checked)}
-            />
-          </label>
-
-          <label className="setting-toggle-row">
-            <div className="setting-info">
-              <strong>{t.settingRiverLabelsLabel}</strong>
-            </div>
-            <input
-              type="checkbox"
-              checked={showRiverLabels}
-              onChange={(e) => setShowRiverLabels(e.target.checked)}
             />
           </label>
 
@@ -229,7 +188,7 @@ export const SettingsModal: React.FC = () => {
               className="prog-reset-btn"
               onClick={resetAllProgress}
             >
-              <RotateCcw size={14} />
+              <RotateCcw size={13} />
               <span>{t.progressResetAll}</span>
             </button>
           </div>

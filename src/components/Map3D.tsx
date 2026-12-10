@@ -3,9 +3,13 @@ import * as THREE from 'three';
 import { Canvas, useFrame, useThree, type ThreeEvent } from '@react-three/fiber';
 import { Html, OrbitControls } from '@react-three/drei';
 import type { OrbitControls as OrbitControlsImpl } from 'three-stdlib';
-import { useTerraStore } from '../store/useTerraStore';
+import {
+  getActiveDistrictList,
+  getActiveProvinceList,
+  useTerraStore,
+} from '../store/useTerraStore';
 import { buildExtrudedGeo, projectToWorld } from '../utils/geoTo3d';
-import type { GeoPolygonGeometry, RiverItem } from '../types/geo';
+import type { GeoPolygonGeometry } from '../types/geo';
 
 interface BlockVisualProps {
   id: string;
@@ -82,6 +86,7 @@ const MapBlock: React.FC<BlockVisualProps> = React.memo(
 
     const handleClick = (e: ThreeEvent<MouseEvent>) => {
       e.stopPropagation();
+      if (e.button !== 0) return;
       if (downPos.current) {
         const dist = Math.hypot(
           e.clientX - downPos.current[0],
@@ -167,88 +172,6 @@ const MapBlock: React.FC<BlockVisualProps> = React.memo(
 
 MapBlock.displayName = 'MapBlock';
 
-const RiverMesh: React.FC<{
-  river: RiverItem;
-  yPos: number;
-  radius: number;
-  theme: 'dark' | 'light';
-  uiLang: 'th' | 'en';
-  showLabel: boolean;
-  isHovered: boolean;
-  onHover: (id: string | null) => void;
-}> = React.memo(
-  ({ river, yPos, radius, theme, uiLang, showLabel, isHovered, onHover }) => {
-    const tubeGeo = useMemo(() => {
-      if (river.coordinates.length < 2) return null;
-      const pts = river.coordinates.map(([lon, lat]) => {
-        const [wx, , wz] = projectToWorld(lon, lat, yPos);
-        return new THREE.Vector3(wx, yPos, wz);
-      });
-      const curve = new THREE.CatmullRomCurve3(pts, false, 'catmullrom', 0.35);
-      return new THREE.TubeGeometry(curve, 64, radius, 6, false);
-    }, [river.coordinates, yPos, radius]);
-
-    useEffect(() => {
-      return () => {
-        tubeGeo?.dispose();
-      };
-    }, [tubeGeo]);
-
-    if (!tubeGeo) return null;
-
-    const mid = river.coordinates[Math.floor(river.coordinates.length / 2)];
-    const labelPos = projectToWorld(mid[0], mid[1], yPos + radius * 2.5);
-
-    return (
-      <group>
-        <mesh
-          geometry={tubeGeo}
-          scale={[1, 0.28, 1]}
-          onPointerOver={(e) => {
-            e.stopPropagation();
-            onHover(river.id);
-          }}
-          onPointerOut={(e) => {
-            e.stopPropagation();
-            onHover(null);
-          }}
-        >
-          <meshStandardMaterial
-            color={
-              isHovered
-                ? '#7DD3FC'
-                : theme === 'dark'
-                  ? '#38BDF8'
-                  : '#0284C7'
-            }
-            emissive={theme === 'dark' ? '#0EA5E9' : '#0369A1'}
-            emissiveIntensity={isHovered ? 0.65 : theme === 'dark' ? 0.32 : 0.14}
-            roughness={0.2}
-            metalness={0.15}
-            transparent
-            opacity={isHovered ? 0.96 : 0.85}
-          />
-        </mesh>
-
-        {(showLabel || isHovered) && (
-          <Html
-            position={labelPos}
-            center
-            zIndexRange={[9, 0]}
-            style={{ pointerEvents: 'none' }}
-          >
-            <div className={`river-3d-label ${theme}`}>
-              {river.name[uiLang]}
-            </div>
-          </Html>
-        )}
-      </group>
-    );
-  },
-);
-
-RiverMesh.displayName = 'RiverMesh';
-
 const CameraRig: React.FC = () => {
   const controlsRef = useRef<OrbitControlsImpl>(null);
   const { camera, size } = useThree();
@@ -259,18 +182,15 @@ const CameraRig: React.FC = () => {
   const goalPos = useRef(new THREE.Vector3(...cameraPreset.position));
   const goalTarget = useRef(new THREE.Vector3(...cameraPreset.target));
 
-  // Optical centering offset: push 3D map cleanly out from behind the left sidebar on desktop!
   useEffect(() => {
     const cam = camera as THREE.PerspectiveCamera;
     if (showHome) {
       cam.clearViewOffset();
     } else if (size.width > 768) {
-      // Sidebar occupies ~344px on the left; negative x-offset shifts rendered map rightward
-      const shiftX = -Math.round(Math.min(185, size.width * 0.145));
+      const shiftX = -Math.round(Math.min(180, size.width * 0.145));
       cam.setViewOffset(size.width, size.height, shiftX, 0, size.width, size.height);
     } else {
-      // On mobile, shift slightly upward away from bottom sheet
-      cam.setViewOffset(size.width, size.height, 0, 12, size.width, size.height);
+      cam.setViewOffset(size.width, size.height, 0, 14, size.width, size.height);
     }
     cam.updateProjectionMatrix();
   }, [camera, size.width, size.height, showHome]);
@@ -282,7 +202,12 @@ const CameraRig: React.FC = () => {
   }, [cameraPreset]);
 
   useFrame((_, delta) => {
-    if (!isFlying.current || !controlsRef.current) return;
+    if (!controlsRef.current) return;
+    if (showHome) {
+      controlsRef.current.update();
+      return;
+    }
+    if (!isFlying.current) return;
     const alpha = Math.min(1, delta * 5.8);
     camera.position.lerp(goalPos.current, alpha);
     controlsRef.current.target.lerp(goalTarget.current, alpha);
@@ -302,62 +227,65 @@ const CameraRig: React.FC = () => {
       makeDefault
       enableDamping
       dampingFactor={0.08}
-      minDistance={0.35}
+      screenSpacePanning={false}
+      autoRotate={showHome}
+      autoRotateSpeed={0.65}
+      minDistance={0.5}
       maxDistance={1200}
       minPolarAngle={0.1}
       maxPolarAngle={Math.PI / 2.22}
-      rotateSpeed={0.78}
+      rotateSpeed={0.75}
       zoomSpeed={1.0}
-      panSpeed={0.9}
+      panSpeed={0.95}
       onStart={() => {
         isFlying.current = false;
       }}
+      mouseButtons={{
+        LEFT: THREE.MOUSE.PAN,
+        MIDDLE: THREE.MOUSE.DOLLY,
+        RIGHT: THREE.MOUSE.ROTATE,
+      }}
       touches={{
-        ONE: THREE.TOUCH.ROTATE,
-        TWO: THREE.TOUCH.DOLLY_PAN,
+        ONE: THREE.TOUCH.PAN,
+        TWO: THREE.TOUCH.DOLLY_ROTATE,
       }}
     />
   );
 };
 
 const SceneContent: React.FC = () => {
-  const {
-    thailandData,
-    centralDistrictsData,
-    activeProvince,
-    theme,
-    uiLang,
-    mode,
-    scope,
-    regionFilter,
-    focusedProvinceCode,
-    focusedDistrictCode,
-    districtFilter,
-    selectedId,
-    hoveredId,
-    hoveredRiverId,
-    showLabels,
-    showRivers,
-    showRiverLabels,
-    showMastery,
-    locateQueue,
-    locateIndex,
-    locateCorrectIds,
-    locateWrongFlashId,
-    locateHintActive,
-    recallFoundIds,
-    recallRevealedIds,
-    progress,
-    cameraPreset,
-    setSelectedId,
-    setHoveredId,
-    setHoveredRiverId,
-    submitLocateClick,
-    getCurrentProgressKey,
-  } = useTerraStore();
+  const country = useTerraStore((s) => s.country);
+  const thailandData = useTerraStore((s) => s.thailandData);
+  const centralDistrictsData = useTerraStore((s) => s.centralDistrictsData);
+  const laosData = useTerraStore((s) => s.laosData);
+  const activeProvince = useTerraStore((s) => s.activeProvince);
+  const theme = useTerraStore((s) => s.theme);
+  const uiLang = useTerraStore((s) => s.uiLang);
+  const mode = useTerraStore((s) => s.mode);
+  const scope = useTerraStore((s) => s.scope);
+  const regionFilter = useTerraStore((s) => s.regionFilter);
+  const focusedProvinceCode = useTerraStore((s) => s.focusedProvinceCode);
+  const focusedDistrictCode = useTerraStore((s) => s.focusedDistrictCode);
+  const districtFilter = useTerraStore((s) => s.districtFilter);
+  const selectedId = useTerraStore((s) => s.selectedId);
+  const hoveredId = useTerraStore((s) => s.hoveredId);
+  const showLabels = useTerraStore((s) => s.showLabels);
+  const showMastery = useTerraStore((s) => s.showMastery);
+  const locateQueue = useTerraStore((s) => s.locateQueue);
+  const locateIndex = useTerraStore((s) => s.locateIndex);
+  const locateCorrectIds = useTerraStore((s) => s.locateCorrectIds);
+  const locateWrongFlashId = useTerraStore((s) => s.locateWrongFlashId);
+  const locateHintActive = useTerraStore((s) => s.locateHintActive);
+  const recallFoundIds = useTerraStore((s) => s.recallFoundIds);
+  const recallRevealedIds = useTerraStore((s) => s.recallRevealedIds);
+  const progress = useTerraStore((s) => s.progress);
+  const cameraPreset = useTerraStore((s) => s.cameraPreset);
+  const setSelectedId = useTerraStore((s) => s.setSelectedId);
+  const setHoveredId = useTerraStore((s) => s.setHoveredId);
+  const submitLocateClick = useTerraStore((s) => s.submitLocateClick);
+  const getCurrentProgressKey = useTerraStore((s) => s.getCurrentProgressKey);
 
   const unitH = Math.max(0.035, cameraPreset.span * 0.022);
-  const riverRadius = Math.max(0.015, cameraPreset.span * 0.0036);
 
   const subdistrictMap = useMemo(() => {
     const map = new Map<string, { th: string; en: string }>();
@@ -386,12 +314,7 @@ const SceneContent: React.FC = () => {
   }, [locateHintActive, currentTargetCode, scope, activeProvince]);
 
   const progKey = getCurrentProgressKey();
-  const levelProg = progress[progKey] ?? {
-    explored: [],
-    locateDone: [],
-    recallDone: [],
-  };
-  const exploredSet = useMemo(() => new Set(levelProg.explored), [levelProg.explored]);
+  const levelProg = progress[progKey] ?? { locateDone: [], recallDone: [] };
   const locateDoneSet = useMemo(
     () => new Set(levelProg.locateDone),
     [levelProg.locateDone],
@@ -413,12 +336,12 @@ const SceneContent: React.FC = () => {
     theme === 'dark'
       ? {
           regionColors: {
-            '1': '#1B3B48', // North
-            '2': '#1D4D58', // Central (highlighted teal-slate)
-            '3': '#1C3F3D', // Northeast
-            '4': '#1E344D', // East
-            '5': '#223647', // West
-            '6': '#184454', // South
+            '1': '#1B3B48',
+            '2': '#1D4D58',
+            '3': '#1C3F3D',
+            '4': '#1E344D',
+            '5': '#223647',
+            '6': '#184454',
           } as Record<string, string>,
           baseA: '#1E3A4C',
           baseB: '#1A4552',
@@ -456,10 +379,30 @@ const SceneContent: React.FC = () => {
           floor: '#E6ECF2',
         };
 
-  const districtList =
-    focusedProvinceCode && activeProvince
-      ? activeProvince.districts
-      : centralDistrictsData.districts;
+  const provinceList = useMemo(
+    () => getActiveProvinceList({ country, thailandData, laosData }),
+    [country, thailandData, laosData],
+  );
+
+  const districtList = useMemo(
+    () =>
+      getActiveDistrictList({
+        country,
+        focusedProvinceCode,
+        activeProvince,
+        districtFilter,
+        centralDistrictsData,
+        laosData,
+      }),
+    [
+      country,
+      focusedProvinceCode,
+      activeProvince,
+      districtFilter,
+      centralDistrictsData,
+      laosData,
+    ],
+  );
 
   return (
     <>
@@ -486,25 +429,9 @@ const SceneContent: React.FC = () => {
         />
       </mesh>
 
-      {/* Lineup of 13 Major Rivers of Thailand */}
-      {showRivers &&
-        thailandData.rivers.map((river) => (
-          <RiverMesh
-            key={river.id}
-            river={river}
-            yPos={unitH * 0.92}
-            radius={riverRadius}
-            theme={theme}
-            uiLang={uiLang}
-            showLabel={showRiverLabels}
-            isHovered={hoveredRiverId === river.id}
-            onHover={setHoveredRiverId}
-          />
-        ))}
-
-      {/* LEVEL 1: THAILAND 77 PROVINCES (6 REGIONS) */}
+      {/* LEVEL 1: PROVINCES (TH 76+1 OR LAOS 18) */}
       {scope === 'provinces' &&
-        thailandData.provinces.map((prov, idx) => {
+        provinceList.map((prov, idx) => {
           const inFilter =
             regionFilter === 'all' || prov.regionCode === regionFilter;
           const isHovered = hoveredId === prov.code;
@@ -531,9 +458,6 @@ const SceneContent: React.FC = () => {
             ) {
               targetHeight = unitH * 1.55;
               color = palette.hover;
-            } else if (exploredSet.has(prov.code)) {
-              targetHeight = unitH * 1.25;
-              color = palette.revealed;
             }
           }
 
@@ -596,7 +520,7 @@ const SceneContent: React.FC = () => {
           );
         })}
 
-      {/* LEVEL 2: DISTRICTS (PROVINCIAL OR CENTRAL 232) */}
+      {/* LEVEL 2: DISTRICTS */}
       {scope === 'districts' &&
         districtList.map((dist, idx) => {
           const inFilter =
@@ -622,7 +546,8 @@ const SceneContent: React.FC = () => {
               : palette.baseB
             : palette.baseOuter;
 
-          let targetHeight = unitH * (dist.isInnerCore ? 1.05 : 0.85) + (idx % 3) * unitH * 0.06;
+          let targetHeight =
+            unitH * (dist.isInnerCore ? 1.05 : 0.85) + (idx % 3) * unitH * 0.06;
 
           if (showMastery && mode === 'explore') {
             if (locateDoneSet.has(dist.code) && recallDoneSet.has(dist.code)) {
@@ -634,9 +559,6 @@ const SceneContent: React.FC = () => {
             ) {
               targetHeight = unitH * 1.55;
               color = palette.hover;
-            } else if (exploredSet.has(dist.code)) {
-              targetHeight = unitH * 1.25;
-              color = palette.revealed;
             }
           }
 
@@ -698,8 +620,9 @@ const SceneContent: React.FC = () => {
           );
         })}
 
-      {/* LEVEL 3: SUBDISTRICTS OF ACTIVE PROVINCE */}
+      {/* LEVEL 3: SUBDISTRICTS OF ACTIVE PROVINCE (TH) */}
       {scope === 'subdistricts' &&
+        country === 'TH' &&
         activeProvince &&
         activeProvince.subdistrictShapes.map((shape, idx) => {
           const isActiveDistrict =
@@ -734,9 +657,6 @@ const SceneContent: React.FC = () => {
             } else if (locateDoneSet.has(code) || recallDoneSet.has(code)) {
               targetHeight = unitH * 1.55;
               color = palette.hover;
-            } else if (exploredSet.has(code)) {
-              targetHeight = unitH * 1.25;
-              color = palette.revealed;
             }
           }
 
@@ -817,7 +737,10 @@ export const Map3D: React.FC = () => {
   const theme = useTerraStore((s) => s.theme);
 
   return (
-    <div className={`map-canvas-wrap ${theme}`}>
+    <div
+      className={`map-canvas-wrap ${theme}`}
+      onContextMenu={(e) => e.preventDefault()}
+    >
       <Canvas
         shadows
         dpr={[1, 2]}

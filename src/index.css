@@ -1,48 +1,5 @@
 /* ==========================================================================
-   Google Sans (Default Variable Webfont: Thai + Latin, Normal & Italic)
-   ========================================================================== */
-@font-face {
-  font-family: 'Google Sans';
-  src: url('./assets/fonts/GoogleSans-Regular-Thai.woff2') format('woff2');
-  font-weight: 400 700;
-  font-style: normal;
-  font-display: swap;
-  unicode-range: U+02D7, U+0303, U+0331, U+0E01-0E5B, U+200C-200D, U+25CC;
-}
-
-@font-face {
-  font-family: 'Google Sans';
-  src: url('./assets/fonts/GoogleSans-Regular-Latin.woff2') format('woff2');
-  font-weight: 400 700;
-  font-style: normal;
-  font-display: swap;
-  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA,
-    U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193,
-    U+2212, U+2215, U+FEFF, U+FFFD;
-}
-
-@font-face {
-  font-family: 'Google Sans';
-  src: url('./assets/fonts/GoogleSans-Italic-Thai.woff2') format('woff2');
-  font-weight: 400 700;
-  font-style: italic;
-  font-display: swap;
-  unicode-range: U+02D7, U+0303, U+0331, U+0E01-0E5B, U+200C-200D, U+25CC;
-}
-
-@font-face {
-  font-family: 'Google Sans';
-  src: url('./assets/fonts/GoogleSans-Italic-Latin.woff2') format('woff2');
-  font-weight: 400 700;
-  font-style: italic;
-  font-display: swap;
-  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA,
-    U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193,
-    U+2212, U+2215, U+FEFF, U+FFFD;
-}
-
-/* ==========================================================================
-   CMPrasanmit Webfont Family (Optional in Settings)
+   CMPrasanmit Webfont Family (Regular, Bold, Italic, Bold Italic)
    ========================================================================== */
 @font-face {
   font-family: 'CMPrasanmit';
@@ -77,17 +34,18 @@
 }
 
 /* ==========================================================================
-   Theme Tokens & Font Choice
+   Theme Tokens
    ========================================================================== */
 :root,
 [data-theme='dark'] {
   --font-scale: 1;
-  --app-font: 'Google Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+  --app-font: 'CMPrasanmit', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
   --bg-canvas: #0b121c;
   --surface: rgba(16, 27, 40, 0.88);
+  --surface-home: rgba(16, 27, 40, 0.76);
   --surface-solid: #121f2e;
-  --surface-elevated: rgba(24, 39, 58, 0.92);
-  --surface-hover: rgba(30, 50, 74, 0.86);
+  --surface-elevated: rgba(24, 39, 58, 0.9);
+  --surface-hover: rgba(30, 50, 74, 0.72);
   --border-subtle: rgba(148, 163, 184, 0.16);
   --border-strong: rgba(148, 163, 184, 0.28);
 
@@ -120,9 +78,10 @@
 [data-theme='light'] {
   --bg-canvas: #e6ecf2;
   --surface: rgba(255, 255, 255, 0.9);
+  --surface-home: rgba(255, 255, 255, 0.82);
   --surface-solid: #ffffff;
-  --surface-elevated: rgba(248, 250, 252, 0.95);
-  --surface-hover: rgba(241, 245, 249, 0.95);
+  --surface-elevated: rgba(248, 250, 252, 0.94);
+  --surface-hover: rgba(241, 245, 249, 0.88);
   --border-subtle: rgba(15, 23, 42, 0.1);
   --border-strong: rgba(15, 23, 42, 0.2);
 
@@ -152,16 +111,8 @@
   --shadow-panel: 0 12px 32px rgba(15, 23, 42, 0.12);
 }
 
-[data-font='google-sans'] {
-  --app-font: 'Google Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
-}
-
-[data-font='cmprasanmit'] {
-  --app-font: 'CMPrasanmit', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
-}
-
 /* ==========================================================================
-   Reset & Scalable Base Typography
+   Reset & Comfortable Scalable CMPrasanmit Typography
    ========================================================================== */
 *,
 *::before,
@@ -170,11 +121,7 @@
 }
 
 html {
-  font-size: calc(15px * var(--font-scale, 1));
-}
-
-[data-font='cmprasanmit'] {
-  font-size: calc(17px * var(--font-scale, 1));
+  font-size: calc(18.5px * var(--font-scale, 1));
 }
 
 html,
@@ -186,7 +133,7 @@ body,
   height: 100%;
   overflow: hidden;
   font-family: var(--app-font);
-  line-height: 1.45;
+  line-height: 1.42;
   color: var(--text-primary);
   background: var(--bg-canvas);
   -webkit-font-smoothing: antialiased;
@@ -263,40 +210,20 @@ button {
 
 .map-3d-label-main {
   font-weight: 700;
-  font-size: 0.86rem;
+  font-size: 0.88rem;
   line-height: 1.25;
 }
 
 .map-3d-label-sub {
   font-weight: 400;
   font-style: italic;
-  font-size: 0.7rem;
-  opacity: 0.82;
+  font-size: 0.72rem;
+  opacity: 0.84;
   line-height: 1.15;
 }
 
-.river-3d-label {
-  padding: 2px 7px;
-  border-radius: 999px;
-  font-size: 0.72rem;
-  font-weight: 700;
-  font-style: italic;
-  white-space: nowrap;
-  pointer-events: none;
-}
-
-.river-3d-label.dark {
-  background: rgba(14, 165, 233, 0.88);
-  color: #082f49;
-}
-
-.river-3d-label.light {
-  background: rgba(2, 132, 199, 0.92);
-  color: #ffffff;
-}
-
 /* ==========================================================================
-   Home Screen Overlay
+   Home Screen Overlay (Transparent Glass Over Live Rotating 3D Map)
    ========================================================================== */
 .home-overlay {
   position: fixed;
@@ -306,21 +233,25 @@ button {
   align-items: center;
   justify-content: center;
   padding: 16px;
-  background: rgba(8, 14, 24, 0.54);
-  backdrop-filter: blur(8px);
+  background: rgba(8, 14, 24, 0.28);
+  backdrop-filter: blur(2.5px);
+}
+
+[data-theme='light'] .home-overlay {
+  background: rgba(226, 234, 244, 0.34);
 }
 
 .home-card {
-  width: min(740px, 100%);
+  width: min(720px, 100%);
   max-height: 90dvh;
   overflow-y: auto;
   display: flex;
   flex-direction: column;
-  gap: 16px;
-  padding: 22px 24px;
+  gap: 14px;
+  padding: 20px 24px;
   border-radius: 22px;
-  background: var(--surface);
-  backdrop-filter: blur(22px);
+  background: var(--surface-home);
+  backdrop-filter: blur(16px);
   border: 1px solid var(--border-strong);
   box-shadow: var(--shadow-panel);
 }
@@ -462,6 +393,11 @@ button {
   color: var(--emerald);
 }
 
+.launch-icon.cyan {
+  background: var(--cyan-soft);
+  color: var(--cyan);
+}
+
 .launch-body {
   flex: 1;
   min-width: 0;
@@ -523,18 +459,16 @@ button {
   gap: 12px;
   flex-wrap: wrap;
   padding-top: 4px;
+  border-top: 1px solid var(--border-subtle);
 }
 
-.rivers-chip {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  padding: 5px 11px;
-  border-radius: 999px;
-  background: var(--cyan-soft);
-  color: var(--cyan);
+.home-stat-line {
   font-size: 0.82rem;
-  font-weight: 700;
+  color: var(--text-secondary);
+}
+
+.home-stat-line strong {
+  color: var(--text-primary);
 }
 
 /* ==========================================================================
@@ -796,6 +730,40 @@ button {
   gap: 6px;
 }
 
+.region-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+
+.region-tab {
+  padding: 3px 8px;
+  border-radius: 7px;
+  font-size: 0.74rem;
+  font-weight: 700;
+  color: var(--text-secondary);
+  background: transparent;
+  border: 1px solid var(--border-subtle);
+  transition: all 0.14s ease;
+}
+
+.region-tab:hover {
+  color: var(--text-primary);
+  background: var(--surface-hover);
+}
+
+.region-tab.active {
+  background: var(--teal);
+  color: #ffffff;
+  border-color: var(--teal);
+}
+
+.admin-summary-line {
+  font-size: 0.73rem;
+  font-style: italic;
+  color: var(--text-secondary);
+}
+
 .subbar-actions-row {
   display: flex;
   align-items: center;
@@ -825,7 +793,7 @@ button {
   background: var(--teal-soft);
 }
 
-/* Custom Left-Aligned Select Wrapper (Prevents Arrow Overflow on Right Edge) */
+/* Custom Left-Aligned Select Wrapper */
 .select-wrap {
   position: relative;
   width: 100%;
@@ -886,10 +854,10 @@ button {
 .panel-body {
   flex: 1;
   overflow-y: auto;
-  padding: 11px;
+  padding: 10px 12px;
   display: flex;
   flex-direction: column;
-  gap: 11px;
+  gap: 10px;
 }
 
 .panel-body::-webkit-scrollbar {
@@ -901,16 +869,14 @@ button {
   border-radius: 999px;
 }
 
-/* Separate Mode Status Strip (NO 0% / 100%) */
+/* Active Quiz Status Strip (Locate & Recall only) */
 .mode-progress-bar {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 8px;
-  padding: 7px 10px;
-  border-radius: 12px;
-  background: var(--surface-elevated);
-  border: 1px solid var(--border-subtle);
+  padding: 6px 2px 8px;
+  border-bottom: 1px solid var(--border-subtle);
 }
 
 .mode-progress-info {
@@ -963,17 +929,41 @@ button {
 .explore-content {
   display: flex;
   flex-direction: column;
-  gap: 14px;
+  gap: 10px;
 }
 
-.detail-card,
-.empty-hint-card,
+/* Editorial Flat Section (Replaces Nested Card Boxes) */
+.detail-section {
+  padding: 2px 0 12px;
+  border-bottom: 1px solid var(--border-subtle);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.empty-hint-flat {
+  padding: 4px 0 10px;
+  border-bottom: 1px solid var(--border-subtle);
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.empty-hint-flat h3 {
+  margin: 0;
+  font-size: 0.98rem;
+  font-weight: 700;
+}
+
+.empty-hint-flat p {
+  margin: 0;
+  font-size: 0.82rem;
+  color: var(--text-secondary);
+}
+
 .quiz-card,
 .quiz-complete-card {
-  padding: 12px;
-  border-radius: 14px;
-  background: var(--surface-elevated);
-  border: 1px solid var(--border-subtle);
+  padding: 10px 2px;
   display: flex;
   flex-direction: column;
   gap: 8px;
@@ -986,11 +976,43 @@ button {
   gap: 8px;
 }
 
+.detail-title-col {
+  min-width: 0;
+  flex: 1;
+}
+
+.detail-kicker-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
 .detail-type-italic {
   font-size: 0.76rem;
   font-weight: 700;
   font-style: italic;
   color: var(--teal);
+}
+
+.special-admin-tag {
+  font-size: 0.68rem;
+  font-weight: 700;
+  padding: 0 6px;
+  border-radius: 4px;
+  background: var(--forge-soft);
+  color: var(--forge-orange);
+}
+
+.detail-head-actions {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  flex-shrink: 0;
+}
+
+.mobile-clear-btn {
+  display: none;
 }
 
 .detail-title {
@@ -1002,16 +1024,41 @@ button {
 
 .detail-subtitle-italic {
   margin: 0;
-  font-size: 0.85rem;
+  font-size: 0.84rem;
   font-style: italic;
   color: var(--text-secondary);
+}
+
+.detail-motto {
+  margin: 0;
+  padding: 5px 0 5px 10px;
+  border-left: 2px solid var(--forge-orange);
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+
+.detail-motto-label {
+  font-size: 0.7rem;
+  font-weight: 700;
+  color: var(--forge-orange);
+  text-transform: uppercase;
+  letter-spacing: 0.02em;
+}
+
+.detail-motto p {
+  margin: 0;
+  font-size: 0.82rem;
+  font-style: italic;
+  color: var(--text-primary);
+  line-height: 1.35;
 }
 
 .detail-metrics {
   display: flex;
   flex-wrap: wrap;
   gap: 12px;
-  font-size: 0.84rem;
+  font-size: 0.82rem;
   color: var(--text-secondary);
 }
 
@@ -1019,47 +1066,52 @@ button {
   color: var(--text-primary);
 }
 
-.inline-subdistricts-box {
+/* Clean Typographic Subdistrict / District Links (No Pill Boxes) */
+.sublist-inline {
   display: flex;
   flex-direction: column;
-  gap: 6px;
+  gap: 5px;
   padding-top: 6px;
   border-top: 1px solid var(--border-subtle);
 }
 
-.inline-sub-title {
-  font-size: 0.76rem;
+.sublist-inline-title {
+  font-size: 0.75rem;
   font-weight: 700;
   color: var(--text-secondary);
 }
 
-.inline-sub-chips {
+.sublist-inline-links {
   display: flex;
   flex-wrap: wrap;
-  gap: 5px;
-  max-height: 124px;
+  gap: 3px 10px;
+  max-height: 120px;
   overflow-y: auto;
 }
 
-.inline-sub-chip {
-  padding: 3px 8px;
-  border-radius: 7px;
-  font-size: 0.76rem;
+.sublist-inline-link {
+  padding: 2px 0;
+  font-size: 0.78rem;
   font-weight: 600;
-  background: var(--surface-solid);
-  border: 1px solid var(--border-subtle);
   color: var(--text-primary);
+  border-bottom: 1px dashed var(--border-subtle);
 }
 
-.inline-sub-chip:hover {
-  border-color: var(--teal);
+.sublist-inline-link:hover {
   color: var(--teal);
+  border-bottom-color: var(--teal);
 }
 
-.detail-actions-stack {
+.detail-actions-row {
   display: flex;
   flex-direction: column;
   gap: 6px;
+}
+
+.compact-action-btn {
+  width: 100%;
+  padding: 7px 11px;
+  font-size: 0.82rem;
 }
 
 .badge-forge-italic,
@@ -1088,18 +1140,6 @@ button {
   color: var(--teal);
 }
 
-.empty-hint-card h3 {
-  margin: 0;
-  font-size: 1rem;
-  font-weight: 700;
-}
-
-.empty-hint-card p {
-  margin: 0;
-  font-size: 0.84rem;
-  color: var(--text-secondary);
-}
-
 /* Buttons */
 .btn-forge-primary {
   display: inline-flex;
@@ -1110,7 +1150,7 @@ button {
   border-radius: 10px;
   background: var(--forge-orange);
   color: #ffffff;
-  font-size: 0.88rem;
+  font-size: 0.86rem;
   font-weight: 700;
 }
 
@@ -1125,9 +1165,9 @@ button {
   gap: 6px;
   padding: 7px 11px;
   border-radius: 10px;
-  background: var(--surface-solid);
+  background: var(--surface-elevated);
   border: 1px solid var(--border-strong);
-  font-size: 0.84rem;
+  font-size: 0.82rem;
   font-weight: 700;
   color: var(--text-primary);
   flex: 1;
@@ -1141,22 +1181,27 @@ button {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 30px;
-  height: 30px;
+  width: 28px;
+  height: 28px;
   border-radius: 8px;
-  background: var(--surface-solid);
+  background: var(--surface-elevated);
   border: 1px solid var(--border-subtle);
   color: var(--teal);
   flex-shrink: 0;
 }
 
-/* Search & Area List */
+/* Directory, Search & Flat Hairline Area List */
+.directory-section {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
 .search-box {
   position: relative;
   display: flex;
   align-items: center;
-  margin-top: 6px;
-  margin-bottom: 2px;
+  margin-top: 4px;
 }
 
 .search-icon {
@@ -1168,11 +1213,11 @@ button {
 
 .search-input {
   width: 100%;
-  padding: 8px 10px 8px 32px;
-  border-radius: 10px;
-  background: var(--surface-solid);
+  padding: 7px 10px 7px 32px;
+  border-radius: 9px;
+  background: var(--surface-elevated);
   border: 1px solid var(--border-subtle);
-  font-size: 0.86rem;
+  font-size: 0.84rem;
   outline: none;
 }
 
@@ -1183,7 +1228,6 @@ button {
 .area-list {
   display: flex;
   flex-direction: column;
-  gap: 4px;
 }
 
 .area-row {
@@ -1191,20 +1235,26 @@ button {
   align-items: center;
   justify-content: space-between;
   gap: 8px;
-  padding: 7px 9px;
-  border-radius: 10px;
+  padding: 7px 4px;
   text-align: left;
   background: transparent;
-  border: 1px solid transparent;
+  border-bottom: 1px solid var(--border-subtle);
+  transition: background 0.12s ease;
 }
 
 .area-row:hover {
   background: var(--surface-hover);
+  padding-left: 8px;
+  padding-right: 8px;
+  border-radius: 8px;
 }
 
 .area-row.selected {
   background: var(--forge-soft);
-  border-color: var(--forge-orange);
+  padding-left: 8px;
+  padding-right: 8px;
+  border-radius: 8px;
+  border-bottom-color: transparent;
 }
 
 .area-row-names {
@@ -1226,32 +1276,12 @@ button {
   line-height: 1.15;
 }
 
-.area-row-meta {
-  display: flex;
-  align-items: center;
-  gap: 5px;
-  flex-shrink: 0;
-}
-
-.area-count-pill {
-  font-size: 0.72rem;
+.area-count-num {
+  font-size: 0.78rem;
   font-weight: 700;
-  padding: 1px 7px;
-  border-radius: 999px;
-  background: var(--surface-solid);
   color: var(--text-secondary);
-  border: 1px solid var(--border-subtle);
-}
-
-.visited-check {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 19px;
-  height: 19px;
-  border-radius: 999px;
-  background: var(--emerald-soft);
-  color: var(--emerald);
+  font-variant-numeric: tabular-nums;
+  flex-shrink: 0;
 }
 
 /* Quiz Modes */
@@ -1504,49 +1534,6 @@ button {
   gap: 8px;
 }
 
-.rivers-lineup-popover {
-  width: min(320px, calc(100vw - 32px));
-  padding: 10px 12px;
-  border-radius: 14px;
-  background: var(--surface);
-  backdrop-filter: blur(16px);
-  border: 1px solid var(--border-strong);
-  box-shadow: var(--shadow-panel);
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-}
-
-.rivers-popover-head {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  font-size: 0.86rem;
-}
-
-.rivers-chip-list {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 5px;
-}
-
-.river-chip-btn {
-  padding: 3px 8px;
-  border-radius: 999px;
-  font-size: 0.76rem;
-  font-weight: 700;
-  background: var(--surface-elevated);
-  border: 1px solid var(--border-subtle);
-  color: var(--text-secondary);
-}
-
-.river-chip-btn.active,
-.river-chip-btn:hover {
-  background: var(--cyan-soft);
-  color: var(--cyan);
-  border-color: var(--cyan);
-}
-
 .map-utilities {
   display: flex;
   flex-wrap: wrap;
@@ -1581,12 +1568,6 @@ button {
   background: var(--teal-soft);
   color: var(--teal);
   border-color: var(--teal);
-}
-
-.util-btn.active-cyan {
-  background: var(--cyan-soft);
-  color: var(--cyan);
-  border-color: var(--cyan);
 }
 
 .util-btn.active-amber {
@@ -1703,14 +1684,17 @@ button {
   align-items: center;
 }
 
-.prog-province-card {
-  padding: 12px 14px;
-  border-radius: 14px;
-  background: var(--surface-elevated);
-  border: 1px solid var(--border-subtle);
+.prog-section {
+  padding: 10px 0 14px;
+  border-bottom: 1px solid var(--border-subtle);
   display: flex;
   flex-direction: column;
-  gap: 11px;
+  gap: 10px;
+}
+
+.prog-section:last-child {
+  border-bottom: none;
+  padding-bottom: 2px;
 }
 
 .prog-province-head {
@@ -1728,7 +1712,7 @@ button {
 }
 
 .prog-prov-title-btn strong {
-  font-size: 1.02rem;
+  font-size: 1.04rem;
   color: var(--text-primary);
 }
 
@@ -1746,7 +1730,7 @@ button {
   border-radius: 8px;
   font-size: 0.76rem;
   font-weight: 700;
-  background: var(--surface-solid);
+  background: var(--surface-elevated);
   border: 1px solid var(--border-subtle);
   color: var(--text-secondary);
 }
@@ -1759,22 +1743,18 @@ button {
 .prog-level-grid {
   display: grid;
   grid-template-columns: 1fr 1fr;
-  gap: 10px;
+  gap: 12px;
 }
 
-.prog-level-block {
+.prog-level-flat {
   display: flex;
   flex-direction: column;
-  gap: 7px;
-  padding: 10px;
-  border-radius: 10px;
-  background: var(--surface-solid);
-  border: 1px solid var(--border-subtle);
+  gap: 6px;
 }
 
-.prog-level-block h4 {
+.prog-level-flat h4 {
   margin: 0;
-  font-size: 0.86rem;
+  font-size: 0.85rem;
   font-weight: 700;
   color: var(--teal);
 }
@@ -1804,10 +1784,8 @@ button {
   align-items: center;
   justify-content: space-between;
   gap: 12px;
-  padding: 9px 11px;
-  border-radius: 11px;
-  background: var(--surface-elevated);
-  border: 1px solid var(--border-subtle);
+  padding: 10px 2px;
+  border-bottom: 1px solid var(--border-subtle);
 }
 
 .setting-toggle-row {
@@ -1840,7 +1818,7 @@ button {
   width: 170px;
   padding: 5px 9px;
   border-radius: 8px;
-  background: var(--surface-solid);
+  background: var(--surface-elevated);
   border: 1px solid var(--border-strong);
   font-size: 0.84rem;
   outline: none;
@@ -1882,8 +1860,13 @@ button {
 
 /* ==========================================================================
    Mobile Responsive View (<= 768px)
+   Compact 25-30% Bottom Sheet to Keep 3D Map Clearly Visible
    ========================================================================== */
 @media (max-width: 768px) {
+  html {
+    font-size: calc(16.5px * var(--font-scale, 1));
+  }
+
   .home-card {
     padding: 16px;
     gap: 12px;
@@ -1932,7 +1915,6 @@ button {
 
   .font-scale-switch,
   .lang-switch,
-  .home-nav-btn,
   .topbar-right > .icon-btn {
     order: 1;
   }
@@ -1950,8 +1932,8 @@ button {
 
   .prov-btn,
   .scope-btn {
-    padding: 4px 6px;
-    font-size: 0.72rem;
+    padding: 4px 7px;
+    font-size: 0.74rem;
     justify-content: center;
     flex: 1;
   }
@@ -1972,7 +1954,7 @@ button {
   }
 
   .map-utilities-wrap {
-    top: 102px;
+    top: 100px;
     right: 8px;
     bottom: auto;
   }
@@ -2001,31 +1983,84 @@ button {
     right: 0;
     bottom: 0;
     width: 100%;
-    border-radius: 20px 20px 0 0;
+    border-radius: 18px 18px 0 0;
     border-bottom: none;
-    transition: height 0.25s cubic-bezier(0.22, 1, 0.36, 1);
+    transition: height 0.22s cubic-bezier(0.22, 1, 0.36, 1);
   }
 
   .control-panel.mobile-collapsed {
-    height: 108px;
+    height: 82px;
   }
 
+  /* Strict 25-30% height cap on mobile so tapped sheet never blocks the 3D map */
   .control-panel.mobile-expanded {
-    height: 58dvh;
+    height: 28dvh;
+    min-height: 185px;
+    max-height: 30dvh;
+  }
+
+  /* When tapping an area on mobile, show only essential details concisely */
+  .control-panel.has-mobile-selection.mobile-expanded .mode-tabs,
+  .control-panel.has-mobile-selection.mobile-expanded .panel-subbar,
+  .control-panel.has-mobile-selection.mobile-expanded .directory-section,
+  .control-panel.has-mobile-selection.mobile-expanded .sublist-inline {
+    display: none;
+  }
+
+  .control-panel.has-mobile-selection.mobile-expanded .detail-section {
+    border-bottom: none;
+    padding-bottom: 2px;
+    gap: 4px;
+  }
+
+  .control-panel.has-mobile-selection.mobile-expanded .detail-title {
+    font-size: 1.12rem;
+  }
+
+  .control-panel.has-mobile-selection.mobile-expanded .detail-motto p {
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+    font-size: 0.78rem;
+  }
+
+  .control-panel.has-mobile-selection.mobile-expanded .detail-metrics {
+    font-size: 0.76rem;
+    gap: 9px;
+  }
+
+  .detail-actions-row {
+    flex-direction: row;
+    flex-wrap: nowrap;
+  }
+
+  .compact-action-btn {
+    width: auto;
+    flex: 1 1 0;
+    padding: 5px 8px;
+    font-size: 0.74rem;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .mobile-clear-btn {
+    display: inline-flex;
   }
 
   .mobile-sheet-header {
     display: flex;
     flex-direction: column;
-    padding: 6px 14px 4px;
-    gap: 4px;
+    padding: 5px 14px 4px;
+    gap: 3px;
     cursor: pointer;
     flex-shrink: 0;
   }
 
   .mobile-grabber {
-    width: 38px;
-    height: 4px;
+    width: 34px;
+    height: 3.5px;
     border-radius: 999px;
     background: var(--border-strong);
     margin: 0 auto;
@@ -2041,12 +2076,12 @@ button {
   .mobile-header-summary {
     display: flex;
     align-items: center;
-    gap: 8px;
+    gap: 7px;
     min-width: 0;
   }
 
   .mobile-target-text {
-    font-size: 0.98rem;
+    font-size: 0.94rem;
     font-weight: 700;
     overflow: hidden;
     text-overflow: ellipsis;
@@ -2057,7 +2092,7 @@ button {
     display: inline-flex;
     align-items: center;
     gap: 3px;
-    font-size: 0.74rem;
+    font-size: 0.72rem;
     font-weight: 700;
     font-style: italic;
     color: var(--text-secondary);

@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React from 'react';
 import {
   Compass,
   Crosshair,
@@ -6,21 +6,18 @@ import {
   EyeOff,
   Flame,
   Maximize2,
-  Waves,
 } from 'lucide-react';
 import { useTerraStore } from '../store/useTerraStore';
 import { translations } from '../i18n/translations';
 
 export const MapUtilities: React.FC = () => {
   const {
+    country,
     uiLang,
     mode,
     isTopDown,
     showLabels,
     showMastery,
-    thailandData,
-    hoveredRiverId,
-    setHoveredRiverId,
     flyToCurrentScope,
     flyToInnerCore,
     toggleTopDown,
@@ -28,36 +25,10 @@ export const MapUtilities: React.FC = () => {
     toggleMastery,
   } = useTerraStore();
 
-  const [riversPanelOpen, setRiversPanelOpen] = useState(false);
   const t = translations[uiLang];
 
   return (
     <div className="map-utilities-wrap">
-      {riversPanelOpen && (
-        <div className="rivers-lineup-popover">
-          <div className="rivers-popover-head">
-            <Waves size={14} className="accent-cyan-icon" />
-            <strong>{t.riversLineupLabel}</strong>
-          </div>
-          <div className="rivers-chip-list">
-            {thailandData.rivers.map((r) => (
-              <button
-                key={r.id}
-                type="button"
-                className={`river-chip-btn ${hoveredRiverId === r.id ? 'active' : ''}`}
-                onMouseEnter={() => setHoveredRiverId(r.id)}
-                onMouseLeave={() => setHoveredRiverId(null)}
-                onClick={() =>
-                  setHoveredRiverId(hoveredRiverId === r.id ? null : r.id)
-                }
-              >
-                {r.name[uiLang]}
-              </button>
-            ))}
-          </div>
-        </div>
-      )}
-
       <aside className="map-utilities" aria-label="Map Utilities">
         <button
           type="button"
@@ -69,15 +40,17 @@ export const MapUtilities: React.FC = () => {
           <span className="util-label">{t.overviewBtn}</span>
         </button>
 
-        <button
-          type="button"
-          className="util-btn"
-          onClick={flyToInnerCore}
-          title={t.innerZoomBtn}
-        >
-          <Crosshair size={15} />
-          <span className="util-label">{t.innerZoomBtn}</span>
-        </button>
+        {country === 'TH' && (
+          <button
+            type="button"
+            className="util-btn"
+            onClick={flyToInnerCore}
+            title={t.innerZoomBtn}
+          >
+            <Crosshair size={15} />
+            <span className="util-label">{t.innerZoomBtn}</span>
+          </button>
+        )}
 
         <button
           type="button"
@@ -100,16 +73,6 @@ export const MapUtilities: React.FC = () => {
             <span className="util-label">{t.labelsOn}</span>
           </button>
         )}
-
-        <button
-          type="button"
-          className={`util-btn ${riversPanelOpen ? 'active-cyan' : ''}`}
-          onClick={() => setRiversPanelOpen(!riversPanelOpen)}
-          title={t.riversLineupLabel}
-        >
-          <Waves size={15} />
-          <span className="util-label">{t.riversLineupLabel}</span>
-        </button>
 
         {mode === 'explore' && (
           <button

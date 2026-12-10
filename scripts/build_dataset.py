@@ -1,15 +1,19 @@
 #!/usr/bin/env python3
 """
-Build complete Terraguessr Thailand dataset:
-- src/data/th-provinces.json: All 77 provinces, 6 official regions, and 13 major rivers
-- src/data/th-central-districts.json: All 232 districts across the 22 Central region provinces
-- src/data/provinces/th-XX.json: Complete district + subdistrict (1:1 shapes) for all 77 provinces
+Build complete 7erra dataset:
+- src/data/th-provinces.json: Thailand 76 provinces + 1 Special Admin (Bangkok), 6 regions, mottos (NO rivers)
+- src/data/th-central-districts.json: 232 Central districts
+- src/data/provinces/th-XX.json: Complete district + subdistrict for all 77 Thai units
+- src/data/laos.json: Laos 17 provinces + 1 Capital Prefecture (18 ADM1) + 148 districts (ADM2)
 """
 
 import json
 import math
 import os
 from collections import defaultdict
+
+from thai_mottos import THAI_PROVINCIAL_MOTTOS
+from laos_meta import LAOS_PROVINCES_META
 
 GEO_DIR = os.environ.get(
     "GEO_SRC_DIR",
@@ -22,8 +26,7 @@ PROV_DIR = os.path.join(DATA_DIR, "provinces")
 
 def ring_area_signed(ring):
     area = 0.0
-    n = len(ring)
-    for i in range(n - 1):
+    for i in range(len(ring) - 1):
         x1, y1 = ring[i]
         x2, y2 = ring[i + 1]
         area += x1 * y2 - x2 * y1
@@ -48,7 +51,6 @@ def ring_centroid(ring):
 
 
 def dp_simplify_ring(ring, tol):
-    """Douglas-Peucker simplification preserving closed rings."""
     if len(ring) <= 6 or tol <= 0:
         return ring
     pts = ring[:-1] if ring[0] == ring[-1] else list(ring)
@@ -62,12 +64,12 @@ def dp_simplify_ring(ring, tol):
             return math.hypot(pt[0] - a[0], pt[1] - a[1])
         t = ((pt[0] - a[0]) * dx + (pt[1] - a[1]) * dy) / (dx * dx + dy * dy)
         t = max(0.0, min(1.0, t))
-        proj_x = a[0] + t * dx
-        proj_y = a[1] + t * dy
-        return math.hypot(pt[0] - proj_x, pt[1] - proj_y)
+        return math.hypot(pt[0] - (a[0] + t * dx), pt[1] - (a[1] + t * dy))
 
-    # Split closed ring at farthest point from pts[0]
-    far_idx = max(range(1, len(pts)), key=lambda i: (pts[i][0] - pts[0][0]) ** 2 + (pts[i][1] - pts[0][1]) ** 2)
+    far_idx = max(
+        range(1, len(pts)),
+        key=lambda i: (pts[i][0] - pts[0][0]) ** 2 + (pts[i][1] - pts[0][1]) ** 2,
+    )
 
     def simplify_open(seg):
         if len(seg) <= 2:
@@ -147,6 +149,28 @@ def geom_metrics(geom):
     km_per_deg_lon = 111.320 * math.cos(math.radians(centroid[1]))
     area_sqkm = round(max(0.01, total_deg2 * km_per_deg_lat * km_per_deg_lon), 2)
     return centroid, area_sqkm
+
+
+def point_in_ring(pt, ring):
+    x, y = pt
+    inside = False
+    n = len(ring)
+    for i in range(n - 1):
+        x1, y1 = ring[i]
+        x2, y2 = ring[i + 1]
+        if ((y1 > y) != (y2 > y)) and (x < (x2 - x1) * (y - y1) / ((y2 - y1) or 1e-15) + x1):
+            inside = not inside
+    return inside
+
+
+def point_in_geom(pt, geom):
+    polys = [geom["coordinates"]] if geom["type"] == "Polygon" else geom["coordinates"]
+    for poly in polys:
+        if poly and point_in_ring(pt, poly[0]):
+            in_hole = any(point_in_ring(pt, h) for h in poly[1:])
+            if not in_hole:
+                return True
+    return False
 
 
 def clip_ring_halfplane(ring, p1, p2, keep_left=True):
@@ -329,7 +353,6 @@ def build_aliases(th_name: str, en_name: str, prefixes_th: list[str], prefixes_e
         ("phetchaburi", "petchaburi"),
         ("lop buri", "lopburi"),
         ("sing buri", "singburi"),
-        ("saraburi", "saraburi"),
         ("sukhothai", "sukothai"),
         ("phitsanulok", "pitsanulok"),
         ("kamphaeng phet", "kampaengphet"),
@@ -360,145 +383,104 @@ def build_aliases(th_name: str, en_name: str, prefixes_th: list[str], prefixes_e
     return sorted(aliases)
 
 
-def major_rivers_lineup():
-    """Lineup of 13 major rivers across Thailand with accurate WGS84 coordinates."""
-    return [
-        {
-            "id": "chao-phraya",
-            "name": {"th": "แม่น้ำเจ้าพระยา", "en": "Chao Phraya River"},
-            "region": "Central",
-            "coordinates": [
-                [100.135, 15.702], [100.125, 15.565], [100.105, 15.385],
-                [100.122, 15.185], [100.288, 15.015], [100.402, 14.892],
-                [100.452, 14.595], [100.515, 14.435], [100.558, 14.345],
-                [100.535, 14.165], [100.525, 14.015], [100.482, 13.865],
-                [100.516, 13.812], [100.491, 13.758], [100.509, 13.726],
-                [100.524, 13.688], [100.562, 13.698], [100.594, 13.658],
-                [100.588, 13.595], [100.592, 13.539],
-            ],
+def build_laos():
+    a1_path = os.path.join(GEO_DIR, "lao_adm1.geojson")
+    a2_path = os.path.join(GEO_DIR, "lao_adm2.geojson")
+    with open(a1_path, encoding="utf-8") as f:
+        a1 = json.load(f)
+    with open(a2_path, encoding="utf-8") as f:
+        a2 = json.load(f)
+
+    provinces_raw = []
+    for ft in sorted(a1["features"], key=lambda x: x["properties"]["shapeISO"]):
+        iso = ft["properties"]["shapeISO"]
+        meta = LAOS_PROVINCES_META[iso]
+        geom = simplify_geom(ft["geometry"], 0.0025)
+        centroid, area = geom_metrics(geom)
+        provinces_raw.append({
+            "id": iso,
+            "code": iso,
+            "countryCode": "LA",
+            "adminLevel": 1,
+            "regionCode": meta["regionCode"],
+            "regionName": {"th": meta["regionTh"], "en": meta["regionEn"]},
+            "typeLabel": {"th": meta["typeTh"], "en": meta["typeEn"]},
+            "districtType": {"th": "เมือง", "en": "District"},
+            "subdistrictType": {"th": "บ้าน", "en": "Village"},
+            "name": {"th": meta["th"], "en": meta["en"]},
+            "motto": meta["motto"],
+            "aliases": sorted(set(meta["aliases"] + [meta["en"].lower(), meta["th"]])),
+            "centroid": centroid,
+            "areaSqKm": area,
+            "districtCount": 0,
+            "subdistrictCount": 0,
+            "isSpecialAdmin": iso == "LA-VT",
+            "geometry": geom,
+        })
+
+    # Match 148 districts to parent provinces
+    districts_out = []
+    dist_counts = defaultdict(int)
+    for idx, ft in enumerate(a2["features"]):
+        d_name = ft["properties"]["shapeName"].strip()
+        d_geom = simplify_geom(ft["geometry"], 0.0018)
+        d_cent, d_area = geom_metrics(d_geom)
+        parent = None
+        for p in provinces_raw:
+            if point_in_geom(d_cent, p["geometry"]):
+                parent = p
+                break
+        if not parent:
+            parent = min(
+                provinces_raw,
+                key=lambda p: (p["centroid"][0] - d_cent[0]) ** 2 + (p["centroid"][1] - d_cent[1]) ** 2,
+            )
+        pcode = parent["code"]
+        dist_counts[pcode] += 1
+        dcode = f"{pcode}-{idx + 1:03d}"
+        districts_out.append({
+            "id": dcode,
+            "code": dcode,
+            "countryCode": "LA",
+            "adminLevel": 2,
+            "parentId": pcode,
+            "provinceName": parent["name"],
+            "typeLabel": {"th": "เมือง", "en": "District"},
+            "name": {"th": d_name, "en": d_name},
+            "aliases": build_aliases(d_name, d_name, ["เมือง"], ["muang", "district"]),
+            "centroid": d_cent,
+            "areaSqKm": d_area,
+            "isInnerCore": pcode == "LA-VT",
+            "subdistrictCount": 0,
+            "geometry": d_geom,
+        })
+
+    for p in provinces_raw:
+        p["districtCount"] = dist_counts[p["code"]]
+
+    laos_bundle = {
+        "meta": {
+            "countryCode": "LA",
+            "name": {"th": "ประเทศลาว", "en": "Laos"},
+            "version": "geoBoundaries-LAO",
+            "provinceCount": len(provinces_raw),
+            "districtCount": len(districts_out),
+            "attribution": "geoBoundaries (William & Mary geoLab)",
         },
-        {
-            "id": "ping",
-            "name": {"th": "แม่น้ำปิง", "en": "Ping River"},
-            "region": "North / Central",
-            "coordinates": [
-                [98.972, 19.355], [99.005, 19.010], [99.002, 18.788],
-                [98.958, 18.555], [98.775, 18.310], [98.615, 18.180],
-                [98.965, 17.640], [99.020, 17.240], [99.124, 16.882],
-                [99.320, 16.645], [99.528, 16.480], [99.835, 16.095],
-                [100.135, 15.702],
-            ],
-        },
-        {
-            "id": "wang",
-            "name": {"th": "แม่น้ำวัง", "en": "Wang River"},
-            "region": "North",
-            "coordinates": [
-                [99.620, 19.145], [99.585, 18.710], [99.495, 18.290],
-                [99.365, 17.950], [99.222, 17.610], [99.068, 17.040],
-            ],
-        },
-        {
-            "id": "yom",
-            "name": {"th": "แม่น้ำยม", "en": "Yom River"},
-            "region": "North / Central",
-            "coordinates": [
-                [100.285, 19.145], [100.170, 18.620], [100.140, 18.145],
-                [99.910, 17.805], [99.765, 17.520], [99.825, 17.015],
-                [100.105, 16.745], [100.245, 16.385], [100.295, 15.885],
-            ],
-        },
-        {
-            "id": "nan",
-            "name": {"th": "แม่น้ำน่าน", "en": "Nan River"},
-            "region": "North / Central",
-            "coordinates": [
-                [100.920, 19.170], [100.775, 18.780], [100.715, 18.350],
-                [100.465, 17.890], [100.105, 17.620], [100.262, 16.820],
-                [100.348, 16.440], [100.415, 16.195], [100.295, 15.885],
-                [100.135, 15.702],
-            ],
-        },
-        {
-            "id": "pa-sak",
-            "name": {"th": "แม่น้ำป่าสัก", "en": "Pa Sak River"},
-            "region": "Central",
-            "coordinates": [
-                [101.225, 16.885], [101.160, 16.420], [101.085, 15.980],
-                [101.110, 15.660], [101.080, 15.180], [101.075, 14.845],
-                [100.915, 14.530], [100.725, 14.550], [100.582, 14.345],
-            ],
-        },
-        {
-            "id": "tha-chin",
-            "name": {"th": "แม่น้ำท่าจีน", "en": "Tha Chin River"},
-            "region": "Central",
-            "coordinates": [
-                [100.122, 15.185], [100.065, 14.960], [100.095, 14.850],
-                [100.120, 14.470], [100.135, 14.180], [100.165, 14.020],
-                [100.195, 13.800], [100.225, 13.715], [100.275, 13.525],
-            ],
-        },
-        {
-            "id": "mae-klong",
-            "name": {"th": "แม่น้ำแม่กลอง", "en": "Mae Klong River"},
-            "region": "West / Central",
-            "coordinates": [
-                [99.530, 14.022], [99.760, 13.900], [99.875, 13.815],
-                [99.825, 13.540], [99.955, 13.430], [100.005, 13.390],
-            ],
-        },
-        {
-            "id": "bang-pakong",
-            "name": {"th": "แม่น้ำบางปะกง", "en": "Bang Pakong River"},
-            "region": "East",
-            "coordinates": [
-                [101.720, 13.980], [101.370, 14.050], [101.210, 13.920],
-                [101.135, 13.760], [101.070, 13.688], [100.975, 13.470],
-            ],
-        },
-        {
-            "id": "mun",
-            "name": {"th": "แม่น้ำมูล", "en": "Mun River"},
-            "region": "Northeast",
-            "coordinates": [
-                [102.250, 14.520], [102.495, 15.220], [102.980, 15.270],
-                [103.290, 15.300], [103.750, 15.330], [104.150, 15.340],
-                [104.700, 15.180], [104.865, 15.225], [105.502, 15.320],
-            ],
-        },
-        {
-            "id": "chi",
-            "name": {"th": "แม่น้ำชี", "en": "Chi River"},
-            "region": "Northeast",
-            "coordinates": [
-                [101.810, 16.080], [102.540, 16.140], [102.880, 16.360],
-                [103.300, 16.210], [103.680, 16.110], [103.940, 16.010],
-                [104.145, 15.790], [104.480, 15.460], [104.700, 15.180],
-            ],
-        },
-        {
-            "id": "mekong",
-            "name": {"th": "แม่น้ำโขง", "en": "Mekong River"},
-            "region": "North / Northeast",
-            "coordinates": [
-                [100.090, 20.275], [100.415, 20.260], [100.550, 20.120],
-                [101.360, 18.080], [101.660, 17.905], [102.350, 18.025],
-                [102.745, 17.880], [103.160, 18.230], [103.650, 18.360],
-                [104.150, 18.240], [104.790, 17.410], [104.730, 16.545],
-                [105.010, 16.210], [105.220, 16.040], [105.502, 15.320],
-            ],
-        },
-        {
-            "id": "tapi",
-            "name": {"th": "แม่น้ำตาปี", "en": "Tapi River"},
-            "region": "South",
-            "coordinates": [
-                [99.500, 8.420], [99.255, 8.565], [99.185, 8.880],
-                [99.230, 9.115], [99.355, 9.185],
-            ],
-        },
-    ]
+        "regions": [
+            {"code": "1", "name": {"th": "ลาวเหนือ", "en": "Northern Laos"}, "provinceCodes": [p["code"] for p in provinces_raw if p["regionCode"] == "1"]},
+            {"code": "2", "name": {"th": "ลาวกลาง", "en": "Central Laos"}, "provinceCodes": [p["code"] for p in provinces_raw if p["regionCode"] == "2"]},
+            {"code": "3", "name": {"th": "ลาวใต้", "en": "Southern Laos"}, "provinceCodes": [p["code"] for p in provinces_raw if p["regionCode"] == "3"]},
+        ],
+        "provinces": provinces_raw,
+        "districts": districts_out,
+    }
+
+    out_path = os.path.join(DATA_DIR, "laos.json")
+    with open(out_path, "w", encoding="utf-8") as f:
+        json.dump(laos_bundle, f, ensure_ascii=False, separators=(",", ":"))
+    kb = os.path.getsize(out_path) / 1024.0
+    print(f"Built laos.json: {len(provinces_raw)} provinces, {len(districts_out)} districts ({kb:.1f} KB)")
 
 
 def main():
@@ -516,7 +498,6 @@ def main():
     os.makedirs(DATA_DIR, exist_ok=True)
     os.makedirs(PROV_DIR, exist_ok=True)
 
-    # Map provinceCode -> region
     prov_to_region = {}
     regions_out = []
     for r in regions_raw:
@@ -534,7 +515,6 @@ def main():
         for pc in pcodes:
             prov_to_region[pc] = reg_obj
 
-    # Group raw districts & subdistricts by province
     d_by_prov = defaultdict(list)
     for ft in d_raw["features"]:
         d_by_prov[ft["properties"]["province_code"]].append(ft)
@@ -560,6 +540,7 @@ def main():
         name_th = ft["properties"]["name_th"].strip()
         name_en = ft["properties"]["name_en"].strip()
         reg = prov_to_region[pcode]
+        motto = THAI_PROVINCIAL_MOTTOS[pcode]
 
         p_geom = simplify_geom(ft["geometry"], 0.0022)
         p_centroid, p_area = geom_metrics(p_geom)
@@ -575,6 +556,11 @@ def main():
         is_bkk = pcode == "10"
         d_type = {"th": "เขต", "en": "District"} if is_bkk else {"th": "อำเภอ", "en": "Amphoe"}
         s_type = {"th": "แขวง", "en": "Subdistrict"} if is_bkk else {"th": "ตำบล", "en": "Tambon"}
+        p_type = (
+            {"th": "การปกครองพิเศษ", "en": "Special Admin"}
+            if is_bkk
+            else {"th": "จังหวัด", "en": "Province"}
+        )
 
         provinces_out.append(
             {
@@ -584,10 +570,12 @@ def main():
                 "adminLevel": 1,
                 "regionCode": reg["code"],
                 "regionName": reg["name"],
-                "typeLabel": {"th": "จังหวัด", "en": "Province"},
+                "typeLabel": p_type,
                 "districtType": d_type,
                 "subdistrictType": s_type,
                 "name": {"th": name_th, "en": name_en},
+                "motto": motto,
+                "isSpecialAdmin": is_bkk,
                 "aliases": build_aliases(name_th, name_en, ["จังหวัด", "จ."], ["province"]),
                 "centroid": p_centroid,
                 "areaSqKm": p_area,
@@ -597,7 +585,6 @@ def main():
             }
         )
 
-        # Build districts for this province
         prov_districts = []
         for dft in prov_d_feats:
             dprops = dft["properties"]
@@ -634,11 +621,9 @@ def main():
             prov_districts.append(d_obj)
 
             if reg["code"] == "2":
-                # Lighter geometry for regional 232-district Central view
                 c_geom = simplify_geom(dft["geometry"], 0.0018)
                 central_districts_out.append({**d_obj, "geometry": c_geom})
 
-        # Build subdistrict shapes & items (splitting Bangkok's 7 shared shapes)
         subdistrict_shapes = []
         code_to_shape = {}
         shape_idx = 0
@@ -712,6 +697,8 @@ def main():
                 "regionCode": reg["code"],
                 "regionName": reg["name"],
                 "name": {"th": name_th, "en": name_en},
+                "motto": motto,
+                "isSpecialAdmin": is_bkk,
                 "districtType": d_type,
                 "subdistrictType": s_type,
                 "version": "2026.12.7",
@@ -739,7 +726,6 @@ def main():
         },
         "regions": regions_out,
         "provinces": provinces_out,
-        "rivers": major_rivers_lineup(),
     }
 
     with open(os.path.join(DATA_DIR, "th-provinces.json"), "w", encoding="utf-8") as f:
@@ -757,17 +743,10 @@ def main():
     with open(os.path.join(DATA_DIR, "th-central-districts.json"), "w", encoding="utf-8") as f:
         json.dump(central_bundle, f, ensure_ascii=False, separators=(",", ":"))
 
-    # Remove old th-10.json / th-11.json in src/data root if present
-    for old_f in ["th-10.json", "th-11.json"]:
-        op = os.path.join(DATA_DIR, old_f)
-        if os.path.exists(op):
-            os.remove(op)
-
     p_kb = os.path.getsize(os.path.join(DATA_DIR, "th-provinces.json")) / 1024.0
-    c_kb = os.path.getsize(os.path.join(DATA_DIR, "th-central-districts.json")) / 1024.0
-    print(f"Built th-provinces.json: {len(provinces_out)} provinces, {len(regions_out)} regions, {len(major_rivers_lineup())} rivers ({p_kb:.1f} KB)")
-    print(f"Built th-central-districts.json: {len(central_districts_out)} Central districts ({c_kb:.1f} KB)")
-    print(f"Built {len(provinces_out)} individual province bundles in {PROV_DIR}")
+    print(f"Built th-provinces.json: {len(provinces_out)} units (76+1), 6 regions, mottos attached, no rivers ({p_kb:.1f} KB)")
+
+    build_laos()
 
 
 if __name__ == "__main__":

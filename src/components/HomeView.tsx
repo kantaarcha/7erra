@@ -7,7 +7,6 @@ import {
   MapPin,
   Settings,
   User,
-  Waves,
 } from 'lucide-react';
 import { useTerraStore } from '../store/useTerraStore';
 import { translations } from '../i18n/translations';
@@ -19,9 +18,10 @@ export const HomeView: React.FC = () => {
     uiLang,
     username,
     thailandData,
+    laosData,
     setUsername,
-    setShowHome,
     enterThailandOverview,
+    enterLaosOverview,
     enterCentralDistricts,
     enterProvince,
     setSettingsOpen,
@@ -32,13 +32,14 @@ export const HomeView: React.FC = () => {
   if (!showHome) return null;
 
   const t = translations[uiLang];
+  const displayUser = username.trim() || 'คุณภูมิศาสตร์';
 
   return (
     <div className="home-overlay">
       <div className="home-card">
         <div className="home-top-row">
           <div className="home-brand">
-            <img src={logoImg} alt="Terraguessr" className="home-logo" />
+            <img src={logoImg} alt="7erra Logo" className="home-logo" />
             <div>
               <div className="brand-title-row">
                 <h1 className="home-title">{t.brandName}</h1>
@@ -71,6 +72,7 @@ export const HomeView: React.FC = () => {
               className="icon-btn"
               onClick={() => setProgressOpen(true)}
               title={t.progressTitle}
+              aria-label={t.progressTitle}
             >
               <BarChart3 size={16} />
             </button>
@@ -80,6 +82,7 @@ export const HomeView: React.FC = () => {
               className="icon-btn"
               onClick={() => setSettingsOpen(true)}
               title={t.settingsTitle}
+              aria-label={t.settingsTitle}
             >
               <Settings size={16} />
             </button>
@@ -93,8 +96,7 @@ export const HomeView: React.FC = () => {
           <div className="username-greeting">
             <User size={16} className="accent-teal-icon" />
             <span>
-              {t.welcomePrefix}{' '}
-              <strong>{username.trim() || 'Geonerd'}</strong>
+              {t.welcomePrefix} <strong>{displayUser}</strong>
             </span>
           </div>
           <div className="username-input-wrap">
@@ -113,7 +115,7 @@ export const HomeView: React.FC = () => {
           </div>
         </div>
 
-        {/* 3 Launch Modes */}
+        {/* Launch Tracks */}
         <div className="home-grid">
           <button
             type="button"
@@ -145,6 +147,21 @@ export const HomeView: React.FC = () => {
             <ArrowRight size={16} className="launch-arrow" />
           </button>
 
+          <button
+            type="button"
+            className="launch-card"
+            onClick={() => enterLaosOverview('all')}
+          >
+            <div className="launch-icon cyan">
+              <Globe size={20} />
+            </div>
+            <div className="launch-body">
+              <h3>{t.launchLaosTitle}</h3>
+              <p>{t.launchLaosDesc}</p>
+            </div>
+            <ArrowRight size={16} className="launch-arrow" />
+          </button>
+
           <div className="launch-card province-picker-card">
             <div className="launch-icon emerald">
               <MapPin size={20} />
@@ -167,6 +184,13 @@ export const HomeView: React.FC = () => {
                 >
                   {uiLang === 'th' ? 'สมุทรปราการ (6 อำเภอ)' : 'Samut Prakan (6)'}
                 </button>
+                <button
+                  type="button"
+                  className="quick-prov-btn"
+                  onClick={() => void enterProvince('LA-VT')}
+                >
+                  {uiLang === 'th' ? 'นครหลวงเวียงจันทน์ (9 เมือง)' : 'Vientiane Pref. (9)'}
+                </button>
                 <select
                   className="home-prov-select"
                   defaultValue=""
@@ -175,20 +199,31 @@ export const HomeView: React.FC = () => {
                       void enterProvince(e.target.value);
                     }
                   }}
-                  aria-label="Choose any province"
+                  aria-label="Choose any province or division"
                 >
                   <option value="" disabled>
                     {uiLang === 'th'
-                      ? 'เลือกจาก 77 จังหวัด...'
-                      : 'All 77 Provinces...'}
+                      ? 'เลือกจาก 77 ไทย / 18 ลาว...'
+                      : 'Pick from 77 TH / 18 LA...'}
                   </option>
-                  {thailandData.provinces.map((p) => (
-                    <option key={p.code} value={p.code}>
-                      {uiLang === 'th'
-                        ? `${p.name.th} (${p.districtCount})`
-                        : `${p.name.en} (${p.districtCount})`}
-                    </option>
-                  ))}
+                  <optgroup label={t.thAdminSummary}>
+                    {thailandData.provinces.map((p) => (
+                      <option key={p.code} value={p.code}>
+                        {uiLang === 'th'
+                          ? `${p.name.th} (${p.districtCount})`
+                          : `${p.name.en} (${p.districtCount})`}
+                      </option>
+                    ))}
+                  </optgroup>
+                  <optgroup label={t.laAdminSummary}>
+                    {laosData.provinces.map((p) => (
+                      <option key={p.code} value={p.code}>
+                        {uiLang === 'th'
+                          ? `${p.name.th} (${p.districtCount})`
+                          : `${p.name.en} (${p.districtCount})`}
+                      </option>
+                    ))}
+                  </optgroup>
                 </select>
               </div>
             </div>
@@ -196,18 +231,10 @@ export const HomeView: React.FC = () => {
         </div>
 
         <div className="home-footer">
-          <div className="rivers-chip">
-            <Waves size={15} className="accent-cyan-icon" />
-            <span>{t.riversLineupLabel}</span>
-          </div>
-          <button
-            type="button"
-            className="btn-forge-primary"
-            onClick={() => setShowHome(false)}
-          >
-            <span>{t.enterStudioBtn}</span>
-            <ArrowRight size={16} />
-          </button>
+          <span className="home-stat-line">
+            {t.countryThailand}: <strong>{t.thAdminSummary}</strong> ·{' '}
+            {t.countryLaos}: <strong>{t.laAdminSummary}</strong>
+          </span>
         </div>
       </div>
     </div>

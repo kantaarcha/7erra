@@ -1,10 +1,10 @@
+export type CountryCode = 'TH' | 'LA';
 export type Language = 'th' | 'en';
 export type AnswerLanguage = 'th' | 'en' | 'both';
 export type AppTheme = 'dark' | 'light';
-export type FontChoice = 'google-sans' | 'cmprasanmit';
 export type StudyMode = 'explore' | 'locate' | 'recall';
 export type MapScope = 'provinces' | 'districts' | 'subdistricts';
-export type RegionFilter = 'all' | '1' | '2' | '3' | '4' | '5' | '6';
+export type RegionFilter = 'all' | '1' | '2' | '3' | '4' | '5' | '6' | 'north' | 'central' | 'south';
 export type DistrictFilter = 'all' | 'inner' | 'outer';
 
 export interface LocalizedText {
@@ -23,13 +23,6 @@ export interface RegionInfo {
   provinceCodes: string[];
 }
 
-export interface RiverItem {
-  id: string;
-  name: LocalizedText;
-  region: string;
-  coordinates: [number, number][];
-}
-
 export interface ProvinceItem {
   id: string;
   code: string;
@@ -41,6 +34,8 @@ export interface ProvinceItem {
   districtType: LocalizedText;
   subdistrictType: LocalizedText;
   name: LocalizedText;
+  motto?: string | LocalizedText;
+  isSpecialAdmin?: boolean;
   aliases: string[];
   centroid: [number, number];
   areaSqKm: number;
@@ -60,7 +55,21 @@ export interface ThailandProvincesDataset {
   };
   regions: RegionInfo[];
   provinces: ProvinceItem[];
-  rivers: RiverItem[];
+}
+
+export interface LaosDataset {
+  meta: {
+    countryCode: string;
+    name: LocalizedText;
+    version: string;
+    provinceCount: number;
+    districtCount: number;
+    regionCount: number;
+    attribution: string;
+  };
+  regions: RegionInfo[];
+  provinces: ProvinceItem[];
+  districts: DistrictItem[];
 }
 
 export interface DistrictItem {
@@ -119,6 +128,8 @@ export interface ProvinceDataset {
     regionCode: string;
     regionName: LocalizedText;
     name: LocalizedText;
+    motto?: string | LocalizedText;
+    isSpecialAdmin?: boolean;
     districtType: LocalizedText;
     subdistrictType: LocalizedText;
     version: string;
@@ -133,10 +144,9 @@ export interface ProvinceDataset {
 }
 
 export interface ModeProgressRecord {
-  explored: string[];
   locateDone: string[];
   recallDone: string[];
 }
 
-export type ScopeProgressKey = string; // e.g. 'th-provinces', 'th-central-districts', 'th-10-districts', 'th-10-subdistricts'
+export type ScopeProgressKey = string; // e.g. 'th-provinces', 'la-provinces', 'th-central-districts', 'th-10-districts'
 export type SeparateProgressMap = Record<ScopeProgressKey, ModeProgressRecord>;

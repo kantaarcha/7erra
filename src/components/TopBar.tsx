@@ -1,7 +1,6 @@
 import React from 'react';
 import {
   BarChart3,
-  Home,
   Info,
   Layers,
   Moon,
@@ -15,21 +14,20 @@ import logoImg from '../assets/logo.png';
 
 export const TopBar: React.FC = () => {
   const {
+    country,
     username,
     uiLang,
     theme,
     fontScale,
     scope,
-    regionFilter,
     focusedProvinceCode,
     activeProvince,
     setShowHome,
+    setCountry,
     setUiLang,
     toggleTheme,
     increaseFontScale,
     decreaseFontScale,
-    enterThailandOverview,
-    enterCentralDistricts,
     setScope,
     setAboutOpen,
     setProgressOpen,
@@ -38,22 +36,26 @@ export const TopBar: React.FC = () => {
 
   const t = translations[uiLang];
 
-  const contextLabel = focusedProvinceCode && activeProvince
-    ? activeProvince.meta.name[uiLang]
-    : scope === 'districts' || regionFilter === '2'
-      ? t.centralTitle
-      : t.thailandTitle;
+  const contextLabel =
+    focusedProvinceCode && activeProvince
+      ? activeProvince.meta.name[uiLang]
+      : country === 'LA'
+        ? `${t.countryLaos} · ${t.laAdminSummary}`
+        : scope === 'districts'
+          ? t.centralTitle
+          : `${t.countryThailand} · ${t.thAdminSummary}`;
 
   return (
     <header className="topbar">
       <div className="topbar-left">
+        {/* Top-left 7erra brand icon / title opens Home (no standalone Home icon) */}
         <button
           type="button"
           className="brand-button"
           onClick={() => setShowHome(true)}
-          title={t.homeBtn}
+          title={t.homeTitle}
         >
-          <img src={logoImg} alt="Terraguessr Logo" className="brand-logo" />
+          <img src={logoImg} alt="7erra Logo" className="brand-logo" />
           <div className="brand-text">
             <div className="brand-title-row">
               <h1 className="brand-title">{t.brandName}</h1>
@@ -63,32 +65,27 @@ export const TopBar: React.FC = () => {
           </div>
         </button>
 
-        {/* Quick Context Switcher: Thailand (77) | Central (22) */}
-        <div className="province-switch" role="group" aria-label="Region Context">
+        {/* Country Switcher: Thailand (76+1) | Laos (18) */}
+        <div className="province-switch" role="group" aria-label="Country Context">
           <button
             type="button"
-            className={`prov-btn ${scope === 'provinces' && regionFilter === 'all' ? 'active' : ''}`}
-            onClick={() => enterThailandOverview('all')}
+            className={`prov-btn ${country === 'TH' ? 'active' : ''}`}
+            onClick={() => setCountry('TH', 'all')}
           >
-            {uiLang === 'th' ? 'ไทย 77 จ.' : 'Thailand 77'}
+            {uiLang === 'th' ? 'ไทย' : 'TH'}
           </button>
           <button
             type="button"
-            className={`prov-btn ${
-              (scope === 'provinces' && regionFilter === '2') ||
-              (scope === 'districts' && !focusedProvinceCode)
-                ? 'active'
-                : ''
-            }`}
-            onClick={() => enterCentralDistricts()}
+            className={`prov-btn ${country === 'LA' ? 'active' : ''}`}
+            onClick={() => setCountry('LA', 'all')}
           >
-            {uiLang === 'th' ? 'ภาคกลาง' : 'Central'}
+            {uiLang === 'th' ? 'ลาว' : 'LA'}
           </button>
         </div>
       </div>
 
       <div className="topbar-right">
-        {/* 3-Level Scope Switcher */}
+        {/* Scope Switcher */}
         <div className="scope-switch" role="group" aria-label="Map Scope">
           <button
             type="button"
@@ -105,13 +102,15 @@ export const TopBar: React.FC = () => {
           >
             <span>{t.scopeDistricts}</span>
           </button>
-          <button
-            type="button"
-            className={`scope-btn ${scope === 'subdistricts' ? 'active' : ''}`}
-            onClick={() => void setScope('subdistricts')}
-          >
-            <span>{t.scopeSubdistricts}</span>
-          </button>
+          {country === 'TH' && (
+            <button
+              type="button"
+              className={`scope-btn ${scope === 'subdistricts' ? 'active' : ''}`}
+              onClick={() => void setScope('subdistricts')}
+            >
+              <span>{t.scopeSubdistricts}</span>
+            </button>
+          )}
         </div>
 
         {/* User badge on desktop */}
@@ -119,10 +118,10 @@ export const TopBar: React.FC = () => {
           type="button"
           className="user-pill-btn"
           onClick={() => setShowHome(true)}
-          title={t.homeBtn}
+          title={t.homeTitle}
         >
           <User size={13} className="accent-teal-icon" />
-          <span>{username.trim() || 'Geonerd'}</span>
+          <span>{username.trim() || 'คุณภูมิศาสตร์'}</span>
         </button>
 
         {/* Text Scale A- / A+ */}
@@ -131,7 +130,7 @@ export const TopBar: React.FC = () => {
             type="button"
             className="scale-btn"
             onClick={decreaseFontScale}
-            disabled={fontScale <= 0.85}
+            disabled={fontScale <= 0.88}
             title={t.textSmaller}
             aria-label={t.textSmaller}
           >
@@ -141,7 +140,7 @@ export const TopBar: React.FC = () => {
             type="button"
             className="scale-btn"
             onClick={increaseFontScale}
-            disabled={fontScale >= 1.25}
+            disabled={fontScale >= 1.22}
             title={t.textLarger}
             aria-label={t.textLarger}
           >
@@ -165,16 +164,6 @@ export const TopBar: React.FC = () => {
             EN
           </button>
         </div>
-
-        <button
-          type="button"
-          className="icon-btn home-nav-btn"
-          onClick={() => setShowHome(true)}
-          title={t.homeBtn}
-          aria-label={t.homeBtn}
-        >
-          <Home size={15} />
-        </button>
 
         <button
           type="button"

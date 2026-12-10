@@ -10,10 +10,11 @@ export const ProgressModal: React.FC = () => {
     progressOpen,
     progress,
     thailandData,
+    laosData,
     setProgressOpen,
     resetAllProgress,
     enterThailandOverview,
-    enterCentralDistricts,
+    enterLaosOverview,
     enterProvince,
   } = useTerraStore();
 
@@ -21,13 +22,13 @@ export const ProgressModal: React.FC = () => {
   const t = translations[uiLang];
 
   const getRec = (key: string) =>
-    progress[key] ?? { explored: [], locateDone: [], recallDone: [] };
+    progress[key] ?? { locateDone: [], recallDone: [] };
 
   const renderBarRow = (
     label: string,
     done: number,
     total: number,
-    tone: 'teal' | 'amber' | 'emerald',
+    tone: 'amber' | 'emerald',
   ) => (
     <div className="prog-row">
       <div className="prog-row-head">
@@ -45,16 +46,20 @@ export const ProgressModal: React.FC = () => {
     </div>
   );
 
-  // Featured scopes + any province with recorded progress
-  const practicedProvCodes = new Set<string>(['10', '11']);
+  const practicedThCodes = new Set<string>(['10', '11']);
+  const practicedLaCodes = new Set<string>();
   for (const key of Object.keys(progress)) {
-    const m = /^th-(\d{2})-(districts|subdistricts)$/.exec(key);
-    if (m) practicedProvCodes.add(m[1]);
+    const mTh = /^th-(\d{2})-(districts|subdistricts)$/.exec(key);
+    if (mTh) practicedThCodes.add(mTh[1]);
+    const mLa = /^la-(LA-[A-Z]{2})-districts$/.exec(key);
+    if (mLa) practicedLaCodes.add(mLa[1]);
   }
 
   const thProg = getRec('th-provinces');
   const centralProvProg = getRec('th-region-2-provinces');
   const centralDistProg = getRec('th-central-districts');
+  const laProg = getRec('la-provinces');
+  const laDistProg = getRec('la-districts');
 
   return (
     <div
@@ -71,7 +76,7 @@ export const ProgressModal: React.FC = () => {
             <div>
               <h2 id="progress-modal-title">{t.progressTitle}</h2>
               <span className="patch-tag-italic">
-                {username.trim() || 'Geonerd'} · {t.brandName}
+                {username.trim() || 'คุณภูมิศาสตร์'} · {t.brandName}
               </span>
             </div>
           </div>
@@ -86,8 +91,10 @@ export const ProgressModal: React.FC = () => {
         </div>
 
         <div className="modal-body">
-          {/* National & Regional Progress */}
-          <div className="prog-province-card">
+          <p className="modal-note">{t.progressNoteQuizOnly}</p>
+
+          {/* Thailand Overview Progress */}
+          <div className="prog-section">
             <div className="prog-province-head">
               <button
                 type="button"
@@ -97,51 +104,81 @@ export const ProgressModal: React.FC = () => {
                   setProgressOpen(false);
                 }}
               >
-                <strong>{t.thailandTitle} &amp; {t.centralTitle}</strong>
-                <span className="prog-prov-sub">77 Provinces · 6 Regions</span>
+                <strong>{t.thailandTitle}</strong>
+                <span className="prog-prov-sub">{t.thAdminSummary}</span>
               </button>
             </div>
 
             <div className="prog-level-grid">
-              <div className="prog-level-block">
+              <div className="prog-level-flat">
                 <h4>
-                  {uiLang === 'th' ? '77 จังหวัดทั่วไทย' : '77 Provinces (All)'}
+                  {uiLang === 'th'
+                    ? 'ทั้งประเทศ (76 + 1)'
+                    : 'National (76 + 1)'}
                 </h4>
-                {renderBarRow(t.progressExploreLabel, thProg.explored.length, 77, 'teal')}
                 {renderBarRow(t.progressLocateLabel, thProg.locateDone.length, 77, 'amber')}
                 {renderBarRow(t.progressRecallLabel, thProg.recallDone.length, 77, 'emerald')}
               </div>
 
-              <div className="prog-level-block">
+              <div className="prog-level-flat">
                 <h4>
                   {uiLang === 'th' ? 'ภาคกลาง (22 จังหวัด)' : 'Central (22 Provinces)'}
                 </h4>
-                {renderBarRow(t.progressExploreLabel, centralProvProg.explored.length, 22, 'teal')}
                 {renderBarRow(t.progressLocateLabel, centralProvProg.locateDone.length, 22, 'amber')}
                 {renderBarRow(t.progressRecallLabel, centralProvProg.recallDone.length, 22, 'emerald')}
               </div>
             </div>
 
-            <div className="prog-level-block">
+            <div className="prog-level-flat">
               <h4>
                 {uiLang === 'th'
-                  ? 'อำเภอ/เขตทั้งหมดในภาคกลาง (232)'
+                  ? 'อำเภอ / เขตทั้งหมดในภาคกลาง (232)'
                   : 'All Central Districts (232)'}
               </h4>
-              {renderBarRow(t.progressExploreLabel, centralDistProg.explored.length, 232, 'teal')}
               {renderBarRow(t.progressLocateLabel, centralDistProg.locateDone.length, 232, 'amber')}
               {renderBarRow(t.progressRecallLabel, centralDistProg.recallDone.length, 232, 'emerald')}
             </div>
           </div>
 
+          {/* Laos Overview Progress */}
+          <div className="prog-section">
+            <div className="prog-province-head">
+              <button
+                type="button"
+                className="prog-prov-title-btn"
+                onClick={() => {
+                  enterLaosOverview('all');
+                  setProgressOpen(false);
+                }}
+              >
+                <strong>{t.laosTitle}</strong>
+                <span className="prog-prov-sub">{t.laAdminSummary} · 148 {t.districtsCountLabel}</span>
+              </button>
+            </div>
+
+            <div className="prog-level-grid">
+              <div className="prog-level-flat">
+                <h4>{uiLang === 'th' ? 'แขวง / นครหลวง (18)' : 'Provinces (18)'}</h4>
+                {renderBarRow(t.progressLocateLabel, laProg.locateDone.length, 18, 'amber')}
+                {renderBarRow(t.progressRecallLabel, laProg.recallDone.length, 18, 'emerald')}
+              </div>
+
+              <div className="prog-level-flat">
+                <h4>{uiLang === 'th' ? 'เมืองทั้งหมด (148)' : 'All Districts (148)'}</h4>
+                {renderBarRow(t.progressLocateLabel, laDistProg.locateDone.length, 148, 'amber')}
+                {renderBarRow(t.progressRecallLabel, laDistProg.recallDone.length, 148, 'emerald')}
+              </div>
+            </div>
+          </div>
+
           {/* Per-Province Progress */}
-          {Array.from(practicedProvCodes).map((pcode) => {
+          {Array.from(practicedThCodes).map((pcode) => {
             const prov = thailandData.provinces.find((p) => p.code === pcode);
             if (!prov) return null;
             const dProg = getRec(`th-${pcode}-districts`);
             const sProg = getRec(`th-${pcode}-subdistricts`);
             return (
-              <div key={pcode} className="prog-province-card">
+              <div key={pcode} className="prog-section">
                 <div className="prog-province-head">
                   <button
                     type="button"
@@ -156,36 +193,57 @@ export const ProgressModal: React.FC = () => {
                       {uiLang === 'th' ? prov.name.en : prov.name.th}
                     </span>
                   </button>
-                  <button
-                    type="button"
-                    className="prog-reset-btn"
-                    onClick={() => {
-                      enterCentralDistricts();
-                      setProgressOpen(false);
-                    }}
-                  >
-                    {t.centralTitle}
-                  </button>
                 </div>
 
                 <div className="prog-level-grid">
-                  <div className="prog-level-block">
+                  <div className="prog-level-flat">
                     <h4>
                       {prov.districtCount} {prov.districtType[uiLang]}
                     </h4>
-                    {renderBarRow(t.progressExploreLabel, dProg.explored.length, prov.districtCount, 'teal')}
                     {renderBarRow(t.progressLocateLabel, dProg.locateDone.length, prov.districtCount, 'amber')}
                     {renderBarRow(t.progressRecallLabel, dProg.recallDone.length, prov.districtCount, 'emerald')}
                   </div>
 
-                  <div className="prog-level-block">
+                  <div className="prog-level-flat">
                     <h4>
                       {prov.subdistrictCount} {prov.subdistrictType[uiLang]}
                     </h4>
-                    {renderBarRow(t.progressExploreLabel, sProg.explored.length, prov.subdistrictCount, 'teal')}
                     {renderBarRow(t.progressLocateLabel, sProg.locateDone.length, prov.subdistrictCount, 'amber')}
                     {renderBarRow(t.progressRecallLabel, sProg.recallDone.length, prov.subdistrictCount, 'emerald')}
                   </div>
+                </div>
+              </div>
+            );
+          })}
+
+          {Array.from(practicedLaCodes).map((pcode) => {
+            const prov = laosData.provinces.find((p) => p.code === pcode);
+            if (!prov) return null;
+            const dProg = getRec(`la-${pcode}-districts`);
+            return (
+              <div key={pcode} className="prog-section">
+                <div className="prog-province-head">
+                  <button
+                    type="button"
+                    className="prog-prov-title-btn"
+                    onClick={() => {
+                      void enterProvince(pcode);
+                      setProgressOpen(false);
+                    }}
+                  >
+                    <strong>{prov.name[uiLang]}</strong>
+                    <span className="prog-prov-sub">
+                      {uiLang === 'th' ? prov.name.en : prov.name.th}
+                    </span>
+                  </button>
+                </div>
+
+                <div className="prog-level-flat">
+                  <h4>
+                    {prov.districtCount} {prov.districtType[uiLang]}
+                  </h4>
+                  {renderBarRow(t.progressLocateLabel, dProg.locateDone.length, prov.districtCount, 'amber')}
+                  {renderBarRow(t.progressRecallLabel, dProg.recallDone.length, prov.districtCount, 'emerald')}
                 </div>
               </div>
             );
@@ -201,6 +259,7 @@ export const ProgressModal: React.FC = () => {
             <RotateCcw size={13} />
             <span>{t.progressResetAll}</span>
           </button>
+
           <button
             type="button"
             className="btn-forge-primary"
