@@ -1,5 +1,5 @@
 import React from 'react';
-import { RotateCcw, Settings, X } from 'lucide-react';
+import { HelpCircle, RotateCcw, Settings, X } from 'lucide-react';
 import { useTerraStore } from '../store/useTerraStore';
 import { translations } from '../i18n/translations';
 
@@ -12,8 +12,10 @@ export const SettingsModal: React.FC = () => {
     username,
     autoFollow,
     strictSpelling,
+    showCities,
     settingsOpen,
     setSettingsOpen,
+    openTutorialFromSettings,
     setUsername,
     increaseFontScale,
     decreaseFontScale,
@@ -22,6 +24,7 @@ export const SettingsModal: React.FC = () => {
     toggleTheme,
     setAutoFollow,
     setStrictSpelling,
+    setShowCities,
     resetAllProgress,
   } = useTerraStore();
 
@@ -58,6 +61,22 @@ export const SettingsModal: React.FC = () => {
         </div>
 
         <div className="modal-body">
+          {/* Open Tutorial Button Row */}
+          <div className="setting-row">
+            <div className="setting-info">
+              <strong>{t.settingTutorialLabel}</strong>
+              <span>{t.settingTutorialDesc}</span>
+            </div>
+            <button
+              type="button"
+              className="btn-forge-primary compact-setting-btn"
+              onClick={openTutorialFromSettings}
+            >
+              <HelpCircle size={14} />
+              <span>{t.openTutorialBtn}</span>
+            </button>
+          </div>
+
           {/* Username */}
           <div className="setting-row">
             <div className="setting-info">
@@ -72,6 +91,19 @@ export const SettingsModal: React.FC = () => {
               className="setting-text-input"
             />
           </div>
+
+          {/* Show Major Cities Toggle */}
+          <label className="setting-toggle-row">
+            <div className="setting-info">
+              <strong>{t.settingCitiesLabel}</strong>
+              <span>{t.settingCitiesDesc}</span>
+            </div>
+            <input
+              type="checkbox"
+              checked={showCities}
+              onChange={(e) => setShowCities(e.target.checked)}
+            />
+          </label>
 
           {/* Font Info */}
           <div className="setting-row">

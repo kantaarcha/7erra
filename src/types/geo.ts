@@ -1,10 +1,10 @@
-export type CountryCode = 'TH' | 'LA';
+export type CountryCode = 'TH' | 'LA' | 'US' | 'JP';
 export type Language = 'th' | 'en';
 export type AnswerLanguage = 'th' | 'en' | 'both';
 export type AppTheme = 'dark' | 'light';
 export type StudyMode = 'explore' | 'locate' | 'recall';
 export type MapScope = 'provinces' | 'districts' | 'subdistricts';
-export type RegionFilter = 'all' | '1' | '2' | '3' | '4' | '5' | '6';
+export type RegionFilter = 'all' | '1' | '2' | '3' | '4' | '5' | '6' | '7' | '8';
 
 export interface LocalizedText {
   th: string;
@@ -20,6 +20,15 @@ export interface RegionInfo {
   code: string;
   name: LocalizedText;
   provinceCodes: string[];
+}
+
+export interface CityItem {
+  id: string;
+  countryCode: CountryCode;
+  parentCode: string;
+  name: LocalizedText;
+  lonLat: [number, number];
+  isCapital?: boolean;
 }
 
 export interface ProvinceItem {
@@ -54,6 +63,7 @@ export interface ThailandProvincesDataset {
   };
   regions: RegionInfo[];
   provinces: ProvinceItem[];
+  cities: CityItem[];
 }
 
 export interface LaosDataset {
@@ -68,6 +78,21 @@ export interface LaosDataset {
   regions: RegionInfo[];
   provinces: ProvinceItem[];
   districts: DistrictItem[];
+  cities: CityItem[];
+}
+
+export interface CountryAdm1Dataset {
+  meta: {
+    countryCode: CountryCode;
+    name: LocalizedText;
+    version: string;
+    provinceCount: number;
+    regionCount: number;
+    attribution: string;
+  };
+  regions: RegionInfo[];
+  provinces: ProvinceItem[];
+  cities: CityItem[];
 }
 
 export interface DistrictItem {

@@ -5,16 +5,24 @@ import { Canvas, useFrame, useThree, type ThreeEvent } from '@react-three/fiber'
 import { Html, OrbitControls } from '@react-three/drei';
 import type { OrbitControls as OrbitControlsImpl } from 'three-stdlib';
 import {
+  getActiveCityList,
   getActiveDistrictList,
   getActiveProvinceList,
   getActiveSubdistrictList,
   useTerraStore,
 } from '../store/useTerraStore';
 import { buildExtrudedGeo, projectToWorld } from '../utils/geoTo3d';
-import type { GeoPolygonGeometry, ProvinceItem, RegionFilter } from '../types/geo';
+import type {
+  CityItem,
+  CountryCode,
+  GeoPolygonGeometry,
+  ProvinceItem,
+  RegionFilter,
+} from '../types/geo';
 
 interface BlockVisualProps {
   id: string;
+  country?: CountryCode;
   geometry: GeoPolygonGeometry;
   centroid: [number, number];
   targetHeight: number;
@@ -33,6 +41,7 @@ interface BlockVisualProps {
 const MapBlock: React.FC<BlockVisualProps> = React.memo(
   ({
     id,
+    country = 'TH',
     geometry,
     centroid,
     targetHeight,
@@ -53,8 +62,8 @@ const MapBlock: React.FC<BlockVisualProps> = React.memo(
     const currentHeight = useRef(targetHeight * 0.7);
 
     const { extrudeGeometry, borderGeometry } = useMemo(
-      () => buildExtrudedGeo(geometry),
-      [geometry],
+      () => buildExtrudedGeo(geometry, country),
+      [geometry, country],
     );
 
     useEffect(() => {
@@ -112,8 +121,8 @@ const MapBlock: React.FC<BlockVisualProps> = React.memo(
     };
 
     const labelWorldPos = useMemo(
-      () => projectToWorld(centroid[0], centroid[1], targetHeight * 1.18),
-      [centroid, targetHeight],
+      () => projectToWorld(centroid[0], centroid[1], targetHeight * 1.18, country),
+      [centroid, targetHeight, country],
     );
 
     return (
@@ -383,6 +392,7 @@ interface NeighborCountryLayerProps {
 const NeighborCountryLayer: React.FC<NeighborCountryLayerProps> = React.memo(
   ({
     provinces,
+    countryCode,
     label,
     anchorLonLat,
     unitH,
@@ -397,7 +407,10 @@ const NeighborCountryLayer: React.FC<NeighborCountryLayerProps> = React.memo(
       const meshes: THREE.BufferGeometry[] = [];
       const borders: THREE.BufferGeometry[] = [];
       for (const p of provinces) {
-        const { extrudeGeometry, borderGeometry } = buildExtrudedGeo(p.geometry);
+        const { extrudeGeometry, borderGeometry } = buildExtrudedGeo(
+          p.geometry,
+          countryCode,
+        );
         meshes.push(extrudeGeometry);
         borders.push(borderGeometry);
       }
@@ -406,7 +419,7 @@ const NeighborCountryLayer: React.FC<NeighborCountryLayerProps> = React.memo(
       for (const g of meshes) g.dispose();
       for (const g of borders) g.dispose();
       return { mergedMeshGeo: m, mergedBorderGeo: b };
-    }, [provinces]);
+    }, [provinces, countryCode]);
 
     useEffect(() => {
       return () => {
@@ -417,8 +430,8 @@ const NeighborCountryLayer: React.FC<NeighborCountryLayerProps> = React.memo(
 
     const h = unitH * (isHovered ? 0.95 : 0.62);
     const labelPos = useMemo(
-      () => projectToWorld(anchorLonLat[0], anchorLonLat[1], h + unitH * 1.1),
-      [anchorLonLat, h, unitH],
+      () => projectToWorld(anchorLonLat[0], anchorLonLat[1], h + unitH * 1.1, countryCode),
+      [anchorLonLat, h, unitH, countryCode],
     );
 
     if (!mergedMeshGeo || !mergedBorderGeo) return null;
@@ -483,10 +496,16 @@ const NeighborCountryLayer: React.FC<NeighborCountryLayerProps> = React.memo(
           </lineSegments>
         </group>
 
-        <Html position={labelPos} center zIndexRange={[12, 0]}>
+        <Html
+          position={labelPos}
+          center
+          zIndexRange={[6, 0]}
+          style={{ pointerEvents: 'none' }}
+        >
           <button
             type="button"
             className={`neighbor-country-pill ${theme} ${isHovered ? 'hovered' : ''}`}
+            style={{ pointerEvents: 'auto' }}
             onMouseEnter={() => onHover(true)}
             onMouseLeave={() => onHover(false)}
             onClick={onActivate}
@@ -500,6 +519,158 @@ const NeighborCountryLayer: React.FC<NeighborCountryLayerProps> = React.memo(
 );
 
 NeighborCountryLayer.displayName = 'NeighborCountryLayer';
+
+interface CityMarkersLayerProps {
+  cities: CityItem[];
+  country: CountryCode;
+  unitH: number;
+  theme: 'dark' | 'light';
+  uiLang: 'th' | 'en';
+  mode: 'explore' | 'locate' | 'recall';
+  showLabels: boolean;
+  selectedParentId: string | null;
+  hoveredCityId: string | null;
+  onHoverCity: (id: string | null) => void;
+  onSelectCityParent: (parentCode: string) => void;
+}
+
+const CityMarkersLayer: React.FC<CityMarkersLayerProps> = React.memo(
+  ({
+    cities,
+    country,
+    unitH,
+    theme,
+    uiLang,
+    mode,
+    showLabels,
+    selectedParentId,
+    hoveredCityId,
+    onHoverCity,
+    onSelectCityParent,
+  }) => {
+    const downPos = useRef<[number, number] | null>(null);
+
+    const sphereGeo = useMemo(() => new THREE.SphereGeometry(1, 14, 14), []);
+    const stemGeo = useMemo(() => new THREE.CylinderGeometry(0.18, 0.18, 1, 8), []);
+
+    useEffect(() => {
+      return () => {
+        sphereGeo.dispose();
+        stemGeo.dispose();
+      };
+    }, [sphereGeo, stemGeo]);
+
+    if (cities.length === 0) return null;
+
+    return (
+      <group>
+        {cities.map((city) => {
+          const isHovered = hoveredCityId === city.id;
+          const isParentSelected = selectedParentId === city.parentCode;
+          const active = isHovered || (mode === 'explore' && isParentSelected);
+          const pinRadius = unitH * (city.isCapital ? 0.52 : 0.36) * (isHovered ? 1.25 : 1);
+          const stemHeight = unitH * (active ? 1.35 : 0.95);
+          const baseHeight = unitH * 1.35;
+          const dotHeight = baseHeight + stemHeight;
+          const dotPos = projectToWorld(city.lonLat[0], city.lonLat[1], dotHeight, country);
+          const stemPos = projectToWorld(
+            city.lonLat[0],
+            city.lonLat[1],
+            baseHeight + stemHeight * 0.5,
+            country,
+          );
+          const labelPos = projectToWorld(
+            city.lonLat[0],
+            city.lonLat[1],
+            dotHeight + pinRadius * 1.9,
+            country,
+          );
+
+          const pinColor = active
+            ? '#F97316'
+            : city.isCapital
+              ? '#FBBF24'
+              : '#38BDF8';
+          const stemColor = active
+            ? '#FB923C'
+            : theme === 'dark'
+              ? '#94A3B8'
+              : '#475569';
+
+          const displayLabel =
+            mode === 'explore' && (isHovered || isParentSelected || showLabels);
+
+          return (
+            <group key={city.id}>
+              <mesh
+                geometry={stemGeo}
+                position={stemPos}
+                scale={[pinRadius, stemHeight, pinRadius]}
+              >
+                <meshStandardMaterial color={stemColor} roughness={0.6} />
+              </mesh>
+              <mesh
+                geometry={sphereGeo}
+                position={dotPos}
+                scale={[pinRadius, pinRadius, pinRadius]}
+                onPointerDown={(e) => {
+                  e.stopPropagation();
+                  downPos.current = [e.clientX, e.clientY];
+                }}
+                onClick={(e) => {
+                  e.stopPropagation();
+                  if (e.button !== 0) return;
+                  if (downPos.current) {
+                    const dist = Math.hypot(
+                      e.clientX - downPos.current[0],
+                      e.clientY - downPos.current[1],
+                    );
+                    if (dist > 7) return;
+                  }
+                  onSelectCityParent(city.parentCode);
+                }}
+                onPointerOver={(e) => {
+                  e.stopPropagation();
+                  document.body.style.cursor = 'pointer';
+                  onHoverCity(city.id);
+                }}
+                onPointerOut={(e) => {
+                  e.stopPropagation();
+                  document.body.style.cursor = 'auto';
+                  onHoverCity(null);
+                }}
+              >
+                <meshStandardMaterial
+                  color={pinColor}
+                  emissive={pinColor}
+                  emissiveIntensity={active ? 0.45 : city.isCapital ? 0.28 : 0.16}
+                  roughness={0.32}
+                  metalness={0.15}
+                />
+              </mesh>
+
+              {displayLabel && (
+                <Html
+                  position={labelPos}
+                  center
+                  zIndexRange={[11, 0]}
+                  style={{ pointerEvents: 'none' }}
+                >
+                  <div className={`city-3d-label ${theme} ${active ? 'active' : ''}`}>
+                    {city.isCapital && <span className="city-star">★</span>}
+                    <span>{uiLang === 'th' ? city.name.th : city.name.en}</span>
+                  </div>
+                </Html>
+              )}
+            </group>
+          );
+        })}
+      </group>
+    );
+  },
+);
+
+CityMarkersLayer.displayName = 'CityMarkersLayer';
 
 const CameraRig: React.FC = () => {
   const controlsRef = useRef<OrbitControlsImpl>(null);
@@ -588,9 +759,14 @@ const SceneContent: React.FC = () => {
   const allDistrictsData = useTerraStore((s) => s.allDistrictsData);
   const allSubdistrictsData = useTerraStore((s) => s.allSubdistrictsData);
   const laosData = useTerraStore((s) => s.laosData);
+  const usaData = useTerraStore((s) => s.usaData);
+  const japanData = useTerraStore((s) => s.japanData);
   const activeProvince = useTerraStore((s) => s.activeProvince);
   const theme = useTerraStore((s) => s.theme);
   const uiLang = useTerraStore((s) => s.uiLang);
+  const showCities = useTerraStore((s) => s.showCities);
+  const hoveredCityId = useTerraStore((s) => s.hoveredCityId);
+  const setHoveredCityId = useTerraStore((s) => s.setHoveredCityId);
   const mode = useTerraStore((s) => s.mode);
   const scope = useTerraStore((s) => s.scope);
   const regionFilter = useTerraStore((s) => s.regionFilter);
@@ -618,6 +794,7 @@ const SceneContent: React.FC = () => {
   const submitLocateClick = useTerraStore((s) => s.submitLocateClick);
   const getCurrentProgressKey = useTerraStore((s) => s.getCurrentProgressKey);
 
+  const effectiveScope = country === 'US' || country === 'JP' ? 'provinces' : scope;
   const unitH = Math.max(0.035, cameraPreset.span * 0.022);
 
   const subdistrictMap = useMemo(() => {
@@ -641,7 +818,9 @@ const SceneContent: React.FC = () => {
 
   const hintMatchId = useMemo(() => {
     if (!locateHintActive || !currentTargetCode) return null;
-    if (scope === 'provinces' || scope === 'districts') return currentTargetCode;
+    if (effectiveScope === 'provinces' || effectiveScope === 'districts') {
+      return currentTargetCode;
+    }
     if (focusedProvinceCode && activeProvince) {
       const sub = activeProvince.subdistricts.find(
         (s) => s.code === currentTargetCode,
@@ -658,7 +837,7 @@ const SceneContent: React.FC = () => {
   }, [
     locateHintActive,
     currentTargetCode,
-    scope,
+    effectiveScope,
     focusedProvinceCode,
     activeProvince,
     allSubdistrictsData,
@@ -683,6 +862,14 @@ const SceneContent: React.FC = () => {
     }
   };
 
+  const handleSelectCityParent = (parentCode: string) => {
+    if (mode === 'locate') {
+      submitLocateClick(parentCode);
+    } else if (mode === 'explore') {
+      setSelectedId(parentCode === selectedId ? null : parentCode);
+    }
+  };
+
   const palette = useMemo(
     () =>
       theme === 'dark'
@@ -694,6 +881,8 @@ const SceneContent: React.FC = () => {
               '4': '#1E344D',
               '5': '#223647',
               '6': '#184454',
+              '7': '#1B404C',
+              '8': '#1D354F',
             } as Record<string, string>,
             dim: '#121E2A',
             baseA: '#1E3A4C',
@@ -716,6 +905,8 @@ const SceneContent: React.FC = () => {
               '4': '#C4D5E6',
               '5': '#CBD5E1',
               '6': '#B2D5E0',
+              '7': '#B7E0D8',
+              '8': '#C9D2E8',
             } as Record<string, string>,
             dim: '#D5DEE8',
             baseA: '#CBD5E1',
@@ -734,9 +925,50 @@ const SceneContent: React.FC = () => {
   );
 
   const provinceList = useMemo(
-    () => getActiveProvinceList({ country, thailandData, laosData }),
-    [country, thailandData, laosData],
+    () =>
+      getActiveProvinceList({
+        country,
+        thailandData,
+        laosData,
+        usaData,
+        japanData,
+      }),
+    [country, thailandData, laosData, usaData, japanData],
   );
+
+  const visibleCities = useMemo(() => {
+    if (!showCities || showHome) return [];
+    const raw = getActiveCityList({
+      country,
+      thailandData,
+      laosData,
+      usaData,
+      japanData,
+    });
+    if (focusedProvinceCode) {
+      return raw.filter((c) => c.parentCode === focusedProvinceCode);
+    }
+    if (regionFilter !== 'all') {
+      const allowedParents = new Set(
+        provinceList
+          .filter((p) => p.regionCode === regionFilter)
+          .map((p) => p.code),
+      );
+      return raw.filter((c) => allowedParents.has(c.parentCode));
+    }
+    return raw;
+  }, [
+    showCities,
+    showHome,
+    country,
+    thailandData,
+    laosData,
+    usaData,
+    japanData,
+    focusedProvinceCode,
+    regionFilter,
+    provinceList,
+  ]);
 
   // Full country district list (respecting regionFilter when not focused on 1 province)
   const districtList = useMemo(
@@ -897,7 +1129,7 @@ const SceneContent: React.FC = () => {
           label={
             uiLang === 'th' ? 'ประเทศลาว · ไปยังลาว →' : 'Laos · Go to Laos →'
           }
-          anchorLonLat={[104.2, 16.4]}
+          anchorLonLat={[105.7, 16.55]}
           unitH={unitH}
           theme={theme}
           isHovered={neighborHovered === 'LA'}
@@ -915,7 +1147,7 @@ const SceneContent: React.FC = () => {
               ? 'ประเทศไทย · ไปยังไทย →'
               : 'Thailand · Go to Thailand →'
           }
-          anchorLonLat={[101.2, 15.2]}
+          anchorLonLat={[100.6, 15.2]}
           unitH={unitH}
           theme={theme}
           isHovered={neighborHovered === 'TH'}
@@ -924,8 +1156,8 @@ const SceneContent: React.FC = () => {
         />
       )}
 
-      {/* LEVEL 1: PROVINCES (TH 76+1 OR LAOS 18) */}
-      {scope === 'provinces' &&
+      {/* LEVEL 1: PROVINCES / STATES / PREFECTURES */}
+      {effectiveScope === 'provinces' &&
         provinceList.map((prov, idx) => {
           const inFilter =
             regionFilter === 'all' || prov.regionCode === regionFilter;
@@ -990,6 +1222,7 @@ const SceneContent: React.FC = () => {
             <MapBlock
               key={prov.code}
               id={prov.code}
+              country={country}
               geometry={prov.geometry}
               centroid={prov.centroid}
               targetHeight={inFilter ? targetHeight : unitH * 0.45}
@@ -1355,6 +1588,23 @@ const SceneContent: React.FC = () => {
             />
           );
         })}
+
+      {/* MAJOR CITIES 3D DOT MARKERS (TH, LA, US, JP) */}
+      {visibleCities.length > 0 && (
+        <CityMarkersLayer
+          cities={visibleCities}
+          country={country}
+          unitH={unitH}
+          theme={theme}
+          uiLang={uiLang}
+          mode={mode}
+          showLabels={showLabels}
+          selectedParentId={selectedId}
+          hoveredCityId={hoveredCityId}
+          onHoverCity={setHoveredCityId}
+          onSelectCityParent={handleSelectCityParent}
+        />
+      )}
 
       <CameraRig />
     </>

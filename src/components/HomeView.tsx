@@ -28,6 +28,8 @@ export const HomeView: React.FC = () => {
     enterThailandOverview,
     enterAllDistricts,
     enterLaosOverview,
+    enterUsaOverview,
+    enterJapanOverview,
     enterProvince,
     setSettingsOpen,
     setProgressOpen,
@@ -162,21 +164,21 @@ export const HomeView: React.FC = () => {
           </div>
         </div>
 
-        {/* Launch Tracks */}
-        <div className="home-grid">
+        {/* Country Launch Grid */}
+        <div className="home-grid-2col">
           <button
             type="button"
             className="launch-card"
             onClick={() => enterThailandOverview('all')}
           >
             <div className="launch-icon teal">
-              <Globe size={20} />
+              <Globe size={18} />
             </div>
             <div className="launch-body">
               <h3>{t.launchThailandTitle}</h3>
               <p>{t.launchThailandDesc}</p>
             </div>
-            <ArrowRight size={16} className="launch-arrow" />
+            <ArrowRight size={15} className="launch-arrow" />
           </button>
 
           <button
@@ -185,13 +187,13 @@ export const HomeView: React.FC = () => {
             onClick={() => enterAllDistricts('all')}
           >
             <div className="launch-icon forge">
-              <Compass size={20} />
+              <Compass size={18} />
             </div>
             <div className="launch-body">
               <h3>{t.launchAllDistrictsTitle}</h3>
               <p>{t.launchAllDistrictsDesc}</p>
             </div>
-            <ArrowRight size={16} className="launch-arrow" />
+            <ArrowRight size={15} className="launch-arrow" />
           </button>
 
           <button
@@ -200,18 +202,48 @@ export const HomeView: React.FC = () => {
             onClick={() => enterLaosOverview('all')}
           >
             <div className="launch-icon cyan">
-              <Globe size={20} />
+              <Globe size={18} />
             </div>
             <div className="launch-body">
               <h3>{t.launchLaosTitle}</h3>
               <p>{t.launchLaosDesc}</p>
             </div>
-            <ArrowRight size={16} className="launch-arrow" />
+            <ArrowRight size={15} className="launch-arrow" />
           </button>
 
-          <div className="launch-card province-picker-card">
+          <button
+            type="button"
+            className="launch-card"
+            onClick={() => enterUsaOverview('all')}
+          >
             <div className="launch-icon emerald">
-              <MapPin size={20} />
+              <Globe size={18} />
+            </div>
+            <div className="launch-body">
+              <h3>{t.launchUsaTitle}</h3>
+              <p>{t.launchUsaDesc}</p>
+            </div>
+            <ArrowRight size={15} className="launch-arrow" />
+          </button>
+
+          <button
+            type="button"
+            className="launch-card full-span"
+            onClick={() => enterJapanOverview('all')}
+          >
+            <div className="launch-icon forge">
+              <Globe size={18} />
+            </div>
+            <div className="launch-body">
+              <h3>{t.launchJapanTitle}</h3>
+              <p>{t.launchJapanDesc}</p>
+            </div>
+            <ArrowRight size={15} className="launch-arrow" />
+          </button>
+
+          <div className="launch-card province-picker-card full-span">
+            <div className="launch-icon emerald">
+              <MapPin size={18} />
             </div>
             <div className="launch-body">
               <h3>{t.launchProvinceTitle}</h3>
@@ -282,8 +314,8 @@ export const HomeView: React.FC = () => {
 
         <div className="home-footer">
           <span className="home-stat-line">
-            {t.countryThailand}: <strong>{t.thAdminSummary}</strong> ·{' '}
-            {t.countryLaos}: <strong>{t.laAdminSummary}</strong>
+            {t.countryThailand} (77) · {t.countryLaos} (18) · {t.countryUsa} (50) ·{' '}
+            {t.countryJapan} (47)
           </span>
           <button
             type="button"

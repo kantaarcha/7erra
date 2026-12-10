@@ -23,6 +23,7 @@ export const TopBar: React.FC = () => {
     focusedProvinceCode,
     activeProvince,
     setShowHome,
+    setCountry,
     setUiLang,
     toggleTheme,
     increaseFontScale,
@@ -39,20 +40,24 @@ export const TopBar: React.FC = () => {
   const contextLabel =
     focusedProvinceCode && activeProvince
       ? activeProvince.meta.name[uiLang]
-      : country === 'LA'
-        ? scope === 'districts'
-          ? `${t.countryLaos} · 148 ${t.districtsCountLabel}`
-          : `${t.countryLaos} · ${t.laAdminSummary}`
-        : scope === 'districts'
-          ? t.allDistrictsTitle
-          : scope === 'subdistricts'
-            ? t.allSubdistrictsNationalTitle
-            : `${t.countryThailand} · ${t.thAdminSummary}`;
+      : country === 'US'
+        ? `${t.countryUsa} · ${t.usAdminSummary}`
+        : country === 'JP'
+          ? `${t.countryJapan} · ${t.jpAdminSummary}`
+          : country === 'LA'
+            ? scope === 'districts'
+              ? `${t.countryLaos} · 148 ${t.districtsCountLabel}`
+              : `${t.countryLaos} · ${t.laAdminSummary}`
+            : scope === 'districts'
+              ? t.allDistrictsTitle
+              : scope === 'subdistricts'
+                ? t.allSubdistrictsNationalTitle
+                : `${t.countryThailand} · ${t.thAdminSummary}`;
 
   return (
     <header className="topbar">
       <div className="topbar-left">
-        {/* Top-left 7erra brand icon / title opens Home (no standalone Home icon) */}
+        {/* Top-left 7erra brand icon / title opens Home */}
         <button
           type="button"
           className="brand-button"
@@ -76,34 +81,73 @@ export const TopBar: React.FC = () => {
             <p className="brand-subtitle">{contextLabel}</p>
           </div>
         </button>
+
+        {/* Distant Country Quick Buttons (TH-LA cluster | USA | Japan; TH<->LA switched on map!) */}
+        <div className="world-jump-switch" role="group" aria-label="Region Hub">
+          <button
+            type="button"
+            className={`prov-btn ${country === 'TH' || country === 'LA' ? 'active' : ''}`}
+            onClick={() => setCountry('TH', 'all')}
+          >
+            {uiLang === 'th' ? 'ไทย · ลาว' : 'TH · LA'}
+          </button>
+          <button
+            type="button"
+            className={`prov-btn ${country === 'US' ? 'active' : ''}`}
+            onClick={() => setCountry('US', 'all')}
+          >
+            {uiLang === 'th' ? 'สหรัฐฯ' : 'USA'}
+          </button>
+          <button
+            type="button"
+            className={`prov-btn ${country === 'JP' ? 'active' : ''}`}
+            onClick={() => setCountry('JP', 'all')}
+          >
+            {uiLang === 'th' ? 'ญี่ปุ่น' : 'Japan'}
+          </button>
+        </div>
       </div>
 
       <div className="topbar-right">
         {/* Scope Switcher */}
         <div className="scope-switch" role="group" aria-label="Map Scope">
-          <button
-            type="button"
-            className={`scope-btn ${scope === 'provinces' ? 'active' : ''}`}
-            onClick={() => void setScope('provinces')}
-          >
-            <Layers size={13} />
-            <span>{t.scopeProvinces}</span>
-          </button>
-          <button
-            type="button"
-            className={`scope-btn ${scope === 'districts' ? 'active' : ''}`}
-            onClick={() => void setScope('districts')}
-          >
-            <span>{t.scopeDistricts}</span>
-          </button>
-          {country === 'TH' && (
-            <button
-              type="button"
-              className={`scope-btn ${scope === 'subdistricts' ? 'active' : ''}`}
-              onClick={() => void setScope('subdistricts')}
-            >
-              <span>{t.scopeSubdistricts}</span>
+          {country === 'US' ? (
+            <button type="button" className="scope-btn active">
+              <Layers size={13} />
+              <span>{t.scopeStates}</span>
             </button>
+          ) : country === 'JP' ? (
+            <button type="button" className="scope-btn active">
+              <Layers size={13} />
+              <span>{t.scopePrefectures}</span>
+            </button>
+          ) : (
+            <>
+              <button
+                type="button"
+                className={`scope-btn ${scope === 'provinces' ? 'active' : ''}`}
+                onClick={() => void setScope('provinces')}
+              >
+                <Layers size={13} />
+                <span>{t.scopeProvinces}</span>
+              </button>
+              <button
+                type="button"
+                className={`scope-btn ${scope === 'districts' ? 'active' : ''}`}
+                onClick={() => void setScope('districts')}
+              >
+                <span>{t.scopeDistricts}</span>
+              </button>
+              {country === 'TH' && (
+                <button
+                  type="button"
+                  className={`scope-btn ${scope === 'subdistricts' ? 'active' : ''}`}
+                  onClick={() => void setScope('subdistricts')}
+                >
+                  <span>{t.scopeSubdistricts}</span>
+                </button>
+              )}
+            </>
           )}
         </div>
 

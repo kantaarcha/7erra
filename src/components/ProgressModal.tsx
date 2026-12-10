@@ -15,6 +15,8 @@ export const ProgressModal: React.FC = () => {
     resetAllProgress,
     enterThailandOverview,
     enterLaosOverview,
+    enterUsaOverview,
+    enterJapanOverview,
     enterProvince,
   } = useTerraStore();
 
@@ -60,6 +62,8 @@ export const ProgressModal: React.FC = () => {
   const thAllSubProg = getRec('th-all-subdistricts');
   const laProg = getRec('la-provinces');
   const laDistProg = getRec('la-districts');
+  const usProg = getRec('us-states');
+  const jpProg = getRec('jp-prefectures');
 
   return (
     <div
@@ -139,6 +143,43 @@ export const ProgressModal: React.FC = () => {
               </h4>
               {renderBarRow(t.progressLocateLabel, thAllSubProg.locateDone.length, 7436, 'amber')}
               {renderBarRow(t.progressRecallLabel, thAllSubProg.recallDone.length, 7436, 'emerald')}
+            </div>
+          </div>
+
+          {/* USA & Japan Overview Progress */}
+          <div className="prog-section">
+            <div className="prog-level-grid">
+              <div className="prog-level-flat">
+                <button
+                  type="button"
+                  className="prog-prov-title-btn"
+                  onClick={() => {
+                    enterUsaOverview('all');
+                    setProgressOpen(false);
+                  }}
+                >
+                  <strong>{t.countryUsa}</strong>
+                  <span className="prog-prov-sub">{t.usAdminSummary}</span>
+                </button>
+                {renderBarRow(t.progressLocateLabel, usProg.locateDone.length, 50, 'amber')}
+                {renderBarRow(t.progressRecallLabel, usProg.recallDone.length, 50, 'emerald')}
+              </div>
+
+              <div className="prog-level-flat">
+                <button
+                  type="button"
+                  className="prog-prov-title-btn"
+                  onClick={() => {
+                    enterJapanOverview('all');
+                    setProgressOpen(false);
+                  }}
+                >
+                  <strong>{t.countryJapan}</strong>
+                  <span className="prog-prov-sub">{t.jpAdminSummary}</span>
+                </button>
+                {renderBarRow(t.progressLocateLabel, jpProg.locateDone.length, 47, 'amber')}
+                {renderBarRow(t.progressRecallLabel, jpProg.recallDone.length, 47, 'emerald')}
+              </div>
             </div>
           </div>
 

@@ -14,22 +14,37 @@ interface ReleaseEntry {
 
 const RELEASE_HISTORY: ReleaseEntry[] = [
   {
+    version: 'Patch 0.5',
+    titleTh: 'สหรัฐอเมริกา 50 รัฐ · ญี่ปุ่น 47 จังหวัด · จุดเมืองสำคัญ · Tutorial',
+    titleEn: 'USA 50 States, Japan 47 Prefectures, Major City Pins & Settings Tutorial',
+    bulletsTh: [
+      'เพิ่มประเทศสหรัฐอเมริกา (50 รัฐ แยก 4 ภาค) และประเทศญี่ปุ่น (47 จังหวัด แยก 8 ภูมิภาค) รองรับชื่อและคำบรรยายภาษาไทยครบถ้วน',
+      'เพิ่มจุดเมืองสำคัญ / เมืองเอกบนแผนที่ 3 มิติครบทั้ง 4 ประเทศ (ไทย / ลาว / สหรัฐฯ / ญี่ปุ่น) พร้อมปุ่มเปิด-ปิดได้ในตั้งค่า (Settings)',
+      'ย้ายปุ่ม "ไปยังลาว →" เข้าไปตั้งในอาณาเขตประเทศลาวโดยตรงเพื่อไม่ให้บังจังหวัดในภาคอีสาน',
+      'เพิ่มหน้าต่าง Tutorial สอนวิธีใช้งานแผนที่ 3 มิติใน Settings และนำข้อความแนะนำการลากด้านล่างแท็บซ้ายออก',
+    ],
+    bulletsEn: [
+      'Added United States (50 States across 4 regions) and Japan (47 Prefectures across 8 regions) with bilingual TH/EN names and highlights',
+      'Added interactive 3D Major City dot pins across all 4 countries (Thailand / Laos / USA / Japan), toggleable in Settings',
+      'Moved the floating "Go to Laos →" pill squarely inside Laos territory so it never overlaps Isan provinces',
+      'Added interactive Tutorial modal accessible from Settings and removed the bottom drag-hint footer from the left sidebar',
+    ],
+  },
+  {
     version: 'Patch 0.4',
     titleTh: 'ผังทั่วประเทศทุกโหมด · สลับประเทศบนแมพ · แปลลาวครบ 148 เมือง',
     titleEn: 'Nationwide Districts / Subdistricts, On-Map Country Switch & 148 Thai-Translated Laos Districts',
     bulletsTh: [
       'นำปุ่มสลับประเทศบนแถบบนออก เปลี่ยนเป็นแสดงประเทศเพื่อนบ้านบนแผนที่ 3 มิติให้คลิก "ไปยังประเทศลาว / ประเทศไทย" ได้โดยตรง',
       'นำตัวกรองโซนชั้นใน / โซนรอบนอกออกทั้งหมด เพื่อให้เห็นโครงสร้างพื้นที่เป็นผืนเดียวกัน',
-      'ปรับค่าเริ่มต้นของระดับ อำเภอ / เขต และ ตำบล / แขวง ให้แสดงผังทั้งหมดทั่วประเทศ (928 อำเภอ / เขต และ 7,436 ตำบล / แขวง) พร้อมระบบรวม Mesh ความเร็วสูง',
-      'แปลชื่อเขต / เมืองในประเทศลาวครบทั้ง 148 แห่งเป็นภาษาไทยอย่างถูกต้อง',
-      'แก้ dropdown หน้าแรกไม่ให้ชนขอบกล่อง เพิ่มพื้นหลังไอคอนเคลื่อนไหวที่หน้า Home และขยับระยะห่างระหว่างกล่อง 7erra กับกล่องสำรวจ',
+      'ปรับค่าเริ่มต้นของระดับ อำเภอ / เขต และ ตำบล / แขวง ให้แสดงผังทั้งหมดทั่วประเทศ (928 อำเภอ / เขต และ 7,436 ตำบล / แขวง)',
+      'แปลชื่อเขต / เมืองในประเทศลาวครบทั้ง 148 แห่งเป็นภาษาไทยอย่างถูกต้อง และบันทึกประวัติอัปเดตตั้งแต่ 0.0',
     ],
     bulletsEn: [
-      'Replaced the TopBar country switch with an interactive 3D neighbor country silhouette ("Go to Laos / Thailand →") right on the map',
+      'Replaced the TopBar TH/LA toggle with interactive 3D neighbor silhouette directly on the map',
       'Removed Inner Core / Outer Ring filters and visual splits across districts and utilities',
-      'Updated Districts and Subdistricts default views to show the full nationwide layout (928 districts & 7,436 subdistricts) using merged 3D geometry layers',
-      'Added accurate Thai transcriptions for all 148 districts across Laos',
-      'Fixed Home dropdown container fit, added flowing cartographic icon motion behind Home, increased gap between TopBar and ControlPanel, and added full v0.0–0.4 changelog',
+      'Set Districts and Subdistricts default views to full nationwide layouts (928 districts & 7,436 subdistricts)',
+      'Added accurate Thai transcriptions for all 148 Laos districts and full v0.0–0.4 changelog',
     ],
   },
   {
@@ -37,18 +52,14 @@ const RELEASE_HISTORY: ReleaseEntry[] = [
     titleTh: 'รีแบรนด์เป็น 7erra · คำขวัญ 77 จังหวัด · เพิ่มประเทศลาว · CMPrasanmit ทั้งระบบ',
     titleEn: '7erra Rebrand, 77 Provincial Mottos, Laos 18 Divisions, Exclusive CMPrasanmit & Camera Overhaul',
     bulletsTh: [
-      'เปลี่ยนชื่อเว็บเป็น 7erra พร้อมใช้ CMPrasanmit (Regular / Bold / Italic / Bold Italic) ทั้งระบบและขยายขนาดฐาน',
-      'ระบุโครงสร้างประเทศไทย "76 จังหวัด และ 1 การปกครองพิเศษ" แยกแท็บ 6 ภาค พร้อมคำขวัญประจำจังหวัดครบทุกแห่ง',
-      'เพิ่มประเทศลาว (17 แขวง และ 1 นครหลวง, 148 เมือง) และนำแนวแม่น้ำออก',
-      'เข้าหน้า Home ผ่านโลโก้ 7erra มุมบนซ้าย ค่าเริ่มต้นชื่อ "คุณภูมิศาสตร์" พร้อมลดการใช้กล่องซ้อนกัน (AI slop)',
-      'ยกเลิกติ๊กถูกโหมดสำรวจ บันทึกเฉพาะโหมดคลิกหา / พิมพ์ตอบ, สลับลากปกติ = เลื่อน / คลิกขวาลาก = หมุน, และลดแท็บมือถือเหลือ 25–30%',
+      'เปลี่ยนชื่อเว็บเป็น 7erra พร้อมใช้ CMPrasanmit ทั้งระบบ, ขยายขนาดฐาน, และนำแม่น้ำออก',
+      'ระบุโครงสร้าง "76 จังหวัด และ 1 การปกครองพิเศษ" แยกแท็บ 6 ภาค พร้อมคำขวัญประจำจังหวัดครบทุกแห่ง และเพิ่มประเทศลาว',
+      'ยกเลิกติ๊กถูกโหมดสำรวจ, สลับลากปกติ = เลื่อน / คลิกขวาลาก = หมุน, และลดแท็บมือถือเหลือ 25–30%',
     ],
     bulletsEn: [
-      'Rebranded to 7erra with enlarged CMPrasanmit font family exclusively and removed Google Sans & rivers',
-      'Added 6 region filter tabs, explicit "76 Provinces & 1 Special Admin" label, and official mottos for all 77 units',
-      'Added Laos (17 Provinces + 1 Prefecture, 148 Districts) across 3 regions',
-      'Entered Home via top-left 7erra logo with default "คุณภูมิศาสตร์", removed Explore checkmarks, and flattened nested box styling',
-      'Swapped drag controls (Left/1-finger = Pan, Right/2-finger = Rotate), gentle zoom, and 25–30% mobile detail sheet height',
+      'Rebranded to 7erra with enlarged CMPrasanmit exclusively, removed Google Sans and rivers',
+      'Added 6 region tabs, explicit 76+1 label, official mottos, and Laos 18 divisions',
+      'Removed Explore checkmarks, swapped camera controls (pan vs rotate), and capped mobile sheet at 25–30%',
     ],
   },
   {
@@ -56,14 +67,12 @@ const RELEASE_HISTORY: ReleaseEntry[] = [
     titleTh: 'ขยายครบ 77 จังหวัด 6 ภาค · หน้า Home & Username · Settings',
     titleEn: 'All 77 Provinces (6 Regions), Home Screen, Username, Settings & Central Districts',
     bulletsTh: [
-      'ขยายข้อมูลครบประเทศไทยทั้ง 77 จังหวัด (แบ่งตาม 6 ภาค) 928 อำเภอ / เขต และ 7,436 ตำบล / แขวง',
-      'เพิ่มหน้า Home, ช่องตั้งชื่อ Username, หน้า Settings (ปรับธีม Auto-Follow / ตรวจคำ) และขยับ 3D ให้อยู่กลางจอพ้นแถบซ้าย',
-      'แสดงรายชื่อตำบล / แขวงเมื่อกดเลือกอำเภอ และแก้ไขขอบ dropdown ในแผงควบคุม',
+      'ขยายข้อมูลครบประเทศไทยทั้ง 77 จังหวัด 928 อำเภอ / เขต และ 7,436 ตำบล / แขวง',
+      'เพิ่มหน้า Home, ช่องตั้งชื่อ Username, หน้า Settings และขยับ 3D ให้อยู่กลางจอพ้นแถบซ้าย',
     ],
     bulletsEn: [
-      'Expanded dataset to all 77 provinces (6 regions), 928 districts, and 7,436 subdistricts',
-      'Added Home welcome screen, customizable username, Settings modal, and optical desktop 3D camera centering',
-      'Added inline subdistrict chips under selected districts and fixed control panel dropdown margins',
+      'Expanded dataset to all 77 provinces, 928 districts, and 7,436 subdistricts',
+      'Added Home welcome screen, customizable username, Settings modal, and optical 3D centering',
     ],
   },
   {
@@ -71,25 +80,21 @@ const RELEASE_HISTORY: ReleaseEntry[] = [
     titleTh: 'สมุทรปราการ · ปรับขนาดตัวอักษร A+ / A- · แยกพื้นที่ ?? / ??',
     titleEn: 'Samut Prakan, A+ / A- Text Scale, Split Combined Subdistricts & Separate Stats',
     bulletsTh: [
-      'เพิ่มจังหวัดสมุทรปราการ (6 อำเภอ 50 ตำบล) และแยกแขวงที่เคยรวมเป็นรูปเดียวกัน (เช่น คลองเตย / สวนหลวง) ให้กดแยกได้',
-      'เพิ่มปุ่มปรับขนาดตัวอักษร A+ / A-, ขยับช่องค้นหาลง, และแยกสถิติออกจากเปอร์เซ็นต์ 0% / 100%',
+      'เพิ่มจังหวัดสมุทรปราการ และแยกแขวงที่เคยรวมเป็นรูปเดียวกันให้กดแยกได้ พร้อมปุ่ม A+ / A-',
     ],
     bulletsEn: [
-      'Added Samut Prakan (6 districts, 50 subdistricts) and split combined Bangkok khwaeng shapes cleanly',
-      'Added A+ / A- text scaling, adjusted search input spacing, and separated quiz progress counters',
+      'Added Samut Prakan, split combined Bangkok subdistrict geometries, and added A+ / A- scaling',
     ],
   },
   {
     version: 'Patch 0.0',
     titleTh: 'เปิดตัวต้นแบบแผนที่ 3 มิติ กรุงเทพมหานคร',
-    titleEn: 'Initial Launch — Interactive 3D Bangkok Prototypes',
+    titleEn: 'Initial Launch — Interactive 3D Bangkok Prototype',
     bulletsTh: [
-      'สร้างแผนที่ 3 มิติแบบกำหนดเองสำหรับกรุงเทพมหานคร 50 เขต 180 แขวง ด้วย Three.js / React Three Fiber',
-      'รองรับ 3 โหมดหลัก (สำรวจ · คลิกหา · พิมพ์ตอบ) รองรับภาษาไทย / อังกฤษ, Dark / Light theme และฟอนต์ CMPrasanmit',
+      'สร้างแผนที่ 3 มิติแบบกำหนดเองสำหรับกรุงเทพมหานคร 50 เขต 180 แขวง พร้อมโหมด สำรวจ · คลิกหา · พิมพ์ตอบ',
     ],
     bulletsEn: [
-      'Custom procedural 3D map for Bangkok (50 districts, 180 subdistricts) built with React Three Fiber',
-      'Three core study modes (Explore, Locate, Recall), TH/EN bilingual support, Dark/Light themes, and CMPrasanmit font',
+      'Custom 3D map of Bangkok (50 districts, 180 subdistricts) with Explore, Locate, and Recall modes',
     ],
   },
 ];
@@ -116,7 +121,7 @@ export const AboutModal: React.FC = () => {
             <div>
               <h2 id="about-modal-title">{t.aboutTitle}</h2>
               <span className="patch-tag-italic">
-                v0.4 · {t.thAdminSummary} · {t.laAdminSummary}
+                v0.5 · TH (77) · LA (18) · US (50) · JP (47)
               </span>
             </div>
           </div>
@@ -130,7 +135,6 @@ export const AboutModal: React.FC = () => {
           </button>
         </div>
 
-        {/* Sub-navigation Tabs inside AboutModal */}
         <div className="about-tabs" role="tablist">
           <button
             type="button"
@@ -159,7 +163,7 @@ export const AboutModal: React.FC = () => {
             <>
               <p className="modal-lead">{t.aboutDesc}</p>
 
-              <h3>Patch 0.4</h3>
+              <h3>Patch 0.5</h3>
               <ul className="modal-list">
                 {(uiLang === 'th'
                   ? RELEASE_HISTORY[0].bulletsTh
@@ -176,7 +180,7 @@ export const AboutModal: React.FC = () => {
 
               <h3>{t.aboutDataTitle}</h3>
               <p className="modal-note">
-                Thailand: GeoThai / OCHA COD-AB &amp; RTSD / DOPA (CC BY 3.0 IGO / CC BY 4.0) · Laos: geoBoundaries ADM1 &amp; ADM2 (CC BY 4.0)
+                Thailand: GeoThai / OCHA COD-AB (CC BY 3.0 IGO) · Laos: geoBoundaries (CC BY 4.0) · USA: PublicaMundi US States · Japan: dataofjapan/land Prefectures
               </p>
             </>
           ) : (

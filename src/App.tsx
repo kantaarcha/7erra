@@ -8,6 +8,7 @@ import { HomeView } from './components/HomeView';
 import { ProgressModal } from './components/ProgressModal';
 import { SettingsModal } from './components/SettingsModal';
 import { AboutModal } from './components/AboutModal';
+import { TutorialModal } from './components/TutorialModal';
 import logoImg from './assets/logo.png';
 
 export function App() {
@@ -33,6 +34,7 @@ export function App() {
       <HomeView />
       <ProgressModal />
       <SettingsModal />
+      <TutorialModal />
       <AboutModal />
 
       {loadingProvince && (

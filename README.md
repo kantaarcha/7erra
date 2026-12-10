@@ -1,8 +1,14 @@
-# 7erra — Patch 0.4
+# 7erra — Patch 0.5
 
-> 3D Cartographic Memory Studio for **Thailand** (**76 Provinces & 1 Special Administrative Area**, 6 Regions, 928 Districts, 7,436 Subdistricts) and **Laos** (**17 Provinces & 1 Prefecture**, 3 Regions, 148 Districts with Thai transcriptions).
+> 3D Cartographic Memory Studio for **Thailand** (**76 Provinces & 1 Special Administrative Area**, 6 Regions, 928 Districts, 7,436 Subdistricts), **Laos** (**17 Provinces & 1 Prefecture**, 3 Regions, 148 Districts), **United States** (**50 States**, 4 Regions, Alaska & Hawaii insets), and **Japan** (**47 Prefectures**, 8 Regions) with toggleable **Major City Pins** and full Thai/English support.
 
-## Release History (Patch 0.0 – 0.4)
+## Release History (Patch 0.0 – 0.5)
+
+### Patch 0.5
+- **United States (50 States) & Japan (47 Prefectures):** Added interactive 3D maps for the **USA** (all 50 states incl. Alaska / Hawaii insets, 4 regions, Thai & English names & mottos) and **Japan** (all 47 prefectures across 8 regions, Thai & English names & mottos), accessible directly from Home launch cards and the quick TopBar switcher.
+- **Major Cities 3D Pin Layer (TH / LA / US / JP):** Added toggleable 3D dot markers for major cities and capitals across Thailand, Laos, USA, and Japan (`แสดงจุดเมืองสำคัญ` toggle in Settings and ControlPanel).
+- **Interactive Map Tutorial in Settings:** Added a `Tutorial` button in Settings opening a clear bilingual guide (`TutorialModal`) explaining pan, rotate, zoom, quick quiz shortcuts, and city pins.
+- **Unobstructed Isan Provinces & Cleaner Sidebar:** Moved the on-map `"ไปยังลาว →"` button strictly inside Laos territory (`Savannakhet` interior) so northeastern Thai provinces remain unobstructed, and removed the bottom drag/pinch tip footer from the left panel.
 
 ### Patch 0.4
 - **On-Map Neighbor Country Switching:** Removed the TopBar segmented country switcher. The neighboring country (**Laos** when viewing Thailand, or **Thailand** when viewing Laos) renders gently on the 3D map canvas with a clickable floating button (`ไปยังประเทศลาว →` / `ไปยังประเทศไทย →`) and clickable 3D landmass.

@@ -14,6 +14,13 @@ from collections import defaultdict
 
 from thai_mottos import THAI_PROVINCIAL_MOTTOS
 from laos_meta import LAOS_PROVINCES_META, LAOS_DISTRICTS_TH
+from world_meta import (
+    US_STATES_META,
+    US_MAJOR_CITIES,
+    JP_PREFECTURES_META,
+    TH_MAJOR_CITIES,
+    LA_MAJOR_CITIES,
+)
 
 GEO_DIR = os.environ.get(
     "GEO_SRC_DIR",
@@ -477,6 +484,7 @@ def build_laos():
         ],
         "provinces": provinces_raw,
         "districts": districts_out,
+        "cities": format_cities(LA_MAJOR_CITIES, "LA"),
     }
 
     out_path = os.path.join(DATA_DIR, "laos.json")
@@ -484,6 +492,182 @@ def build_laos():
         json.dump(laos_bundle, f, ensure_ascii=False, separators=(",", ":"))
     kb = os.path.getsize(out_path) / 1024.0
     print(f"Built laos.json: {len(provinces_raw)} provinces, {len(districts_out)} districts ({kb:.1f} KB)")
+
+
+def format_cities(city_rows, country_code, transform_fn=None):
+    out = []
+    for cid, pcode, th_name, en_name, lon, lat, is_cap in city_rows:
+        px, py = transform_fn(lon, lat, pcode) if transform_fn else (lon, lat)
+        out.append({
+            "id": cid,
+            "countryCode": country_code,
+            "parentCode": pcode,
+            "name": {"th": th_name, "en": en_name},
+            "lonLat": [round(px, 4), round(py, 4)],
+            "isCapital": bool(is_cap),
+        })
+    return out
+
+
+def transform_us_coords(lon, lat, tag):
+    if lon > 0:
+        lon -= 360.0
+    if tag in ("Alaska", "US-AK"):
+        return (-117.5 + (lon + 152.0) * 0.34, 25.2 + (lat - 64.0) * 0.38)
+    if tag in ("Hawaii", "US-HI"):
+        return (-104.8 + (lon + 157.0) * 1.15, 22.8 + (lat - 20.8) * 1.15)
+    return (lon, lat)
+
+
+def transform_geom_points(geom, state_name):
+    def tx_ring(ring):
+        return [[round(x, 4), round(y, 4)] for x, y in (transform_us_coords(pt[0], pt[1], state_name) for pt in ring)]
+
+    if geom["type"] == "Polygon":
+        return {"type": "Polygon", "coordinates": [tx_ring(r) for r in geom["coordinates"]]}
+    return {
+        "type": "MultiPolygon",
+        "coordinates": [[tx_ring(r) for r in poly] for poly in geom["coordinates"]],
+    }
+
+
+def build_usa():
+    src = os.path.join(GEO_DIR, "us_states.geojson")
+    with open(src, encoding="utf-8") as f:
+        raw = json.load(f)
+
+    provinces_out = []
+    region_map = {}
+    for ft in raw["features"]:
+        en_name = ft["properties"]["name"].strip()
+        if en_name not in US_STATES_META:
+            continue
+        code, th_name, rcode, r_th, r_en, motto, extra_aliases = US_STATES_META[en_name]
+        raw_area_cent, raw_area = geom_metrics(ft["geometry"])
+
+        geom = transform_geom_points(ft["geometry"], en_name)
+        geom = simplify_geom(geom, 0.015)
+        centroid, _ = geom_metrics(geom)
+
+        provinces_out.append({
+            "id": code,
+            "code": code,
+            "countryCode": "US",
+            "adminLevel": 1,
+            "regionCode": rcode,
+            "regionName": {"th": r_th, "en": r_en},
+            "typeLabel": {"th": "รัฐ", "en": "State"},
+            "districtType": {"th": "เมืองสำคัญ", "en": "Cities"},
+            "subdistrictType": {"th": "", "en": ""},
+            "name": {"th": th_name, "en": en_name},
+            "motto": motto,
+            "aliases": build_aliases(th_name, en_name, ["รัฐ", "มลรัฐ"], ["state"]) + extra_aliases,
+            "centroid": centroid,
+            "areaSqKm": raw_area,
+            "districtCount": 0,
+            "subdistrictCount": 0,
+            "geometry": geom,
+        })
+        region_map.setdefault(rcode, {"code": rcode, "name": {"th": r_th, "en": r_en}, "provinceCodes": []})
+        region_map[rcode]["provinceCodes"].append(code)
+
+    provinces_out.sort(key=lambda p: p["code"])
+    cities_out = format_cities(US_MAJOR_CITIES, "US", transform_us_coords)
+    city_counts = defaultdict(int)
+    for c in cities_out:
+        city_counts[c["parentCode"]] += 1
+    for p in provinces_out:
+        p["districtCount"] = city_counts[p["code"]]
+
+    regions_out = [region_map[k] for k in sorted(region_map.keys())]
+    bundle = {
+        "meta": {
+            "countryCode": "US",
+            "name": {"th": "สหรัฐอเมริกา", "en": "United States"},
+            "version": "PublicaMundi-US-50",
+            "provinceCount": len(provinces_out),
+            "regionCount": len(regions_out),
+            "attribution": "PublicaMundi US States GeoJSON",
+        },
+        "regions": regions_out,
+        "provinces": provinces_out,
+        "cities": cities_out,
+    }
+    out_path = os.path.join(DATA_DIR, "usa.json")
+    with open(out_path, "w", encoding="utf-8") as f:
+        json.dump(bundle, f, ensure_ascii=False, separators=(",", ":"))
+    kb = os.path.getsize(out_path) / 1024.0
+    print(f"Built usa.json: {len(provinces_out)} states, {len(cities_out)} cities ({kb:.1f} KB)")
+
+
+def build_japan():
+    src = os.path.join(GEO_DIR, "japan_prefs.geojson")
+    with open(src, encoding="utf-8") as f:
+        raw = json.load(f)
+
+    provinces_out = []
+    cities_out = []
+    region_map = {}
+
+    for ft in sorted(raw["features"], key=lambda x: x["properties"]["id"]):
+        pid = int(ft["properties"]["id"])
+        th_name, en_name, rcode, r_th, r_en, t_th, t_en, motto, extra_aliases, cap_th, cap_en, clon, clat = JP_PREFECTURES_META[pid]
+        code = f"JP-{pid:02d}"
+        geom = simplify_geom(ft["geometry"], 0.0085)
+        centroid, area = geom_metrics(geom)
+
+        provinces_out.append({
+            "id": code,
+            "code": code,
+            "countryCode": "JP",
+            "adminLevel": 1,
+            "regionCode": rcode,
+            "regionName": {"th": r_th, "en": r_en},
+            "typeLabel": {"th": t_th, "en": t_en},
+            "districtType": {"th": "เมืองเอก", "en": "Capital"},
+            "subdistrictType": {"th": "", "en": ""},
+            "name": {"th": th_name, "en": en_name},
+            "motto": motto,
+            "isSpecialAdmin": pid in (1, 13, 26, 27),
+            "aliases": build_aliases(th_name, en_name, ["จังหวัด", "มหานคร", "มณฑล"], ["prefecture", "ken", "fu", "to"]) + extra_aliases,
+            "centroid": centroid,
+            "areaSqKm": area,
+            "districtCount": 1,
+            "subdistrictCount": 0,
+            "geometry": geom,
+        })
+
+        cities_out.append({
+            "id": f"jp-cap-{pid:02d}",
+            "countryCode": "JP",
+            "parentCode": code,
+            "name": {"th": cap_th, "en": cap_en},
+            "lonLat": [round(clon, 4), round(clat, 4)],
+            "isCapital": pid == 13,
+        })
+
+        region_map.setdefault(rcode, {"code": rcode, "name": {"th": r_th, "en": r_en}, "provinceCodes": []})
+        region_map[rcode]["provinceCodes"].append(code)
+
+    regions_out = [region_map[k] for k in sorted(region_map.keys())]
+    bundle = {
+        "meta": {
+            "countryCode": "JP",
+            "name": {"th": "ประเทศญี่ปุ่น", "en": "Japan"},
+            "version": "dataofjapan-47",
+            "provinceCount": len(provinces_out),
+            "regionCount": len(regions_out),
+            "attribution": "dataofjapan/land Japan Prefectures GeoJSON",
+        },
+        "regions": regions_out,
+        "provinces": provinces_out,
+        "cities": cities_out,
+    }
+    out_path = os.path.join(DATA_DIR, "japan.json")
+    with open(out_path, "w", encoding="utf-8") as f:
+        json.dump(bundle, f, ensure_ascii=False, separators=(",", ":"))
+    kb = os.path.getsize(out_path) / 1024.0
+    print(f"Built japan.json: {len(provinces_out)} prefectures, {len(cities_out)} cities ({kb:.1f} KB)")
 
 
 def main():
@@ -756,6 +940,7 @@ def main():
         },
         "regions": regions_out,
         "provinces": provinces_out,
+        "cities": format_cities(TH_MAJOR_CITIES, "TH"),
     }
 
     with open(os.path.join(DATA_DIR, "th-provinces.json"), "w", encoding="utf-8") as f:
@@ -799,6 +984,8 @@ def main():
     print(f"Built th-all-subdistricts.json: {len(all_subdistricts_out)} subdistricts ({s_kb:.1f} KB)")
 
     build_laos()
+    build_usa()
+    build_japan()
 
 
 if __name__ == "__main__":

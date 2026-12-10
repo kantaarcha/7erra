@@ -222,6 +222,44 @@ button {
   line-height: 1.15;
 }
 
+.city-3d-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 7px;
+  border-radius: 999px;
+  font-size: 0.73rem;
+  font-weight: 700;
+  white-space: nowrap;
+  user-select: none;
+  backdrop-filter: blur(6px);
+  box-shadow: 0 3px 10px rgba(0, 0, 0, 0.28);
+  transition: transform 0.14s ease, border-color 0.14s ease;
+}
+
+.city-3d-label.dark {
+  background: rgba(9, 17, 29, 0.86);
+  border: 1px solid rgba(56, 189, 248, 0.34);
+  color: #e0f2fe;
+}
+
+.city-3d-label.light {
+  background: rgba(255, 255, 255, 0.94);
+  border: 1px solid rgba(2, 132, 199, 0.32);
+  color: #0c4a6e;
+}
+
+.city-3d-label.active {
+  border-color: var(--forge-orange);
+  transform: scale(1.06);
+}
+
+.city-star {
+  color: #fbbf24;
+  font-size: 0.7rem;
+  line-height: 1;
+}
+
 /* ==========================================================================
    Home Screen Overlay (Transparent Glass Over Live Rotating 3D Map)
    ========================================================================== */
@@ -470,6 +508,16 @@ button {
   display: flex;
   flex-direction: column;
   gap: 10px;
+}
+
+.home-grid-2col {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.full-span {
+  grid-column: 1 / -1;
 }
 
 .launch-card {
@@ -729,7 +777,7 @@ button {
   flex-shrink: 0;
 }
 
-.province-switch,
+.world-jump-switch,
 .scope-switch,
 .lang-switch,
 .font-scale-switch {
@@ -1259,6 +1307,25 @@ button {
   border-bottom-color: var(--teal);
 }
 
+.sublist-city-tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-size: 0.76rem;
+  font-weight: 700;
+  background: var(--surface-solid);
+  border: 1px solid var(--border-subtle);
+  color: var(--text-primary);
+  transition: border-color 0.14s ease, color 0.14s ease;
+}
+
+.sublist-city-tag:hover {
+  border-color: var(--amber);
+  color: var(--amber);
+}
+
 .detail-actions-row {
   display: flex;
   flex-direction: column;
@@ -1666,15 +1733,6 @@ button {
 .recall-chip.revealed {
   background: var(--amber-soft);
   color: var(--amber);
-}
-
-.panel-footer-tip {
-  padding: 6px 12px;
-  font-size: 0.7rem;
-  font-style: italic;
-  color: var(--text-muted);
-  border-top: 1px solid var(--border-subtle);
-  text-align: center;
 }
 
 /* ==========================================================================
@@ -2094,6 +2152,47 @@ button {
   padding-top: 4px;
 }
 
+.compact-setting-btn {
+  padding: 6px 12px;
+  border-radius: 9px;
+  font-size: 0.82rem;
+  font-weight: 700;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.tutorial-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.tutorial-item {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 12px 14px;
+  border-radius: 13px;
+  background: var(--surface-elevated);
+  border: 1px solid var(--border-subtle);
+}
+
+.tutorial-item p {
+  margin: 0;
+  font-size: 0.84rem;
+  color: var(--text-secondary);
+  line-height: 1.45;
+}
+
+.tutorial-item-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--teal);
+  font-weight: 700;
+  font-size: 0.94rem;
+}
+
 .loading-card {
   display: flex;
   flex-direction: column;
@@ -2134,6 +2233,15 @@ button {
   .home-card {
     padding: 16px;
     gap: 12px;
+  }
+
+  .home-grid-2col,
+  .tutorial-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .full-span {
+    grid-column: auto;
   }
 
   .topbar {
@@ -2183,9 +2291,10 @@ button {
     order: 1;
   }
 
-  .province-switch {
+  .world-jump-switch {
     order: 2;
-    flex: 0 0 auto;
+    flex: 1 1 auto;
+    overflow-x: auto;
   }
 
   .scope-switch {
@@ -2364,12 +2473,7 @@ button {
   }
 
   .control-panel.mobile-collapsed .panel-subbar,
-  .control-panel.mobile-collapsed .panel-body,
-  .control-panel.mobile-collapsed .panel-footer-tip {
-    display: none;
-  }
-
-  .panel-footer-tip {
+  .control-panel.mobile-collapsed .panel-body {
     display: none;
   }
 
