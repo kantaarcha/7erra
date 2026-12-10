@@ -1,16 +1,14 @@
-# Terraforge (`terrastack`) — Patch 0.0
+# Terraguessr — Patch 0.1
 
-> 3D Cartographic Memory Studio for memorizing administrative divisions — starting with Bangkok's **50 districts (เขต)** and **180 subdistricts (แขวง)**.
+> 3D Cartographic Memory Studio for memorizing administrative divisions — supporting **Bangkok (50 Khet / 180 Khwaeng)** and **Samut Prakan (6 Amphoe / 50 Tambon)**.
 
-## Patch 0.0 Highlights
-- **Custom 3D Map Engine (No Basemap):** Built with Three.js & React Three Fiber (`ExtrudeGeometry` + crisp border lines + Chao Phraya River 3D ribbon).
-- **Bangkok Complete Dataset:** 50 districts & 180 subdistricts (169 boundary polygons including 7 post-2022 DOPA multi-khwaeng zones) with Thai/English names, postal codes, and area metrics.
-- **3 Memorization Modes:**
-  - **Explore:** Hover/click any 3D block, inspect details, view Mastery Heatmap, and drill down from a district into its subdistricts.
-  - **Locate (Click Quiz):** Randomized quiz prioritizing weaker areas, with zone hints and skip controls.
-  - **Recall (Type Quiz):** Smart bilingual input supporting Thai & English, automatic prefix stripping (`เขต`, `แขวง`, `Khet`, `Khwaeng`), common romanizations, and gentle typo tolerance.
-- **Bilingual UI & Typography:** Switchable Thai / English interface and quiz prompts, styled with **TEPC CMPrasanmit** (Regular, Bold, Italic, Bold Italic) and a color palette matched to the Terraforge 3D logo.
-- **Responsive Desktop & Mobile Views:** Adaptive floating sidebar on desktop and collapsible touch-friendly bottom sheet on phones.
+## Patch 0.1 Updates
+- **Renamed to Terraguessr** across UI, metadata, and documentation.
+- **Added Samut Prakan (`TH-11`):** 6 Amphoe & 50 Tambon with Chao Phraya River estuary down to the Gulf of Thailand, plus a Province Switcher in the TopBar.
+- **Separated all 180 Bangkok Khwaeng (1:1):** Split the 7 combined DOPA post-2022 polygons along their official dividing lines so all 180 Bangkok subdistricts have individual 3D shapes with zero merged names.
+- **Text Size Controls (`A-` / `A+`):** Scalable `rem`-based typography across desktop and mobile.
+- **Separate Progress View:** Dedicated progress modal breaking down `Explored`, `Located`, and `Recalled` counts per province and administrative level without `0%` / `100%` clutter.
+- **Spacing Polish:** Added breathing room between the Explore card and search input.
 
 ## Development
 ```bash

@@ -1,26 +1,37 @@
 import React from 'react';
-import { Info, Moon, Sun, Layers, Globe } from 'lucide-react';
+import { BarChart3, Info, Layers, Moon, Sun } from 'lucide-react';
 import { useTerraStore } from '../store/useTerraStore';
 import { translations } from '../i18n/translations';
+import type { ProvinceCode } from '../types/geo';
+import logoImg from '../assets/logo.png';
 
 export const TopBar: React.FC = () => {
   const {
+    provinceCode,
+    dataset,
     uiLang,
     theme,
+    fontScale,
     scope,
     focusedDistrictCode,
-    dataset,
     setUiLang,
     toggleTheme,
+    increaseFontScale,
+    decreaseFontScale,
     setScope,
+    loadProvince,
     setAboutOpen,
+    setProgressOpen,
   } = useTerraStore();
 
   const t = translations[uiLang];
-  const focusedDist =
-    focusedDistrictCode && dataset
-      ? dataset.districts.find((d) => d.code === focusedDistrictCode)
-      : null;
+
+  const districtCount = dataset?.meta.districtCount ?? (provinceCode === '10' ? 50 : 6);
+  const subdistrictCount = dataset?.meta.subdistrictCount ?? (provinceCode === '10' ? 180 : 50);
+  const districtUnit =
+    dataset?.meta.districtType[uiLang] ?? (provinceCode === '10' ? 'เขต' : 'อำเภอ');
+  const subdistrictUnit =
+    dataset?.meta.subdistrictType[uiLang] ?? (provinceCode === '10' ? 'แขวง' : 'ตำบล');
 
   return (
     <header className="topbar">
@@ -31,7 +42,7 @@ export const TopBar: React.FC = () => {
           onClick={() => setAboutOpen(true)}
           title={t.aboutTitle}
         >
-          <img src="/logo.png" alt="Terraforge Logo" className="brand-logo" />
+          <img src={logoImg} alt="Terraguessr Logo" className="brand-logo" />
           <div className="brand-text">
             <div className="brand-title-row">
               <h1 className="brand-title">{t.brandName}</h1>
@@ -41,16 +52,22 @@ export const TopBar: React.FC = () => {
           </div>
         </button>
 
-        <div className="region-pill">
-          <Globe size={14} className="accent-teal-icon" />
-          <span className="region-name">{t.regionTitle}</span>
-          <span className="region-meta">
-            {focusedDist
-              ? uiLang === 'th'
-                ? `${focusedDist.typeLabel.th}${focusedDist.name.th}`
-                : focusedDist.name.en
-              : t.regionSubtitle}
-          </span>
+        {/* Province Switcher */}
+        <div className="province-switch" role="group" aria-label={t.provinceLabel}>
+          <button
+            type="button"
+            className={`prov-btn ${provinceCode === '10' ? 'active' : ''}`}
+            onClick={() => loadProvince('10' as ProvinceCode)}
+          >
+            {uiLang === 'th' ? 'กรุงเทพฯ' : 'Bangkok'}
+          </button>
+          <button
+            type="button"
+            className={`prov-btn ${provinceCode === '11' ? 'active' : ''}`}
+            onClick={() => loadProvince('11' as ProvinceCode)}
+          >
+            {uiLang === 'th' ? 'สมุทรปราการ' : 'Samut Prakan'}
+          </button>
         </div>
       </div>
 
@@ -62,14 +79,42 @@ export const TopBar: React.FC = () => {
             onClick={() => setScope('districts', null)}
           >
             <Layers size={14} />
-            <span>{t.scopeDistricts}</span>
+            <span>
+              {districtCount} {districtUnit}
+            </span>
           </button>
           <button
             type="button"
             className={`scope-btn ${scope === 'subdistricts' ? 'active' : ''}`}
             onClick={() => setScope('subdistricts', focusedDistrictCode)}
           >
-            <span>{t.scopeSubdistricts}</span>
+            <span>
+              {subdistrictCount} {subdistrictUnit}
+            </span>
+          </button>
+        </div>
+
+        {/* Text Scale A- / A+ */}
+        <div className="font-scale-switch" role="group" aria-label="Text Size">
+          <button
+            type="button"
+            className="scale-btn"
+            onClick={decreaseFontScale}
+            disabled={fontScale <= 0.85}
+            title={t.textSmaller}
+            aria-label={t.textSmaller}
+          >
+            A-
+          </button>
+          <button
+            type="button"
+            className="scale-btn"
+            onClick={increaseFontScale}
+            disabled={fontScale >= 1.25}
+            title={t.textLarger}
+            aria-label={t.textLarger}
+          >
+            A+
           </button>
         </div>
 
@@ -89,6 +134,16 @@ export const TopBar: React.FC = () => {
             EN
           </button>
         </div>
+
+        <button
+          type="button"
+          className="icon-btn"
+          onClick={() => setProgressOpen(true)}
+          title={t.progressTitle}
+          aria-label={t.progressTitle}
+        >
+          <BarChart3 size={16} />
+        </button>
 
         <button
           type="button"

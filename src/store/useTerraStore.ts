@@ -2,33 +2,77 @@ import { create } from 'zustand';
 import type {
   AnswerLanguage,
   AppTheme,
-  AreaProgress,
-  BangkokDataset,
   DistrictFilter,
   Language,
   MapScope,
+  ProvinceCode,
+  ProvinceDataset,
+  SeparateProgressMap,
   StudyMode,
 } from '../types/geo';
 import { cameraForBounds, computeWorldBounds } from '../utils/geoTo3d';
 import { findMatchingCandidate } from '../utils/matching';
+import th10Json from '../data/th-10.json';
+import th11Json from '../data/th-11.json';
 
-const STORAGE_KEY = 'terraforge_v0_progress';
+const BUNDLED_DATASETS: Record<ProvinceCode, ProvinceDataset> = {
+  '10': th10Json as unknown as ProvinceDataset,
+  '11': th11Json as unknown as ProvinceDataset,
+};
 
-function loadProgress(): Record<string, AreaProgress> {
+const PROGRESS_KEY = 'terraguessr_v01_progress';
+const FONT_SCALE_KEY = 'terraguessr_font_scale';
+const FONT_STEPS = [0.85, 0.92, 1.0, 1.12, 1.25];
+
+function emptyProgress(): SeparateProgressMap {
+  return {
+    '10': {
+      districts: { explored: [], locateDone: [], recallDone: [] },
+      subdistricts: { explored: [], locateDone: [], recallDone: [] },
+    },
+    '11': {
+      districts: { explored: [], locateDone: [], recallDone: [] },
+      subdistricts: { explored: [], locateDone: [], recallDone: [] },
+    },
+  };
+}
+
+function loadProgress(): SeparateProgressMap {
   try {
-    const raw = localStorage.getItem(STORAGE_KEY);
-    if (!raw) return {};
-    return JSON.parse(raw) as Record<string, AreaProgress>;
+    const raw = localStorage.getItem(PROGRESS_KEY);
+    if (!raw) return emptyProgress();
+    const parsed = JSON.parse(raw) as Partial<SeparateProgressMap>;
+    const base = emptyProgress();
+    return {
+      '10': {
+        districts: { ...base['10'].districts, ...parsed['10']?.districts },
+        subdistricts: { ...base['10'].subdistricts, ...parsed['10']?.subdistricts },
+      },
+      '11': {
+        districts: { ...base['11'].districts, ...parsed['11']?.districts },
+        subdistricts: { ...base['11'].subdistricts, ...parsed['11']?.subdistricts },
+      },
+    };
   } catch {
-    return {};
+    return emptyProgress();
   }
 }
 
-function saveProgress(progress: Record<string, AreaProgress>) {
+function saveProgress(progress: SeparateProgressMap) {
   try {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(progress));
+    localStorage.setItem(PROGRESS_KEY, JSON.stringify(progress));
   } catch {
-    // Ignore quota errors
+    // Ignore storage quota errors
+  }
+}
+
+function loadFontScale(): number {
+  try {
+    const raw = localStorage.getItem(FONT_SCALE_KEY);
+    const val = raw ? Number(raw) : 1.0;
+    return FONT_STEPS.includes(val) ? val : 1.0;
+  } catch {
+    return 1.0;
   }
 }
 
@@ -48,7 +92,9 @@ export interface CameraPreset {
 }
 
 export interface TerraState {
-  dataset: BangkokDataset | null;
+  provinceCode: ProvinceCode;
+  datasetsByProvince: Partial<Record<ProvinceCode, ProvinceDataset>>;
+  dataset: ProvinceDataset | null;
   loading: boolean;
   error: string | null;
 
@@ -56,6 +102,7 @@ export interface TerraState {
   uiLang: Language;
   quizLang: AnswerLanguage;
   theme: AppTheme;
+  fontScale: number;
   mode: StudyMode;
   scope: MapScope;
   districtFilter: DistrictFilter;
@@ -70,6 +117,7 @@ export interface TerraState {
   showMastery: boolean;
   mobileSheetOpen: boolean;
   aboutOpen: boolean;
+  progressOpen: boolean;
   searchQuery: string;
   cameraPreset: CameraPreset;
 
@@ -89,14 +137,16 @@ export interface TerraState {
   recallFeedback: { type: 'idle' | 'correct' | 'already' | 'wrong'; label?: string };
   recallStreak: number;
 
-  // Persistent Mastery
-  progress: Record<string, AreaProgress>;
+  // Separate Progress per Province / Level / Mode
+  progress: SeparateProgressMap;
 
   // Actions
-  loadDataset: () => Promise<void>;
+  loadProvince: (code: ProvinceCode) => void;
   setUiLang: (lang: Language) => void;
   setQuizLang: (lang: AnswerLanguage) => void;
   toggleTheme: () => void;
+  increaseFontScale: () => void;
+  decreaseFontScale: () => void;
   setMode: (mode: StudyMode) => void;
   setScope: (scope: MapScope, districtCode?: string | null) => void;
   setDistrictFilter: (filter: DistrictFilter) => void;
@@ -110,8 +160,10 @@ export interface TerraState {
   toggleMastery: () => void;
   setMobileSheetOpen: (open: boolean) => void;
   setAboutOpen: (open: boolean) => void;
+  setProgressOpen: (open: boolean) => void;
+  resetProvinceProgress: (code: ProvinceCode) => void;
   flyToOverview: () => void;
-  flyToInnerBangkok: () => void;
+  flyToInnerCore: () => void;
   flyToDistrict: (districtCode: string) => void;
 
   // Quiz actions
@@ -131,7 +183,7 @@ const DEFAULT_CAMERA: CameraPreset = {
 };
 
 function getActiveItemIds(
-  dataset: BangkokDataset | null,
+  dataset: ProvinceDataset | null,
   scope: MapScope,
   districtFilter: DistrictFilter,
   focusedDistrictCode: string | null,
@@ -146,7 +198,6 @@ function getActiveItemIds(
       })
       .map((d) => d.code);
   }
-  // subdistricts
   if (focusedDistrictCode) {
     return dataset.subdistricts
       .filter((s) => s.districtCode === focusedDistrictCode)
@@ -155,14 +206,21 @@ function getActiveItemIds(
   return dataset.subdistricts.map((s) => s.code);
 }
 
+function addUnique(arr: string[], id: string): string[] {
+  return arr.includes(id) ? arr : [...arr, id];
+}
+
 export const useTerraStore = create<TerraState>((set, get) => ({
-  dataset: null,
-  loading: true,
+  provinceCode: '10',
+  datasetsByProvince: BUNDLED_DATASETS,
+  dataset: BUNDLED_DATASETS['10'],
+  loading: false,
   error: null,
 
   uiLang: 'th',
   quizLang: 'both',
   theme: 'dark',
+  fontScale: loadFontScale(),
   mode: 'explore',
   scope: 'districts',
   districtFilter: 'all',
@@ -176,6 +234,7 @@ export const useTerraStore = create<TerraState>((set, get) => ({
   showMastery: false,
   mobileSheetOpen: false,
   aboutOpen: false,
+  progressOpen: false,
   searchQuery: '',
   cameraPreset: DEFAULT_CAMERA,
 
@@ -195,26 +254,53 @@ export const useTerraStore = create<TerraState>((set, get) => ({
 
   progress: loadProgress(),
 
-  loadDataset: async () => {
-    try {
-      set({ loading: true, error: null });
-      const res = await fetch('/data/bangkok.json');
-      if (!res.ok) throw new Error(`HTTP ${res.status}`);
-      const dataset = (await res.json()) as BangkokDataset;
-      set({ dataset, loading: false });
-      get().flyToOverview();
-    } catch (err) {
-      set({
-        loading: false,
-        error: err instanceof Error ? err.message : 'Failed to load map data',
-      });
-    }
+  loadProvince: (code) => {
+    const loaded = BUNDLED_DATASETS[code];
+    set({
+      provinceCode: code,
+      dataset: loaded,
+      loading: false,
+      error: null,
+      focusedDistrictCode: null,
+      districtFilter: 'all',
+      selectedId: null,
+      hoveredId: null,
+      searchQuery: '',
+    });
+    get().flyToOverview();
+    const mode = get().mode;
+    if (mode === 'locate') get().startLocateSession();
+    if (mode === 'recall') get().resetRecallSession();
   },
 
   setUiLang: (uiLang) => set({ uiLang }),
   setQuizLang: (quizLang) => set({ quizLang }),
   toggleTheme: () =>
     set((s) => ({ theme: s.theme === 'dark' ? 'light' : 'dark' })),
+
+  increaseFontScale: () => {
+    const cur = get().fontScale;
+    const idx = FONT_STEPS.indexOf(cur);
+    const next = FONT_STEPS[Math.min(FONT_STEPS.length - 1, (idx === -1 ? 2 : idx) + 1)];
+    try {
+      localStorage.setItem(FONT_SCALE_KEY, String(next));
+    } catch {
+      // Ignore
+    }
+    set({ fontScale: next });
+  },
+
+  decreaseFontScale: () => {
+    const cur = get().fontScale;
+    const idx = FONT_STEPS.indexOf(cur);
+    const next = FONT_STEPS[Math.max(0, (idx === -1 ? 2 : idx) - 1)];
+    try {
+      localStorage.setItem(FONT_SCALE_KEY, String(next));
+    } catch {
+      // Ignore
+    }
+    set({ fontScale: next });
+  },
 
   setMode: (mode) => {
     const isMobile = typeof window !== 'undefined' && window.innerWidth <= 768;
@@ -263,7 +349,7 @@ export const useTerraStore = create<TerraState>((set, get) => ({
   setDistrictFilter: (districtFilter) => {
     set({ districtFilter, selectedId: null });
     if (districtFilter === 'inner') {
-      get().flyToInnerBangkok();
+      get().flyToInnerCore();
     } else {
       get().flyToOverview();
     }
@@ -291,11 +377,62 @@ export const useTerraStore = create<TerraState>((set, get) => ({
 
   setSelectedId: (selectedId) => {
     const isMobile = typeof window !== 'undefined' && window.innerWidth <= 768;
+    const { mode, scope, provinceCode, dataset, progress } = get();
+
+    // Record separate Explore progress when selecting an area
+    if (selectedId && mode === 'explore' && dataset) {
+      const provProg = progress[provinceCode];
+      if (scope === 'districts') {
+        const updated: SeparateProgressMap = {
+          ...progress,
+          [provinceCode]: {
+            ...provProg,
+            districts: {
+              ...provProg.districts,
+              explored: addUnique(provProg.districts.explored, selectedId),
+            },
+          },
+        };
+        saveProgress(updated);
+        set({
+          selectedId,
+          progress: updated,
+          ...(isMobile ? { mobileSheetOpen: true } : {}),
+        });
+        return;
+      } else {
+        const shape = dataset.subdistrictShapes.find(
+          (s) => s.shapeId === selectedId,
+        );
+        const targetCode = shape?.codes[0];
+        if (targetCode) {
+          const updated: SeparateProgressMap = {
+            ...progress,
+            [provinceCode]: {
+              ...provProg,
+              subdistricts: {
+                ...provProg.subdistricts,
+                explored: addUnique(provProg.subdistricts.explored, targetCode),
+              },
+            },
+          };
+          saveProgress(updated);
+          set({
+            selectedId,
+            progress: updated,
+            ...(isMobile ? { mobileSheetOpen: true } : {}),
+          });
+          return;
+        }
+      }
+    }
+
     set({
       selectedId,
       ...(isMobile && selectedId ? { mobileSheetOpen: true } : {}),
     });
   },
+
   setHoveredId: (hoveredId) => set({ hoveredId }),
   setSearchQuery: (searchQuery) => set({ searchQuery }),
 
@@ -306,7 +443,7 @@ export const useTerraStore = create<TerraState>((set, get) => ({
     if (scope === 'subdistricts' && focusedDistrictCode) {
       get().flyToDistrict(focusedDistrictCode);
     } else if (districtFilter === 'inner') {
-      get().flyToInnerBangkok();
+      get().flyToInnerCore();
     } else {
       get().flyToOverview();
     }
@@ -317,6 +454,19 @@ export const useTerraStore = create<TerraState>((set, get) => ({
   toggleMastery: () => set((s) => ({ showMastery: !s.showMastery })),
   setMobileSheetOpen: (mobileSheetOpen) => set({ mobileSheetOpen }),
   setAboutOpen: (aboutOpen) => set({ aboutOpen }),
+  setProgressOpen: (progressOpen) => set({ progressOpen }),
+
+  resetProvinceProgress: (code) => {
+    const updated: SeparateProgressMap = {
+      ...get().progress,
+      [code]: {
+        districts: { explored: [], locateDone: [], recallDone: [] },
+        subdistricts: { explored: [], locateDone: [], recallDone: [] },
+      },
+    };
+    saveProgress(updated);
+    set({ progress: updated });
+  },
 
   flyToOverview: () => {
     const { dataset, isTopDown } = get();
@@ -330,13 +480,15 @@ export const useTerraStore = create<TerraState>((set, get) => ({
     }));
   },
 
-  flyToInnerBangkok: () => {
+  flyToInnerCore: () => {
     const { dataset, isTopDown } = get();
     if (!dataset) return;
     const innerGeoms = dataset.districts
       .filter((d) => d.isInnerCore)
       .map((d) => d.geometry);
-    const { center, span } = computeWorldBounds(innerGeoms);
+    const { center, span } = computeWorldBounds(
+      innerGeoms.length > 0 ? innerGeoms : dataset.districts.map((d) => d.geometry),
+    );
     const frame = cameraForBounds(center, span * 0.85, isTopDown);
     set((s) => ({
       cameraPreset: { id: s.cameraPreset.id + 1, ...frame },
@@ -356,21 +508,19 @@ export const useTerraStore = create<TerraState>((set, get) => ({
   },
 
   startLocateSession: () => {
-    const { dataset, scope, districtFilter, focusedDistrictCode, progress } = get();
+    const {
+      dataset,
+      provinceCode,
+      scope,
+      districtFilter,
+      focusedDistrictCode,
+      progress,
+    } = get();
     const ids = getActiveItemIds(dataset, scope, districtFilter, focusedDistrictCode);
-    // Prioritize unpracticed or lower-accuracy items first with slight shuffle
-    const sorted = shuffleArray(ids).sort((a, b) => {
-      const pa = progress[a];
-      const pb = progress[b];
-      const accA = pa && pa.attempts > 0 ? pa.correct / pa.attempts : 0;
-      const accB = pb && pb.attempts > 0 ? pb.correct / pb.attempts : 0;
-      return accA - accB;
-    });
-    // Re-shuffle within tiers slightly so every run feels fresh
-    const queue = sorted.length > 8 ? [
-      ...shuffleArray(sorted.slice(0, Math.ceil(sorted.length / 2))),
-      ...shuffleArray(sorted.slice(Math.ceil(sorted.length / 2))),
-    ] : shuffleArray(sorted);
+    const doneSet = new Set(progress[provinceCode][scope].locateDone);
+    const notDone = shuffleArray(ids.filter((id) => !doneSet.has(id)));
+    const alreadyDone = shuffleArray(ids.filter((id) => doneSet.has(id)));
+    const queue = [...notDone, ...alreadyDone];
 
     set({
       locateQueue: queue,
@@ -387,6 +537,7 @@ export const useTerraStore = create<TerraState>((set, get) => ({
   submitLocateClick: (clickedId) => {
     const {
       dataset,
+      provinceCode,
       scope,
       locateQueue,
       locateIndex,
@@ -403,28 +554,23 @@ export const useTerraStore = create<TerraState>((set, get) => ({
     if (scope === 'districts') {
       isMatch = clickedId === targetCode;
     } else {
-      // clickedId is shapeId in subdistricts scope
       const shape = dataset.subdistrictShapes.find((s) => s.shapeId === clickedId);
       if (shape && shape.codes.includes(targetCode)) {
         isMatch = true;
       }
     }
 
-    const prev = progress[targetCode] ?? {
-      attempts: 0,
-      correct: 0,
-      streak: 0,
-      lastPracticedAt: 0,
-    };
-
     if (isMatch) {
-      const updatedProgress: Record<string, AreaProgress> = {
+      const provProg = progress[provinceCode];
+      const levelProg = provProg[scope];
+      const updatedProgress: SeparateProgressMap = {
         ...progress,
-        [targetCode]: {
-          attempts: prev.attempts + 1,
-          correct: prev.correct + 1,
-          streak: prev.streak + 1,
-          lastPracticedAt: Date.now(),
+        [provinceCode]: {
+          ...provProg,
+          [scope]: {
+            ...levelProg,
+            locateDone: addUnique(levelProg.locateDone, targetCode),
+          },
         },
       };
       saveProgress(updatedProgress);
@@ -440,17 +586,6 @@ export const useTerraStore = create<TerraState>((set, get) => ({
         progress: updatedProgress,
       });
     } else {
-      const updatedProgress: Record<string, AreaProgress> = {
-        ...progress,
-        [targetCode]: {
-          attempts: prev.attempts + 1,
-          correct: prev.correct,
-          streak: 0,
-          lastPracticedAt: Date.now(),
-        },
-      };
-      saveProgress(updatedProgress);
-
       const nextWrong = locateWrongCount + 1;
       set({
         locateWrongFlashId: clickedId,
@@ -458,7 +593,6 @@ export const useTerraStore = create<TerraState>((set, get) => ({
         locateHintActive: nextWrong >= 2 ? true : get().locateHintActive,
         locateStreak: 0,
         locateLastStatus: 'wrong',
-        progress: updatedProgress,
       });
       setTimeout(() => {
         if (get().locateWrongFlashId === clickedId) {
@@ -485,6 +619,7 @@ export const useTerraStore = create<TerraState>((set, get) => ({
   submitRecallInput: (rawInput) => {
     const {
       dataset,
+      provinceCode,
       scope,
       districtFilter,
       focusedDistrictCode,
@@ -536,19 +671,16 @@ export const useTerraStore = create<TerraState>((set, get) => ({
       return;
     }
 
-    const prev = progress[match.id] ?? {
-      attempts: 0,
-      correct: 0,
-      streak: 0,
-      lastPracticedAt: 0,
-    };
-    const updatedProgress: Record<string, AreaProgress> = {
+    const provProg = progress[provinceCode];
+    const levelProg = provProg[scope];
+    const updatedProgress: SeparateProgressMap = {
       ...progress,
-      [match.id]: {
-        attempts: prev.attempts + 1,
-        correct: prev.correct + 1,
-        streak: prev.streak + 1,
-        lastPracticedAt: Date.now(),
+      [provinceCode]: {
+        ...provProg,
+        [scope]: {
+          ...levelProg,
+          recallDone: addUnique(levelProg.recallDone, match.id),
+        },
       },
     };
     saveProgress(updatedProgress);

@@ -4,10 +4,9 @@ export interface TranslationDict {
   brandName: string;
   brandTagline: string;
   patchLabel: string;
-  regionTitle: string;
-  regionSubtitle: string;
-  scopeDistricts: string;
-  scopeSubdistricts: string;
+  provinceLabel: string;
+  provinceBangkok: string;
+  provinceSamutPrakan: string;
   modeExplore: string;
   modeLocate: string;
   modeRecall: string;
@@ -47,20 +46,22 @@ export interface TranslationDict {
   recallCompleted: string;
   recallAlreadyFound: string;
   recallNotMatched: string;
-  statsMastery: string;
-  statsStreak: string;
-  statsAccuracy: string;
-  statsScore: string;
+  progressTitle: string;
+  progressBtnLabel: string;
+  progressExploreLabel: string;
+  progressLocateLabel: string;
+  progressRecallLabel: string;
+  progressStreakLabel: string;
+  progressResetProvince: string;
   areaSqKm: string;
   postalCode: string;
   subdistrictsCountLabel: string;
-  sharedZoneBadge: string;
-  sharedZoneExplain: string;
-  practiceThisDistrict: string;
-  allBangkokSubdistricts: string;
+  allSubdistrictsLabel: string;
   mobileExpand: string;
   mobileCollapse: string;
   controlsTip: string;
+  textSmaller: string;
+  textLarger: string;
   aboutTitle: string;
   aboutDesc: string;
   aboutFeaturesTitle: string;
@@ -73,35 +74,34 @@ export interface TranslationDict {
 
 export const translations: Record<Language, TranslationDict> = {
   th: {
-    brandName: 'Terraforge',
+    brandName: 'Terraguessr',
     brandTagline: 'สตูดิโอแผนที่ 3 มิติเพื่อการท่องจำ',
-    patchLabel: 'Patch 0.0',
-    regionTitle: 'กรุงเทพมหานคร',
-    regionSubtitle: '50 เขต · 180 แขวง',
-    scopeDistricts: '50 เขต',
-    scopeSubdistricts: '180 แขวง',
+    patchLabel: 'Patch 0.1',
+    provinceLabel: 'จังหวัด',
+    provinceBangkok: 'กรุงเทพมหานคร',
+    provinceSamutPrakan: 'สมุทรปราการ',
     modeExplore: 'สำรวจ',
     modeLocate: 'คลิกหา',
     modeRecall: 'พิมพ์ตอบ',
     filterAll: 'ทั้งหมด',
-    filterInner: 'เขตชั้นใน',
-    filterOuter: 'เขตรอบนอก',
+    filterInner: 'โซนชั้นใน',
+    filterOuter: 'โซนรอบนอก',
     uiLangLabel: 'ภาษาเว็บ',
     quizLangLabel: 'ภาษาคำตอบ',
     quizLangBoth: 'ไทย/ENG',
-    overviewBtn: 'ภาพรวม กทม.',
-    innerZoomBtn: 'ซูมเขตชั้นใน',
+    overviewBtn: 'ภาพรวมจังหวัด',
+    innerZoomBtn: 'ซูมโซนชั้นใน',
     tilt2d: 'มุมบน 2D',
     tilt3d: 'มุมเอียง 3D',
     labelsOn: 'ป้ายชื่อ',
     labelsOff: 'ซ่อนชื่อ',
     riverOn: 'เจ้าพระยา',
     heatmapOn: 'แผนที่ความจำ',
-    backToAllDistricts: 'กลับสู่ 50 เขต',
-    zoomIntoSubdistricts: 'เจาะดูแขวงในเขตนี้',
+    backToAllDistricts: 'กลับสู่ระดับเขต/อำเภอ',
+    zoomIntoSubdistricts: 'เจาะดูพื้นที่ย่อยข้างใน',
     explorePromptTitle: 'เลือกพื้นที่บนแผนที่ 3 มิติ',
-    explorePromptHint: 'แตะหรือคลิกเขตใดก็ได้เพื่อดูชื่อ ไทย-อังกฤษ รหัสไปรษณีย์ และเจาะลึกระดับแขวง',
-    searchPlaceholder: 'ค้นหาชื่อเขต หรือแขวง...',
+    explorePromptHint: 'แตะหรือคลิกพื้นที่ใดก็ได้เพื่อดูชื่อ ไทย-อังกฤษ รหัสไปรษณีย์ และเจาะลึกระดับแขวง/ตำบล',
+    searchPlaceholder: 'ค้นหาชื่อเขต อำเภอ แขวง หรือตำบล...',
     locatePrompt: 'คลิกหาพื้นที่:',
     locateSubPrompt: 'เล็งและแตะลงบนแท่ง 3 มิติของพื้นที่เป้าหมาย',
     locateHintPrefix: 'คำใบ้โซน:',
@@ -110,8 +110,8 @@ export const translations: Record<Language, TranslationDict> = {
     locateRestart: 'เล่นรอบใหม่',
     skipBtn: 'ข้าม',
     hintBtn: 'ใบ้โซน',
-    recallPlaceholderDistrict: 'พิมพ์ชื่อเขต เช่น พระนคร, Chatuchak...',
-    recallPlaceholderSubdistrict: 'พิมพ์ชื่อแขวง เช่น สีลม, Silom...',
+    recallPlaceholderDistrict: 'พิมพ์ชื่อ เช่น พระนคร, เมืองสมุทรปราการ...',
+    recallPlaceholderSubdistrict: 'พิมพ์ชื่อ เช่น สีลม, บางปู...',
     recallSubmit: 'ส่ง',
     recallFoundCount: 'จำได้แล้ว',
     recallRevealAll: 'เฉลยที่เหลือ',
@@ -119,23 +119,25 @@ export const translations: Record<Language, TranslationDict> = {
     recallCompleted: 'ครบสมบูรณ์! คุณจำได้ทั้งหมดในชุดนี้แล้ว',
     recallAlreadyFound: 'พื้นที่นี้ถูกปลดล็อกไปแล้ว',
     recallNotMatched: 'ไม่พบชื่อนี้ในชุดที่กำลังฝึก ลองสะกดอีกแบบ',
-    statsMastery: 'ความจำสะสม',
-    statsStreak: 'ต่อเนื่อง',
-    statsAccuracy: 'ความแม่นยำ',
-    statsScore: 'ความคืบหน้า',
+    progressTitle: 'ความคืบหน้าแยกตามจังหวัดและโหมด',
+    progressBtnLabel: 'ความคืบหน้า',
+    progressExploreLabel: 'สำรวจแล้ว',
+    progressLocateLabel: 'คลิกหาได้แล้ว',
+    progressRecallLabel: 'พิมพ์จำได้แล้ว',
+    progressStreakLabel: 'ต่อเนื่อง',
+    progressResetProvince: 'ล้างสถิติจังหวัดนี้',
     areaSqKm: 'ตร.กม.',
     postalCode: 'รหัสไปรษณีย์',
-    subdistrictsCountLabel: 'จำนวนแขวง',
-    sharedZoneBadge: 'เขตแบ่งย่อยร่วมกัน',
-    sharedZoneExplain: 'พื้นที่นี้ครอบคลุมหลายแขวงที่กรมการปกครองแยกออกใหม่จากขอบเขตเดิม (พิมพ์ชื่อแขวงใดก็ได้ในกลุ่มนี้)',
-    practiceThisDistrict: 'ฝึกจำแขวงของเขตนี้',
-    allBangkokSubdistricts: 'ทุกแขวงใน กทม. (180)',
+    subdistrictsCountLabel: 'พื้นที่ย่อย',
+    allSubdistrictsLabel: 'พื้นที่ย่อยทั้งหมด',
     mobileExpand: 'เปิดแผงควบคุม',
     mobileCollapse: 'ย่อแผง',
     controlsTip: 'ลากเพื่อหมุน · 2 นิ้วหรือสโครลเพื่อซูม · ลากคลิกขวาเพื่อเลื่อน',
-    aboutTitle: 'เกี่ยวกับ Terraforge — Patch 0.0',
-    aboutDesc: 'เว็บแอปสำหรับฝึกท่องจำเขตการปกครองด้วยแผนที่ 3 มิติที่สร้างขึ้นเองทั้งหมด (ไม่มี Basemap จริงมารบกวนสายตา) เริ่มต้นที่กรุงเทพมหานคร 50 เขต และ 180 แขวง',
-    aboutFeaturesTitle: 'สิ่งที่พัฒนาใน Patch 0.0',
+    textSmaller: 'ลดขนาดตัวอักษร (A-)',
+    textLarger: 'ขยายขนาดตัวอักษร (A+)',
+    aboutTitle: 'เกี่ยวกับ Terraguessr — Patch 0.1',
+    aboutDesc: 'เว็บแอปสำหรับฝึกท่องจำเขตการปกครองด้วยแผนที่ 3 มิติที่สร้างขึ้นเองทั้งหมด (ไม่มี Basemap จริงมารบกวนสายตา) รองรับกรุงเทพมหานคร และสมุทรปราการ',
+    aboutFeaturesTitle: 'สิ่งที่อัปเดตใน Patch 0.1',
     aboutDataTitle: 'แหล่งข้อมูลขอบเขตพื้นที่',
     aboutFontTitle: 'แบบอักษร (Typography)',
     aboutRoadmapTitle: 'แผนต่อยอดในอนาคต',
@@ -143,13 +145,12 @@ export const translations: Record<Language, TranslationDict> = {
     loadingMap: 'กำลังประกอบโมเดลแผนที่ 3 มิติ...',
   },
   en: {
-    brandName: 'Terraforge',
+    brandName: 'Terraguessr',
     brandTagline: '3D Cartographic Memory Studio',
-    patchLabel: 'Patch 0.0',
-    regionTitle: 'Bangkok',
-    regionSubtitle: '50 Districts · 180 Subdistricts',
-    scopeDistricts: '50 Districts',
-    scopeSubdistricts: '180 Subdistricts',
+    patchLabel: 'Patch 0.1',
+    provinceLabel: 'Province',
+    provinceBangkok: 'Bangkok',
+    provinceSamutPrakan: 'Samut Prakan',
     modeExplore: 'Explore',
     modeLocate: 'Locate',
     modeRecall: 'Recall',
@@ -159,18 +160,18 @@ export const translations: Record<Language, TranslationDict> = {
     uiLangLabel: 'UI Lang',
     quizLangLabel: 'Quiz Lang',
     quizLangBoth: 'TH/EN',
-    overviewBtn: 'Bangkok Overview',
+    overviewBtn: 'Province Overview',
     innerZoomBtn: 'Inner Core Zoom',
     tilt2d: 'Top-Down',
     tilt3d: '3D Tilt',
     labelsOn: 'Labels',
     labelsOff: 'No Labels',
     riverOn: 'Chao Phraya',
-    heatmapOn: 'Mastery Map',
-    backToAllDistricts: 'Back to 50 Districts',
+    heatmapOn: 'Memory Map',
+    backToAllDistricts: 'Back to Districts',
     zoomIntoSubdistricts: 'Inspect Subdistricts',
     explorePromptTitle: 'Select a 3D Block on the Map',
-    explorePromptHint: 'Tap or click any block to inspect its Thai/English names, postal code, and drill down into its subdistricts.',
+    explorePromptHint: 'Tap or click any block to inspect Thai/English names, postal code, and drill down into subdistricts.',
     searchPlaceholder: 'Search district or subdistrict...',
     locatePrompt: 'Locate on map:',
     locateSubPrompt: 'Tap the matching 3D polygon block',
@@ -180,8 +181,8 @@ export const translations: Record<Language, TranslationDict> = {
     locateRestart: 'Play Again',
     skipBtn: 'Skip',
     hintBtn: 'Hint',
-    recallPlaceholderDistrict: 'Type district e.g. Silom, พระนคร...',
-    recallPlaceholderSubdistrict: 'Type subdistrict e.g. สีลม, Ari...',
+    recallPlaceholderDistrict: 'Type e.g. Phra Nakhon, Bang Phli...',
+    recallPlaceholderSubdistrict: 'Type e.g. Silom, Bang Pu...',
     recallSubmit: 'Check',
     recallFoundCount: 'Recalled',
     recallRevealAll: 'Reveal Missed',
@@ -189,27 +190,29 @@ export const translations: Record<Language, TranslationDict> = {
     recallCompleted: 'Complete! Every territory in this set is forged.',
     recallAlreadyFound: 'Already unlocked in this session',
     recallNotMatched: 'No match in current set — try Thai or English spelling',
-    statsMastery: 'Mastery',
-    statsStreak: 'Streak',
-    statsAccuracy: 'Accuracy',
-    statsScore: 'Progress',
+    progressTitle: 'Progress by Province & Mode',
+    progressBtnLabel: 'Progress',
+    progressExploreLabel: 'Explored',
+    progressLocateLabel: 'Located',
+    progressRecallLabel: 'Recalled',
+    progressStreakLabel: 'Streak',
+    progressResetProvince: 'Reset This Province',
     areaSqKm: 'km²',
     postalCode: 'Postal Code',
     subdistrictsCountLabel: 'Subdistricts',
-    sharedZoneBadge: 'Multi-khwaeng zone',
-    sharedZoneExplain: 'Shared historical boundary covering multiple newly subdivided subdistricts (any of these names matches this zone).',
-    practiceThisDistrict: 'Practice Subdistricts Here',
-    allBangkokSubdistricts: 'All Bangkok Subdistricts (180)',
+    allSubdistrictsLabel: 'All Subdistricts',
     mobileExpand: 'Controls & List',
     mobileCollapse: 'Minimize',
     controlsTip: 'Drag to orbit · Scroll / pinch to zoom · Right-drag to pan',
-    aboutTitle: 'About Terraforge — Patch 0.0',
-    aboutDesc: 'A custom-rendered 3D interactive map studio designed for memorizing administrative divisions without distracting basemaps, starting with Bangkok’s 50 Khet and 180 Khwaeng.',
-    aboutFeaturesTitle: 'Included in Patch 0.0',
+    textSmaller: 'Decrease text size (A-)',
+    textLarger: 'Increase text size (A+)',
+    aboutTitle: 'About Terraguessr — Patch 0.1',
+    aboutDesc: 'A custom-rendered 3D interactive map studio designed for memorizing administrative divisions without distracting basemaps, supporting Bangkok and Samut Prakan.',
+    aboutFeaturesTitle: 'Updated in Patch 0.1',
     aboutDataTitle: 'Boundary Data Attribution',
     aboutFontTitle: 'Typography',
     aboutRoadmapTitle: 'Upcoming Roadmap',
     closeBtn: 'Close',
-    loadingMap: 'Forging 3D Bangkok map geometry...',
+    loadingMap: 'Forging 3D map geometry...',
   },
 };

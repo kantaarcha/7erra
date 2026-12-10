@@ -1,6 +1,8 @@
 import React, { useMemo, useState } from 'react';
 import {
   ArrowLeft,
+  BarChart3,
+  Check,
   CheckCircle2,
   ChevronDown,
   ChevronUp,
@@ -22,6 +24,7 @@ import type { AnswerLanguage } from '../types/geo';
 
 export const ControlPanel: React.FC = () => {
   const {
+    provinceCode,
     dataset,
     uiLang,
     quizLang,
@@ -50,6 +53,7 @@ export const ControlPanel: React.FC = () => {
     setSelectedId,
     setSearchQuery,
     setMobileSheetOpen,
+    setProgressOpen,
     flyToDistrict,
     startLocateSession,
     skipLocateQuestion,
@@ -62,7 +66,6 @@ export const ControlPanel: React.FC = () => {
   const [recallInput, setRecallInput] = useState('');
   const t = translations[uiLang];
 
-  // Active districts or subdistricts depending on scope/filter
   const activeDistricts = useMemo(() => {
     if (!dataset) return [];
     return dataset.districts.filter((d) => {
@@ -82,28 +85,25 @@ export const ControlPanel: React.FC = () => {
     return dataset.subdistricts;
   }, [dataset, focusedDistrictCode]);
 
-  // Selected entity details for Explore mode
   const selectedDistrict = useMemo(() => {
     if (!dataset || !selectedId || scope !== 'districts') return null;
     return dataset.districts.find((d) => d.code === selectedId) ?? null;
   }, [dataset, selectedId, scope]);
 
-  const selectedShapeInfo = useMemo(() => {
+  const selectedSubdistrictInfo = useMemo(() => {
     if (!dataset || !selectedId || scope !== 'subdistricts') return null;
     const shape = dataset.subdistrictShapes.find(
       (s) => s.shapeId === selectedId,
     );
     if (!shape) return null;
-    const items = shape.codes
-      .map((c) => dataset.subdistricts.find((sub) => sub.code === c))
-      .filter((x): x is NonNullable<typeof x> => Boolean(x));
+    const item = dataset.subdistricts.find((sub) => sub.code === shape.codes[0]);
+    if (!item) return null;
     const parentDistrict = dataset.districts.find(
       (d) => d.code === shape.districtCode,
     );
-    return { shape, items, parentDistrict };
+    return { shape, item, parentDistrict };
   }, [dataset, selectedId, scope]);
 
-  // Filtered list for Explore browser
   const filteredList = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
     if (scope === 'districts') {
@@ -124,7 +124,6 @@ export const ControlPanel: React.FC = () => {
     );
   }, [scope, activeDistricts, activeSubdistricts, searchQuery]);
 
-  // Locate target details
   const locateTarget = useMemo(() => {
     if (!dataset || mode !== 'locate' || locateIndex >= locateQueue.length) {
       return null;
@@ -139,11 +138,11 @@ export const ControlPanel: React.FC = () => {
         en: `${dist.name.en} ${dist.typeLabel.en}`,
         hintZone: dist.isInnerCore
           ? uiLang === 'th'
-            ? 'โซนกรุงเทพฯ ชั้นใน (เกาะรัตนโกสินทร์ / ใจกลางเมือง)'
-            : 'Inner Bangkok Core'
+            ? 'โซนชั้นใน / ริมแม่น้ำ'
+            : 'Inner / Riverside Core'
           : uiLang === 'th'
-            ? 'โซนกรุงเทพฯ รอบนอก'
-            : 'Outer Bangkok Ring',
+            ? 'โซนรอบนอก'
+            : 'Outer Ring',
       };
     }
     const sub = dataset.subdistricts.find((s) => s.code === targetCode);
@@ -156,33 +155,40 @@ export const ControlPanel: React.FC = () => {
       hintZone: dist
         ? uiLang === 'th'
           ? `อยู่ใน${dist.typeLabel.th}${dist.name.th}`
-          : `Located in ${dist.name.en} District`
+          : `Located in ${dist.name.en}`
         : '',
     };
   }, [dataset, mode, locateIndex, locateQueue, scope, uiLang]);
 
-  const overallStats = useMemo(() => {
+  // Separate mode progress (count / total, NO 0% / 100%)
+  const currentLevelProg = progress[provinceCode][scope];
+  const activeIdsSet = useMemo(() => {
     const ids =
       scope === 'districts'
         ? activeDistricts.map((d) => d.code)
         : activeSubdistricts.map((s) => s.code);
-    let mastered = 0;
-    let attempts = 0;
-    let correct = 0;
-    for (const id of ids) {
-      const p = progress[id];
-      if (p && p.attempts > 0) {
-        attempts += p.attempts;
-        correct += p.correct;
-        if (p.correct / p.attempts >= 0.75) mastered++;
-      }
-    }
-    return {
-      mastered,
-      total: ids.length,
-      accuracy: attempts > 0 ? Math.round((correct / attempts) * 100) : 0,
-    };
-  }, [scope, activeDistricts, activeSubdistricts, progress]);
+    return new Set(ids);
+  }, [scope, activeDistricts, activeSubdistricts]);
+
+  const modeDoneCount = useMemo(() => {
+    const list =
+      mode === 'explore'
+        ? currentLevelProg.explored
+        : mode === 'locate'
+          ? currentLevelProg.locateDone
+          : currentLevelProg.recallDone;
+    return list.filter((id) => activeIdsSet.has(id)).length;
+  }, [mode, currentLevelProg, activeIdsSet]);
+
+  const modeDoneSet = useMemo(() => {
+    const list =
+      mode === 'explore'
+        ? currentLevelProg.explored
+        : mode === 'locate'
+          ? currentLevelProg.locateDone
+          : currentLevelProg.recallDone;
+    return new Set(list);
+  }, [mode, currentLevelProg]);
 
   const handleRecallSubmit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -196,8 +202,10 @@ export const ControlPanel: React.FC = () => {
       ? dataset.districts.find((d) => d.code === focusedDistrictCode)
       : null;
 
-  const totalRecallTarget =
+  const totalTargetCount =
     scope === 'districts' ? activeDistricts.length : activeSubdistricts.length;
+
+  const provinceName = dataset?.meta.name[uiLang] ?? t.provinceBangkok;
 
   const renderQuizLangPills = () => (
     <div className="quiz-lang-row">
@@ -248,7 +256,7 @@ export const ControlPanel: React.FC = () => {
               <>
                 <span className="badge-emerald-italic">{t.modeRecall}</span>
                 <strong className="mobile-target-text">
-                  {recallFoundIds.length} / {totalRecallTarget}
+                  {recallFoundIds.length} / {totalTargetCount}
                 </strong>
               </>
             ) : (
@@ -259,7 +267,7 @@ export const ControlPanel: React.FC = () => {
                     ? uiLang === 'th'
                       ? `${selectedDistrict.typeLabel.th}${selectedDistrict.name.th}`
                       : selectedDistrict.name.en
-                    : t.regionTitle}
+                    : provinceName}
                 </strong>
               </>
             )}
@@ -326,7 +334,7 @@ export const ControlPanel: React.FC = () => {
                 onClick={() => setDistrictFilter(f)}
               >
                 {f === 'all'
-                  ? `${t.filterAll} (50)`
+                  ? `${t.filterAll} (${dataset?.meta.districtCount ?? 0})`
                   : f === 'inner'
                     ? t.filterInner
                     : t.filterOuter}
@@ -356,7 +364,9 @@ export const ControlPanel: React.FC = () => {
               }}
               aria-label="Select District"
             >
-              <option value="">{t.allBangkokSubdistricts}</option>
+              <option value="">
+                {t.allSubdistrictsLabel} ({dataset?.meta.subdistrictCount ?? 0})
+              </option>
               {dataset?.districts.map((d) => (
                 <option key={d.code} value={d.code}>
                   {uiLang === 'th'
@@ -371,24 +381,36 @@ export const ControlPanel: React.FC = () => {
 
       {/* Scrollable Body */}
       <div className="panel-body">
-        {/* Compact Mastery Summary Strip */}
-        <div className="stats-strip">
-          <div className="stat-cell">
-            <span className="stat-label">{t.statsMastery}</span>
-            <strong className="stat-val">
-              {overallStats.mastered}/{overallStats.total}
+        {/* Clean Separate Mode Status Strip (NO 0% / 100%) */}
+        <div className="mode-progress-bar">
+          <div className="mode-progress-info">
+            <span className="mode-progress-label">
+              {mode === 'explore'
+                ? t.progressExploreLabel
+                : mode === 'locate'
+                  ? t.progressLocateLabel
+                  : t.progressRecallLabel}
+            </span>
+            <strong className="mode-progress-fraction">
+              {modeDoneCount} / {totalTargetCount}
             </strong>
           </div>
-          <div className="stat-cell">
-            <span className="stat-label">{t.statsAccuracy}</span>
-            <strong className="stat-val">{overallStats.accuracy}%</strong>
-          </div>
-          <div className="stat-cell">
-            <span className="stat-label">{t.statsStreak}</span>
-            <strong className="stat-val accent-amber">
-              <Flame size={14} />
-              {mode === 'recall' ? recallStreak : locateStreak}
-            </strong>
+
+          <div className="mode-progress-right">
+            {mode !== 'explore' && (
+              <span className="streak-pill">
+                <Flame size={13} />
+                {mode === 'recall' ? recallStreak : locateStreak}
+              </span>
+            )}
+            <button
+              type="button"
+              className="progress-link-btn"
+              onClick={() => setProgressOpen(true)}
+            >
+              <BarChart3 size={14} />
+              <span>{t.progressBtnLabel}</span>
+            </button>
           </div>
         </div>
 
@@ -435,46 +457,33 @@ export const ControlPanel: React.FC = () => {
                   <span>{t.zoomIntoSubdistricts}</span>
                 </button>
               </div>
-            ) : selectedShapeInfo ? (
+            ) : selectedSubdistrictInfo ? (
               <div className="detail-card">
                 <div className="detail-header">
                   <div>
                     <span className="detail-type-italic">
-                      {selectedShapeInfo.parentDistrict
+                      {selectedSubdistrictInfo.parentDistrict
                         ? uiLang === 'th'
-                          ? `${selectedShapeInfo.parentDistrict.typeLabel.th}${selectedShapeInfo.parentDistrict.name.th}`
-                          : `${selectedShapeInfo.parentDistrict.name.en} District`
+                          ? `${selectedSubdistrictInfo.parentDistrict.typeLabel.th}${selectedSubdistrictInfo.parentDistrict.name.th}`
+                          : `${selectedSubdistrictInfo.parentDistrict.name.en}`
                         : ''}
                     </span>
-                    {selectedShapeInfo.items.map((item) => (
-                      <div key={item.code} className="subdistrict-detail-item">
-                        <h2 className="detail-title">
-                          {item.typeLabel.th}
-                          {item.name.th}
-                        </h2>
-                        <p className="detail-subtitle-italic">
-                          {item.name.en}{' '}
-                          {item.postalCodes.length > 0
-                            ? `· ${item.postalCodes.join(', ')}`
-                            : ''}
-                        </p>
-                      </div>
-                    ))}
+                    <h2 className="detail-title">
+                      {selectedSubdistrictInfo.item.typeLabel.th}
+                      {selectedSubdistrictInfo.item.name.th}
+                    </h2>
+                    <p className="detail-subtitle-italic">
+                      {selectedSubdistrictInfo.item.name.en}{' '}
+                      {selectedSubdistrictInfo.item.postalCodes.length > 0
+                        ? `· ${selectedSubdistrictInfo.item.postalCodes.join(', ')}`
+                        : ''}
+                    </p>
                   </div>
                 </div>
 
-                {selectedShapeInfo.shape.isShared && (
-                  <div className="shared-notice">
-                    <span className="badge-amber-italic">
-                      {t.sharedZoneBadge}
-                    </span>
-                    <p>{t.sharedZoneExplain}</p>
-                  </div>
-                )}
-
                 <div className="detail-metrics">
                   <span>
-                    <strong>{selectedShapeInfo.shape.areaSqKm}</strong>{' '}
+                    <strong>{selectedSubdistrictInfo.shape.areaSqKm}</strong>{' '}
                     {t.areaSqKm}
                   </span>
                 </div>
@@ -486,7 +495,7 @@ export const ControlPanel: React.FC = () => {
               </div>
             )}
 
-            {/* Search + List */}
+            {/* Search Input with generous spacing below card */}
             <div className="search-box">
               <Search size={15} className="search-icon" />
               <input
@@ -502,11 +511,7 @@ export const ControlPanel: React.FC = () => {
               {scope === 'districts'
                 ? filteredList.map((item) => {
                     const d = item as (typeof activeDistricts)[number];
-                    const p = progress[d.code];
-                    const pct =
-                      p && p.attempts > 0
-                        ? Math.round((p.correct / p.attempts) * 100)
-                        : null;
+                    const isVisited = modeDoneSet.has(d.code);
                     return (
                       <button
                         key={d.code}
@@ -529,11 +534,9 @@ export const ControlPanel: React.FC = () => {
                           <span className="area-count-pill">
                             {d.subdistrictCount}
                           </span>
-                          {pct !== null && (
-                            <span
-                              className={`mastery-dot ${pct >= 75 ? 'good' : 'mid'}`}
-                            >
-                              {pct}%
+                          {isVisited && (
+                            <span className="visited-check" title={t.progressExploreLabel}>
+                              <Check size={13} />
                             </span>
                           )}
                         </div>
@@ -542,11 +545,7 @@ export const ControlPanel: React.FC = () => {
                   })
                 : filteredList.map((item) => {
                     const s = item as (typeof activeSubdistricts)[number];
-                    const p = progress[s.code];
-                    const pct =
-                      p && p.attempts > 0
-                        ? Math.round((p.correct / p.attempts) * 100)
-                        : null;
+                    const isVisited = modeDoneSet.has(s.code);
                     return (
                       <button
                         key={s.code}
@@ -568,11 +567,9 @@ export const ControlPanel: React.FC = () => {
                               {s.postalCodes[0]}
                             </span>
                           )}
-                          {pct !== null && (
-                            <span
-                              className={`mastery-dot ${pct >= 75 ? 'good' : 'mid'}`}
-                            >
-                              {pct}%
+                          {isVisited && (
+                            <span className="visited-check" title={t.progressExploreLabel}>
+                              <Check size={13} />
                             </span>
                           )}
                         </div>
@@ -592,10 +589,7 @@ export const ControlPanel: React.FC = () => {
               <div className="quiz-card">
                 <div className="quiz-progress-row">
                   <span>
-                    {t.statsScore}:{' '}
-                    <strong>
-                      {locateIndex + 1} / {locateQueue.length}
-                    </strong>
+                    {locateIndex + 1} / {locateQueue.length}
                   </span>
                   <span className="quiz-correct-count">
                     <CheckCircle2 size={14} /> {locateCorrectIds.length}
@@ -696,7 +690,7 @@ export const ControlPanel: React.FC = () => {
                 <span>
                   {t.recallFoundCount}:{' '}
                   <strong>
-                    {recallFoundIds.length} / {totalRecallTarget}
+                    {recallFoundIds.length} / {totalTargetCount}
                   </strong>
                 </span>
                 {focusedDistrictObj && (
@@ -712,7 +706,7 @@ export const ControlPanel: React.FC = () => {
                 <div
                   className="progress-bar-fill emerald"
                   style={{
-                    width: `${(recallFoundIds.length / Math.max(1, totalRecallTarget)) * 100}%`,
+                    width: `${(recallFoundIds.length / Math.max(1, totalTargetCount)) * 100}%`,
                   }}
                 />
               </div>
@@ -752,8 +746,8 @@ export const ControlPanel: React.FC = () => {
                 <div className="feedback-pill error">{t.recallNotMatched}</div>
               )}
 
-              {recallFoundIds.length === totalRecallTarget &&
-                totalRecallTarget > 0 && (
+              {recallFoundIds.length === totalTargetCount &&
+                totalTargetCount > 0 && (
                   <div className="feedback-pill success">
                     ★ {t.recallCompleted}
                   </div>
@@ -779,7 +773,6 @@ export const ControlPanel: React.FC = () => {
               </div>
             </div>
 
-            {/* Unlocked / Revealed Chips */}
             <div className="recall-chips">
               {(scope === 'districts' ? activeDistricts : activeSubdistricts)
                 .filter(
@@ -803,7 +796,6 @@ export const ControlPanel: React.FC = () => {
         )}
       </div>
 
-      {/* Desktop controls tip */}
       <div className="panel-footer-tip">{t.controlsTip}</div>
     </section>
   );

@@ -20,7 +20,7 @@ export const MapUtilities: React.FC = () => {
     showRiver,
     showMastery,
     flyToOverview,
-    flyToInnerBangkok,
+    flyToInnerCore,
     toggleTopDown,
     toggleLabels,
     toggleRiver,
@@ -44,7 +44,7 @@ export const MapUtilities: React.FC = () => {
       <button
         type="button"
         className="util-btn"
-        onClick={flyToInnerBangkok}
+        onClick={flyToInnerCore}
         title={t.innerZoomBtn}
       >
         <Crosshair size={15} />

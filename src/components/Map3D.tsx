@@ -263,6 +263,7 @@ const CameraRig: React.FC = () => {
 
 const SceneContent: React.FC = () => {
   const {
+    provinceCode,
     dataset,
     theme,
     uiLang,
@@ -302,13 +303,26 @@ const SceneContent: React.FC = () => {
       ? locateQueue[locateIndex]
       : null;
 
-  // Determine hint zone (for locate mode when hint active: highlight parent district or nearby districts)
   const hintDistrictCode = useMemo(() => {
     if (!dataset || !locateHintActive || !currentTargetCode) return null;
     if (scope === 'districts') return currentTargetCode;
     const sub = dataset.subdistricts.find((s) => s.code === currentTargetCode);
     return sub?.districtCode ?? null;
   }, [locateHintActive, currentTargetCode, scope, dataset]);
+
+  const levelProgress = progress[provinceCode][scope];
+  const exploredSet = useMemo(
+    () => new Set(levelProgress.explored),
+    [levelProgress.explored],
+  );
+  const locateDoneSet = useMemo(
+    () => new Set(levelProgress.locateDone),
+    [levelProgress.locateDone],
+  );
+  const recallDoneSet = useMemo(
+    () => new Set(levelProgress.recallDone),
+    [levelProgress.recallDone],
+  );
 
   if (!dataset) return null;
 
@@ -320,8 +334,6 @@ const SceneContent: React.FC = () => {
     }
   };
 
-  // Palette aligned with Terraforge Logo:
-  // Slate-Navy / Deep Teal / Emerald / Forge Amber-Orange
   const palette =
     theme === 'dark'
       ? {
@@ -371,9 +383,8 @@ const SceneContent: React.FC = () => {
         color="#38BDF8"
       />
 
-      {/* Base subtle platform disk */}
       <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, -0.02, 0]} receiveShadow>
-        <circleGeometry args={[28, 64]} />
+        <circleGeometry args={[32, 64]} />
         <meshStandardMaterial
           color={theme === 'dark' ? '#0E1824' : '#DCE5EE'}
           roughness={0.95}
@@ -404,11 +415,6 @@ const SceneContent: React.FC = () => {
             const isHinted =
               mode === 'locate' && hintDistrictCode === dist.code;
 
-            // Mastery calculation
-            const p = progress[dist.code];
-            const masteryRatio =
-              p && p.attempts > 0 ? p.correct / p.attempts : 0;
-
             let color = dist.isInnerCore
               ? idx % 2 === 0
                 ? palette.baseA
@@ -418,14 +424,20 @@ const SceneContent: React.FC = () => {
             const baseH = dist.isInnerCore ? 0.42 : 0.32;
             let targetHeight = baseH + (idx % 3) * 0.03;
 
-            if (showMastery && mode === 'explore' && p && p.attempts > 0) {
-              targetHeight = 0.32 + masteryRatio * 0.72;
-              color =
-                masteryRatio >= 0.8
-                  ? palette.correct
-                  : masteryRatio >= 0.4
-                    ? palette.hover
-                    : palette.revealed;
+            if (showMastery && mode === 'explore') {
+              const hasLocate = locateDoneSet.has(dist.code);
+              const hasRecall = recallDoneSet.has(dist.code);
+              const hasExplore = exploredSet.has(dist.code);
+              if (hasLocate && hasRecall) {
+                targetHeight = 1.02;
+                color = palette.correct;
+              } else if (hasLocate || hasRecall) {
+                targetHeight = 0.72;
+                color = palette.hover;
+              } else if (hasExplore) {
+                targetHeight = 0.52;
+                color = palette.revealed;
+              }
             }
 
             if (isLocateCorrect || isRecallFound) {
@@ -452,7 +464,6 @@ const SceneContent: React.FC = () => {
               targetHeight = 0.62;
             }
 
-            // Label visibility rules (no spoilers in quiz mode!)
             const allowLabel =
               mode === 'explore'
                 ? showLabels || isSelected || isHovered
@@ -517,23 +528,19 @@ const SceneContent: React.FC = () => {
             let targetHeight = isActiveDistrict ? 0.42 + (idx % 3) * 0.025 : 0.14;
 
             if (showMastery && mode === 'explore' && isActiveDistrict) {
-              const attempts = shape.codes.reduce(
-                (acc, c) => acc + (progress[c]?.attempts ?? 0),
-                0,
-              );
-              const correct = shape.codes.reduce(
-                (acc, c) => acc + (progress[c]?.correct ?? 0),
-                0,
-              );
-              if (attempts > 0) {
-                const ratio = correct / attempts;
-                targetHeight = 0.35 + ratio * 0.7;
-                color =
-                  ratio >= 0.8
-                    ? palette.correct
-                    : ratio >= 0.4
-                      ? palette.hover
-                      : palette.revealed;
+              const code = shape.codes[0];
+              const hasLocate = locateDoneSet.has(code);
+              const hasRecall = recallDoneSet.has(code);
+              const hasExplore = exploredSet.has(code);
+              if (hasLocate && hasRecall) {
+                targetHeight = 1.02;
+                color = palette.correct;
+              } else if (hasLocate || hasRecall) {
+                targetHeight = 0.72;
+                color = palette.hover;
+              } else if (hasExplore) {
+                targetHeight = 0.52;
+                color = palette.revealed;
               }
             }
 
@@ -562,17 +569,18 @@ const SceneContent: React.FC = () => {
             }
 
             const firstMeta = subdistrictMap.get(shape.codes[0]);
-            const labelNames = shape.codes
-              .map((c) => {
-                const m = subdistrictMap.get(c);
-                return m ? (uiLang === 'th' ? m.th : m.en) : c;
-              })
-              .join(' / ');
+            const labelText = firstMeta
+              ? uiLang === 'th'
+                ? firstMeta.th
+                : firstMeta.en
+              : shape.codes[0];
 
             const allowLabel =
               isActiveDistrict &&
               (mode === 'explore'
-                ? (focusedDistrictCode ? showLabels || isSelected || isHovered : isSelected || isHovered)
+                ? focusedDistrictCode
+                  ? showLabels || isSelected || isHovered
+                  : isSelected || isHovered
                 : anyLocateCorrect || anyRecallFound || anyRecallRevealed);
 
             return (
@@ -588,9 +596,9 @@ const SceneContent: React.FC = () => {
                   isSelected || isHovered ? palette.borderActive : palette.border
                 }
                 dimmed={!isActiveDistrict}
-                labelText={labelNames}
+                labelText={labelText}
                 labelSubtext={
-                  firstMeta && (isSelected || isHovered) && !shape.isShared
+                  firstMeta && (isSelected || isHovered)
                     ? uiLang === 'th'
                       ? firstMeta.en
                       : firstMeta.th

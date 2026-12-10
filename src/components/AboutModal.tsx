@@ -2,6 +2,7 @@ import React from 'react';
 import { X } from 'lucide-react';
 import { useTerraStore } from '../store/useTerraStore';
 import { translations } from '../i18n/translations';
+import logoImg from '../assets/logo.png';
 
 export const AboutModal: React.FC = () => {
   const { uiLang, aboutOpen, setAboutOpen } = useTerraStore();
@@ -20,10 +21,12 @@ export const AboutModal: React.FC = () => {
       <div className="modal-card" onClick={(e) => e.stopPropagation()}>
         <div className="modal-header">
           <div className="modal-brand">
-            <img src="/logo.png" alt="Terraforge" className="modal-logo" />
+            <img src={logoImg} alt="Terraguessr" className="modal-logo" />
             <div>
               <h2 id="about-modal-title">{t.aboutTitle}</h2>
-              <span className="patch-tag-italic">v0.0 · Bangkok Foundation</span>
+              <span className="patch-tag-italic">
+                v0.1 · Bangkok &amp; Samut Prakan
+              </span>
             </div>
           </div>
           <button
@@ -42,28 +45,28 @@ export const AboutModal: React.FC = () => {
           <h3>{t.aboutFeaturesTitle}</h3>
           <ul className="modal-list">
             <li>
-              <strong>3D Extruded Map Engine:</strong>{' '}
+              <strong>{uiLang === 'th' ? 'เพิ่มจังหวัดสมุทรปราการ:' : 'Added Samut Prakan:'}</strong>{' '}
               {uiLang === 'th'
-                ? 'เรนเดอร์แผนที่ 3 มิติเองด้วย Three.js ไม่มี Basemap จริง พร้อมแนวแม่น้ำเจ้าพระยา'
-                : 'Custom Three.js 3D extruded polygons with no distracting basemap + Chao Phraya River layer'}
+                ? 'ครบ 6 อำเภอ และ 50 ตำบล พร้อมแนวแม่น้ำเจ้าพระยาต่อเนื่องสู่อ่าวไทย'
+                : 'Complete 6 Amphoe & 50 Tambon with Chao Phraya River estuary'}
             </li>
             <li>
-              <strong>Bangkok Dataset:</strong>{' '}
+              <strong>{uiLang === 'th' ? 'แยก 180 แขวง กทม. ครบ 1:1:' : 'Separated all 180 Bangkok Khwaeng:'}</strong>{' '}
               {uiLang === 'th'
-                ? 'ครบทั้ง 50 เขต และ 180 แขวง พร้อมระบบเจาะลึก (Drill-down) และปุ่มซูมเขตชั้นใน'
-                : 'Complete 50 Khet & 180 Khwaeng with smooth camera drill-down & Inner Core quick zoom'}
+                ? 'แยกพื้นที่ทั้ง 7 เขตที่เคยรวมชื่อกันออกเป็นรูปทรงเดี่ยวทั้งหมดแล้ว ไม่มีชื่อซ้ำซ้อน'
+                : 'Split all 7 formerly combined subdistrict shapes into 180 distinct 3D polygons'}
             </li>
             <li>
-              <strong>3 Study Modes + Mastery:</strong>{' '}
+              <strong>{uiLang === 'th' ? 'ปุ่มปรับขนาดตัวอักษร A+ / A-:' : 'Text Zoom Controls (A- / A+):'}</strong>{' '}
               {uiLang === 'th'
-                ? 'โหมดสำรวจ (Explore), คลิกหา (Locate) และพิมพ์ตอบอัจฉริยะ ไทย/อังกฤษ (Recall) พร้อมบันทึกความจำลงเครื่อง'
-                : 'Explore, Locate (click), and smart bilingual Recall (type) modes with local mastery persistence'}
+                ? 'ย่อ-ขยายขนาดข้อความทั้งหน้าเว็บและป้ายชื่อได้ทันที'
+                : 'Scale all UI typography across desktop and mobile'}
             </li>
             <li>
-              <strong>Mobile & Desktop Responsive:</strong>{' '}
+              <strong>{uiLang === 'th' ? 'Progress แยกตามจังหวัดและโหมด:' : 'Separate Progress View:'}</strong>{' '}
               {uiLang === 'th'
-                ? 'รองรับหน้าจอโทรศัพท์แบบสัมผัสเต็มรูปแบบพร้อมแผงควบคุมพับเปิด-ปิดได้'
-                : 'Touch-friendly 3D controls and collapsible mobile bottom sheet'}
+                ? 'แยกสถิติระหว่างสำรวจ / คลิกหา / พิมพ์ตอบ และระหว่างจังหวัดอย่างชัดเจน'
+                : 'Dedicated progress breakdown per province, level, and mode without % clutter'}
             </li>
           </ul>
 
@@ -82,8 +85,8 @@ export const AboutModal: React.FC = () => {
           <h3>{t.aboutRoadmapTitle}</h3>
           <p className="modal-note">
             {uiLang === 'th'
-              ? 'Patch 0.1+ เตรียมขยายสู่ 77 จังหวัด · 928 อำเภอ · 7,436 ตำบลทั่วประเทศไทย และโหมดต่างประเทศในอนาคต'
-              : 'Patch 0.1+ expands to all 77 provinces, 928 districts, 7,436 subdistricts in Thailand, plus international countries.'}
+              ? 'Patch 0.2+ เตรียมขยายสู่ปริมณฑลและครบ 77 จังหวัดทั่วประเทศไทย รวมถึงโหมดต่างประเทศ'
+              : 'Patch 0.2+ expands across Greater Bangkok, all 77 provinces in Thailand, and international regions.'}
           </p>
         </div>
 

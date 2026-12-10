@@ -4,6 +4,7 @@ export type AppTheme = 'dark' | 'light';
 export type StudyMode = 'explore' | 'locate' | 'recall';
 export type MapScope = 'districts' | 'subdistricts';
 export type DistrictFilter = 'all' | 'inner' | 'outer';
+export type ProvinceCode = '10' | '11';
 
 export interface LocalizedText {
   th: string;
@@ -55,11 +56,13 @@ export interface SubdistrictShape {
   geometry: GeoPolygonGeometry;
 }
 
-export interface BangkokDataset {
+export interface ProvinceDataset {
   meta: {
     countryCode: string;
     provinceCode: string;
     name: LocalizedText;
+    districtType: LocalizedText;
+    subdistrictType: LocalizedText;
     version: string;
     districtCount: number;
     subdistrictCount: number;
@@ -75,9 +78,13 @@ export interface BangkokDataset {
   };
 }
 
-export interface AreaProgress {
-  attempts: number;
-  correct: number;
-  streak: number;
-  lastPracticedAt: number;
+export interface ModeProgressRecord {
+  explored: string[];
+  locateDone: string[];
+  recallDone: string[];
 }
+
+export type SeparateProgressMap = Record<ProvinceCode, {
+  districts: ModeProgressRecord;
+  subdistricts: ModeProgressRecord;
+}>;
