@@ -8,55 +8,72 @@ interface ProjectionSpec {
   scale: number;
 }
 
-const PROJECTIONS: Record<CountryCode, ProjectionSpec> = {
-  TH: {
-    originLon: 100.85,
-    originLat: 13.1,
-    cosLat: Math.cos((13.1 * Math.PI) / 180),
-    scale: 40,
-  },
-  LA: {
-    originLon: 100.85,
-    originLat: 13.1,
-    cosLat: Math.cos((13.1 * Math.PI) / 180),
-    scale: 40,
-  },
-  MM: {
-    originLon: 100.85,
-    originLat: 13.1,
-    cosLat: Math.cos((13.1 * Math.PI) / 180),
-    scale: 40,
-  },
-  US: {
-    originLon: -96.5,
-    originLat: 36.5,
-    cosLat: Math.cos((37.0 * Math.PI) / 180),
-    scale: 16,
-  },
-  JP: {
-    originLon: 137.0,
-    originLat: 36.2,
-    cosLat: Math.cos((36.2 * Math.PI) / 180),
-    scale: 28,
-  },
+const WORLD_SPEC: ProjectionSpec = {
+  originLon: 12,
+  originLat: 15,
+  cosLat: 1,
+  scale: 12,
 };
 
 export function projectLonLat(
   lon: number,
   lat: number,
-  country: CountryCode = 'TH',
+  _country: CountryCode = 'WORLD',
 ): [number, number] {
-  const spec = PROJECTIONS[country];
-  const x = (lon - spec.originLon) * spec.cosLat * spec.scale;
-  const y = (lat - spec.originLat) * spec.scale;
+  const x = (lon - WORLD_SPEC.originLon) * WORLD_SPEC.cosLat * WORLD_SPEC.scale;
+  const y = (lat - WORLD_SPEC.originLat) * WORLD_SPEC.scale;
   return [x, y];
+}
+
+export function worldToLonLat(wx: number, wz: number): [number, number] {
+  const lon = wx / (WORLD_SPEC.cosLat * WORLD_SPEC.scale) + WORLD_SPEC.originLon;
+  const lat = -wz / WORLD_SPEC.scale + WORLD_SPEC.originLat;
+  return [lon, lat];
+}
+
+function pointInRing(lon: number, lat: number, ring: number[][]): boolean {
+  let inside = false;
+  for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
+    const xi = ring[i][0];
+    const yi = ring[i][1];
+    const xj = ring[j][0];
+    const yj = ring[j][1];
+    const intersect =
+      yi > lat !== yj > lat &&
+      lon < ((xj - xi) * (lat - yi)) / (yj - yi + 1e-12) + xi;
+    if (intersect) inside = !inside;
+  }
+  return inside;
+}
+
+export function pointInGeoPolygon(
+  lon: number,
+  lat: number,
+  geometry: GeoPolygonGeometry,
+): boolean {
+  const polys =
+    geometry.type === 'Polygon'
+      ? [geometry.coordinates as number[][][]]
+      : (geometry.coordinates as number[][][][]);
+  for (const poly of polys) {
+    if (!poly.length || !pointInRing(lon, lat, poly[0])) continue;
+    let inHole = false;
+    for (let h = 1; h < poly.length; h++) {
+      if (pointInRing(lon, lat, poly[h])) {
+        inHole = true;
+        break;
+      }
+    }
+    if (!inHole) return true;
+  }
+  return false;
 }
 
 export function projectToWorld(
   lon: number,
   lat: number,
   yHeight = 0,
-  country: CountryCode = 'TH',
+  country: CountryCode = 'WORLD',
 ): [number, number, number] {
   const [x, y] = projectLonLat(lon, lat, country);
   return [x, yHeight, -y];

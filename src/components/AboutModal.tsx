@@ -14,6 +14,21 @@ interface ReleaseEntry {
 
 const RELEASE_HISTORY: ReleaseEntry[] = [
   {
+    version: 'Patch 0.8',
+    titleTh: 'แผนที่โลก 3 มิติ · เพิ่มประเทศจีน (33) และบราซิล (27) · สถานะเร็ว ๆ นี้ทุกประเทศ',
+    titleEn: 'Global 3D World Atlas, China (33), Brazil (27) & Worldwide "Coming Soon" Nations',
+    bulletsTh: [
+      'จัดวางเลย์เอาท์ใหม่เป็นแผนที่โลก 3 มิติเต็มรูปแบบ (World Equirectangular) ทุกประเทศตั้งอยู่บนพิกัดจริงรอบโลก รวมถึงอะแลสกาและฮาวายของสหรัฐฯ',
+      'เพิ่มประเทศจีนครบ 33 เขตระดับมณฑล (22 มณฑล 4 มหานคร 5 เขตปกครองตนเอง 2 เขตบริหารพิเศษ) และประเทศบราซิลครบ 27 พื้นที่ (26 รัฐ + 1 เขตสหพันธ์)',
+      'แสดงประเทศอื่นทั่วโลกอีก 170 ประเทศเป็นบล็อกแผนที่โลกแบบโต้ตอบได้ เมื่อชี้หรือคลิกจะแสดงชื่อไทย-อังกฤษพร้อมป้าย "เร็ว ๆ นี้ (Coming Soon)"',
+    ],
+    bulletsEn: [
+      'Unified all countries onto a true Global 3D World Map layout with real geographic positions (including Alaska & Hawaii)',
+      'Added China (33 provincial-level divisions across 6 regions) and Brazil (26 states + Distrito Federal across 5 regions)',
+      'Added all 170 remaining worldwide nations as interactive map silhouettes showing bilingual "Coming Soon" status on hover or click',
+    ],
+  },
+  {
     version: 'Patch 0.7',
     titleTh: 'เพิ่มประเทศเมียนมา (14 รัฐ / เขตภาคติดพรมแดนไทย) · หมุดคริสตัล 3 มิติธีม 7erra',
     titleEn: 'Bordering Myanmar (14 Divisions) & Redesigned 7erra Hex-Crystal 3D Beacons',
@@ -149,7 +164,7 @@ export const AboutModal: React.FC = () => {
             <div>
               <h2 id="about-modal-title">{t.aboutTitle}</h2>
               <span className="patch-tag-italic">
-                v0.7 · TH (77) · LA (18) · MM (14) · US (50 + Capitals) · JP (47)
+                v0.8 · World (177) · TH (77) · LA (18) · MM (14) · CN (33) · BR (27) · US (50+Capitals) · JP (47)
               </span>
             </div>
           </div>
@@ -191,7 +206,7 @@ export const AboutModal: React.FC = () => {
             <>
               <p className="modal-lead">{t.aboutDesc}</p>
 
-              <h3>Patch 0.7</h3>
+              <h3>Patch 0.8</h3>
               <ul className="modal-list">
                 {(uiLang === 'th'
                   ? RELEASE_HISTORY[0].bulletsTh
@@ -208,7 +223,7 @@ export const AboutModal: React.FC = () => {
 
               <h3>{t.aboutDataTitle}</h3>
               <p className="modal-note">
-                Thailand: GeoThai / OCHA COD-AB (CC BY 3.0 IGO) · Laos: geoBoundaries (CC BY 4.0) · Myanmar: Natural Earth Admin-1 · USA: PublicaMundi US States · Japan: dataofjapan/land Prefectures
+                Thailand: GeoThai / OCHA COD-AB · Laos: geoBoundaries · World / Myanmar / China / Brazil: Natural Earth Admin-0 &amp; Admin-1 · USA: PublicaMundi · Japan: dataofjapan/land
               </p>
             </>
           ) : (

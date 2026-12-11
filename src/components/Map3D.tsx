@@ -11,13 +11,14 @@ import {
   getActiveSubdistrictList,
   useTerraStore,
 } from '../store/useTerraStore';
-import { buildExtrudedGeo, projectToWorld } from '../utils/geoTo3d';
+import { buildExtrudedGeo, projectLonLat, projectToWorld } from '../utils/geoTo3d';
+import { translations } from '../i18n/translations';
 import type {
   CityItem,
   CountryCode,
   GeoPolygonGeometry,
-  ProvinceItem,
   RegionFilter,
+  WorldCountryItem,
 } from '../types/geo';
 
 interface BlockVisualProps {
@@ -377,81 +378,94 @@ const MergedMapLayer: React.FC<MergedMapLayerProps> = React.memo(
 
 MergedMapLayer.displayName = 'MergedMapLayer';
 
-interface NeighborCountryLayerProps {
-  provinces: ProvinceItem[];
-  countryCode: 'TH' | 'LA' | 'MM';
-  label: string;
-  anchorLonLat: [number, number];
+const PLAYABLE_WORLD_COLORS_DARK: Record<string, string> = {
+  TH: '#10B981',
+  LA: '#14B8A6',
+  MM: '#0EA5E9',
+  CN: '#F97316',
+  BR: '#22C55E',
+  US: '#3B82F6',
+  JP: '#F59E0B',
+};
+
+const PLAYABLE_WORLD_COLORS_LIGHT: Record<string, string> = {
+  TH: '#34D399',
+  LA: '#2DD4BF',
+  MM: '#38BDF8',
+  CN: '#FB923C',
+  BR: '#4ADE80',
+  US: '#60A5FA',
+  JP: '#FBBF24',
+};
+
+interface WorldPlayableBlockProps {
+  item: WorldCountryItem;
+  isWorldMode: boolean;
+  isHovered: boolean;
+  showWorldLabel: boolean;
   unitH: number;
   theme: 'dark' | 'light';
-  isHovered: boolean;
-  onHover: (hovered: boolean) => void;
-  onActivate: () => void;
+  uiLang: 'th' | 'en';
+  onHover: (code: CountryCode | null) => void;
+  onActivate: (code: Exclude<CountryCode, 'WORLD'>) => void;
 }
 
-const NeighborCountryLayer: React.FC<NeighborCountryLayerProps> = React.memo(
+const WorldPlayableBlock: React.FC<WorldPlayableBlockProps> = React.memo(
   ({
-    provinces,
-    countryCode,
-    label,
-    anchorLonLat,
+    item,
+    isWorldMode,
+    isHovered,
+    showWorldLabel,
     unitH,
     theme,
-    isHovered,
+    uiLang,
     onHover,
     onActivate,
   }) => {
     const downPos = useRef<[number, number] | null>(null);
-
-    const { mergedMeshGeo, mergedBorderGeo } = useMemo(() => {
-      const meshes: THREE.BufferGeometry[] = [];
-      const borders: THREE.BufferGeometry[] = [];
-      for (const p of provinces) {
-        const { extrudeGeometry, borderGeometry } = buildExtrudedGeo(
-          p.geometry,
-          countryCode,
-        );
-        meshes.push(extrudeGeometry);
-        borders.push(borderGeometry);
-      }
-      const m = meshes.length > 0 ? mergeGeometries(meshes, false) : null;
-      const b = borders.length > 0 ? mergeGeometries(borders, false) : null;
-      for (const g of meshes) g.dispose();
-      for (const g of borders) g.dispose();
-      return { mergedMeshGeo: m, mergedBorderGeo: b };
-    }, [provinces, countryCode]);
+    const { extrudeGeometry, borderGeometry } = useMemo(
+      () => buildExtrudedGeo(item.geometry, 'WORLD'),
+      [item.geometry],
+    );
 
     useEffect(() => {
       return () => {
-        mergedMeshGeo?.dispose();
-        mergedBorderGeo?.dispose();
+        extrudeGeometry.dispose();
+        borderGeometry.dispose();
       };
-    }, [mergedMeshGeo, mergedBorderGeo]);
+    }, [extrudeGeometry, borderGeometry]);
 
-    const h = unitH * (isHovered ? 0.95 : 0.62);
-    const labelPos = useMemo(
-      () => projectToWorld(anchorLonLat[0], anchorLonLat[1], h + unitH * 1.1, countryCode),
-      [anchorLonLat, h, unitH, countryCode],
-    );
+    const pCode = item.playableCode;
+    if (!pCode) return null;
 
-    if (!mergedMeshGeo || !mergedBorderGeo) return null;
+    const h = isWorldMode
+      ? unitH * (isHovered ? 0.92 : 0.62)
+      : unitH * (isHovered ? 0.72 : 0.42);
 
-    const baseColor =
-      theme === 'dark'
+    const fillHex = isWorldMode
+      ? theme === 'dark'
+        ? PLAYABLE_WORLD_COLORS_DARK[pCode] ?? '#14B8A6'
+        : PLAYABLE_WORLD_COLORS_LIGHT[pCode] ?? '#2DD4BF'
+      : theme === 'dark'
         ? isHovered
-          ? '#244A5E'
-          : '#162838'
+          ? '#1F4F5E'
+          : '#162C3C'
         : isHovered
-          ? '#9CC5D4'
-          : '#CBD8E4';
+          ? '#8CC8D4'
+          : '#C2D6E2';
 
-    const borderHex = theme === 'dark' ? '#475569' : '#94A3B8';
+    const labelPos = projectToWorld(
+      item.centroid[0],
+      item.centroid[1],
+      h + unitH * 0.65,
+      'WORLD',
+    );
 
     return (
       <group>
         <group rotation={[-Math.PI / 2, 0, 0]} scale={[1, 1, h]}>
           <mesh
-            geometry={mergedMeshGeo}
+            geometry={extrudeGeometry}
             onPointerDown={(e) => {
               e.stopPropagation();
               downPos.current = [e.clientX, e.clientY];
@@ -466,59 +480,347 @@ const NeighborCountryLayer: React.FC<NeighborCountryLayerProps> = React.memo(
                 );
                 if (dist > 7) return;
               }
-              onActivate();
+              onActivate(pCode);
             }}
             onPointerOver={(e) => {
               e.stopPropagation();
               document.body.style.cursor = 'pointer';
-              onHover(true);
+              onHover(pCode);
             }}
             onPointerOut={(e) => {
               e.stopPropagation();
               document.body.style.cursor = 'auto';
-              onHover(false);
+              onHover(null);
             }}
           >
             <meshStandardMaterial
-              color={baseColor}
-              roughness={0.75}
-              metalness={0.05}
-              transparent
-              opacity={isHovered ? 0.78 : 0.45}
+              color={fillHex}
+              roughness={0.5}
+              metalness={0.08}
+              transparent={!isWorldMode}
+              opacity={isWorldMode ? 1 : isHovered ? 0.86 : 0.62}
             />
           </mesh>
-          <lineSegments geometry={mergedBorderGeo}>
+          <lineSegments geometry={borderGeometry}>
             <lineBasicMaterial
-              color={borderHex}
+              color={isHovered ? '#FFF7ED' : theme === 'dark' ? '#64748B' : '#475569'}
               transparent
-              opacity={isHovered ? 0.68 : 0.32}
+              opacity={isWorldMode ? 0.82 : isHovered ? 0.7 : 0.4}
             />
           </lineSegments>
         </group>
 
+        {(isHovered || (isWorldMode && showWorldLabel)) && (
+          <Html
+            position={labelPos}
+            center
+            zIndexRange={[9, 0]}
+            style={{ pointerEvents: 'none' }}
+          >
+            <div className={`map-3d-label ${theme} ${isHovered ? 'highlighted' : ''}`}>
+              <span className="map-3d-label-main">{item.name[uiLang]}</span>
+              <span className="map-3d-label-sub">
+                {uiLang === 'th' ? 'คลิกเพื่อเข้าฝึก' : 'Click to Study'}
+              </span>
+            </div>
+          </Html>
+        )}
+      </group>
+    );
+  },
+);
+
+WorldPlayableBlock.displayName = 'WorldPlayableBlock';
+
+interface WorldHighlightOverlayProps {
+  item: WorldCountryItem;
+  unitH: number;
+  isWorldMode: boolean;
+  theme: 'dark' | 'light';
+  uiLang: 'th' | 'en';
+  comingSoonLabel: string;
+}
+
+const WorldHighlightOverlay: React.FC<WorldHighlightOverlayProps> = React.memo(
+  ({ item, unitH, isWorldMode, theme, uiLang, comingSoonLabel }) => {
+    const { extrudeGeometry, borderGeometry } = useMemo(
+      () => buildExtrudedGeo(item.geometry, 'WORLD'),
+      [item.geometry],
+    );
+
+    useEffect(() => {
+      return () => {
+        extrudeGeometry.dispose();
+        borderGeometry.dispose();
+      };
+    }, [extrudeGeometry, borderGeometry]);
+
+    const h = unitH * (isWorldMode ? 0.56 : 0.4);
+    const labelPos = projectToWorld(
+      item.centroid[0],
+      item.centroid[1],
+      h + unitH * 0.75,
+      'WORLD',
+    );
+
+    return (
+      <group>
+        <group rotation={[-Math.PI / 2, 0, 0]} scale={[1, 1, h]}>
+          <mesh geometry={extrudeGeometry}>
+            <meshStandardMaterial
+              color={theme === 'dark' ? '#3B4D63' : '#94A3B8'}
+              emissive="#F59E0B"
+              emissiveIntensity={0.18}
+              roughness={0.55}
+            />
+          </mesh>
+          <lineSegments geometry={borderGeometry}>
+            <lineBasicMaterial color="#FBBF24" transparent opacity={0.9} />
+          </lineSegments>
+        </group>
         <Html
           position={labelPos}
           center
-          zIndexRange={[6, 0]}
+          zIndexRange={[10, 0]}
           style={{ pointerEvents: 'none' }}
         >
-          <button
-            type="button"
-            className={`neighbor-country-pill ${theme} ${isHovered ? 'hovered' : ''}`}
-            style={{ pointerEvents: 'auto' }}
-            onMouseEnter={() => onHover(true)}
-            onMouseLeave={() => onHover(false)}
-            onClick={onActivate}
-          >
-            <span>{label}</span>
-          </button>
+          <div className={`map-3d-label ${theme} highlighted coming-soon-pill`}>
+            <span className="map-3d-label-main">
+              {item.name[uiLang]} ({uiLang === 'th' ? item.name.en : item.name.th})
+            </span>
+            <span className="map-3d-label-sub">{comingSoonLabel}</span>
+          </div>
         </Html>
       </group>
     );
   },
 );
 
-NeighborCountryLayer.displayName = 'NeighborCountryLayer';
+WorldHighlightOverlay.displayName = 'WorldHighlightOverlay';
+
+interface WorldAtlasLayerProps {
+  countries: WorldCountryItem[];
+  activeCountry: CountryCode;
+  showHome: boolean;
+  showLabels: boolean;
+  unitH: number;
+  theme: 'dark' | 'light';
+  uiLang: 'th' | 'en';
+  neighborHovered: CountryCode | null;
+  hoveredComingSoon: WorldCountryItem | null;
+  selectedComingSoon: WorldCountryItem | null;
+  onHoverPlayable: (code: CountryCode | null) => void;
+  onActivatePlayable: (code: Exclude<CountryCode, 'WORLD'>) => void;
+  onHoverComingSoon: (item: WorldCountryItem | null) => void;
+  onSelectComingSoon: (item: WorldCountryItem | null) => void;
+}
+
+const WorldAtlasLayer: React.FC<WorldAtlasLayerProps> = React.memo(
+  ({
+    countries,
+    activeCountry,
+    showHome,
+    showLabels,
+    unitH,
+    theme,
+    uiLang,
+    neighborHovered,
+    hoveredComingSoon,
+    selectedComingSoon,
+    onHoverPlayable,
+    onActivatePlayable,
+    onHoverComingSoon,
+    onSelectComingSoon,
+  }) => {
+    const downPos = useRef<[number, number] | null>(null);
+    const isWorldMode = activeCountry === 'WORLD';
+
+    const playableCountries = useMemo(
+      () =>
+        countries.filter(
+          (c) => c.playableCode && (isWorldMode || c.playableCode !== activeCountry),
+        ),
+      [countries, isWorldMode, activeCountry],
+    );
+
+    const comingSoonCountries = useMemo(
+      () => countries.filter((c) => !c.playableCode),
+      [countries],
+    );
+
+    const { mergedSoonMesh, mergedSoonBorder, triRanges } = useMemo(() => {
+      const meshes: THREE.BufferGeometry[] = [];
+      const borders: THREE.BufferGeometry[] = [];
+      const ranges: { start: number; end: number; item: WorldCountryItem }[] = [];
+      let triCursor = 0;
+
+      for (const c of comingSoonCountries) {
+        const { extrudeGeometry, borderGeometry } = buildExtrudedGeo(c.geometry, 'WORLD');
+        const vertCount = extrudeGeometry.getAttribute('position').count;
+        const triCount = vertCount / 3;
+        meshes.push(extrudeGeometry);
+        borders.push(borderGeometry);
+        ranges.push({ start: triCursor, end: triCursor + triCount, item: c });
+        triCursor += triCount;
+      }
+
+      const m = meshes.length > 0 ? mergeGeometries(meshes, false) : null;
+      const b = borders.length > 0 ? mergeGeometries(borders, false) : null;
+      for (const g of meshes) g.dispose();
+      for (const g of borders) g.dispose();
+      return { mergedSoonMesh: m, mergedSoonBorder: b, triRanges: ranges };
+    }, [comingSoonCountries]);
+
+    useEffect(() => {
+      return () => {
+        mergedSoonMesh?.dispose();
+        mergedSoonBorder?.dispose();
+      };
+    }, [mergedSoonMesh, mergedSoonBorder]);
+
+    const graticuleGeo = useMemo(() => {
+      const pts: number[] = [];
+      for (let lat = -60; lat <= 75; lat += 30) {
+        const [x1, y1] = projectLonLat(-180, lat, 'WORLD');
+        const [x2, y2] = projectLonLat(180, lat, 'WORLD');
+        pts.push(x1, -0.02, -y1, x2, -0.02, -y2);
+      }
+      for (let lon = -180; lon <= 180; lon += 30) {
+        const [x1, y1] = projectLonLat(lon, -60, 'WORLD');
+        const [x2, y2] = projectLonLat(lon, 82, 'WORLD');
+        pts.push(x1, -0.02, -y1, x2, -0.02, -y2);
+      }
+      const g = new THREE.BufferGeometry();
+      g.setAttribute('position', new THREE.Float32BufferAttribute(pts, 3));
+      return g;
+    }, []);
+
+    useEffect(() => {
+      return () => graticuleGeo.dispose();
+    }, [graticuleGeo]);
+
+    const findCountryFromFace = (
+      faceIndex: number | null | undefined,
+    ): WorldCountryItem | null => {
+      if (faceIndex === undefined || faceIndex === null || faceIndex < 0) return null;
+      let lo = 0;
+      let hi = triRanges.length - 1;
+      while (lo <= hi) {
+        const mid = (lo + hi) >> 1;
+        const r = triRanges[mid];
+        if (faceIndex < r.start) hi = mid - 1;
+        else if (faceIndex >= r.end) lo = mid + 1;
+        else return r.item;
+      }
+      return null;
+    };
+
+    const soonH = unitH * (isWorldMode ? 0.3 : 0.24);
+    const soonFill = theme === 'dark' ? '#152232' : '#CBD5E1';
+    const soonBorder = theme === 'dark' ? '#334155' : '#94A3B8';
+    const activeSoon = !showHome ? (hoveredComingSoon ?? selectedComingSoon) : null;
+    const t = translations[uiLang];
+
+    return (
+      <group>
+        {/* Subtle Global Cartographic Graticule */}
+        <lineSegments geometry={graticuleGeo}>
+          <lineBasicMaterial
+            color={theme === 'dark' ? '#1E3A5F' : '#94A3B8'}
+            transparent
+            opacity={isWorldMode || showHome ? 0.28 : 0.14}
+          />
+        </lineSegments>
+
+        {/* All 170 Coming Soon Countries (Single Batched Draw Call + Exact Raycast) */}
+        {mergedSoonMesh && mergedSoonBorder && (
+          <group rotation={[-Math.PI / 2, 0, 0]} scale={[1, 1, soonH]}>
+            <mesh
+              geometry={mergedSoonMesh}
+              onPointerDown={(e) => {
+                if (showHome) return;
+                e.stopPropagation();
+                downPos.current = [e.clientX, e.clientY];
+              }}
+              onClick={(e) => {
+                if (showHome) return;
+                e.stopPropagation();
+                if (e.button !== 0) return;
+                if (downPos.current) {
+                  const dist = Math.hypot(
+                    e.clientX - downPos.current[0],
+                    e.clientY - downPos.current[1],
+                  );
+                  if (dist > 7) return;
+                }
+                const hit = findCountryFromFace(e.faceIndex);
+                if (hit) onSelectComingSoon(hit);
+              }}
+              onPointerMove={(e) => {
+                if (showHome) return;
+                e.stopPropagation();
+                const hit = findCountryFromFace(e.faceIndex);
+                document.body.style.cursor = hit ? 'pointer' : 'auto';
+                onHoverComingSoon(hit);
+              }}
+              onPointerOut={(e) => {
+                if (showHome) return;
+                e.stopPropagation();
+                document.body.style.cursor = 'auto';
+                onHoverComingSoon(null);
+              }}
+            >
+              <meshStandardMaterial
+                color={soonFill}
+                roughness={0.85}
+                metalness={0.04}
+                transparent={!isWorldMode && !showHome}
+                opacity={isWorldMode || showHome ? 0.92 : 0.52}
+              />
+            </mesh>
+            <lineSegments geometry={mergedSoonBorder}>
+              <lineBasicMaterial
+                color={soonBorder}
+                transparent
+                opacity={isWorldMode || showHome ? 0.55 : 0.28}
+              />
+            </lineSegments>
+          </group>
+        )}
+
+        {/* Active Hover / Selected Coming Soon Country Highlight */}
+        {activeSoon && (
+          <WorldHighlightOverlay
+            item={activeSoon}
+            unitH={unitH}
+            isWorldMode={isWorldMode}
+            theme={theme}
+            uiLang={uiLang}
+            comingSoonLabel={t.comingSoonLong}
+          />
+        )}
+
+        {/* Playable Countries (Interactive World Jump Targets) */}
+        {playableCountries.map((c) => (
+          <WorldPlayableBlock
+            key={c.code}
+            item={c}
+            isWorldMode={isWorldMode}
+            isHovered={!showHome && neighborHovered === c.playableCode}
+            showWorldLabel={!showHome && showLabels}
+            unitH={unitH}
+            theme={theme}
+            uiLang={uiLang}
+            onHover={onHoverPlayable}
+            onActivate={onActivatePlayable}
+          />
+        ))}
+      </group>
+    );
+  },
+);
+
+WorldAtlasLayer.displayName = 'WorldAtlasLayer';
 
 interface CityBeaconProps {
   city: CityItem;
@@ -867,9 +1169,10 @@ const CameraRig: React.FC = () => {
     controlsRef.current.target.lerp(goalTarget.current, alpha);
     controlsRef.current.update();
 
+    const convergeEps = Math.max(0.05, cameraPreset.span * 0.002);
     if (
-      camera.position.distanceTo(goalPos.current) < 0.05 &&
-      controlsRef.current.target.distanceTo(goalTarget.current) < 0.05
+      camera.position.distanceTo(goalPos.current) < convergeEps &&
+      controlsRef.current.target.distanceTo(goalTarget.current) < convergeEps
     ) {
       isFlying.current = false;
     }
@@ -883,9 +1186,9 @@ const CameraRig: React.FC = () => {
       dampingFactor={0.08}
       screenSpacePanning={false}
       autoRotate={showHome}
-      autoRotateSpeed={0.65}
-      minDistance={0.5}
-      maxDistance={1200}
+      autoRotateSpeed={0.5}
+      minDistance={0.35}
+      maxDistance={7200}
       minPolarAngle={0.1}
       maxPolarAngle={Math.PI / 2.22}
       rotateSpeed={0.75}
@@ -914,8 +1217,11 @@ const SceneContent: React.FC = () => {
   const allSubdistrictsData = useTerraStore((s) => s.allSubdistrictsData);
   const laosData = useTerraStore((s) => s.laosData);
   const myanmarData = useTerraStore((s) => s.myanmarData);
+  const chinaData = useTerraStore((s) => s.chinaData);
+  const brazilData = useTerraStore((s) => s.brazilData);
   const usaData = useTerraStore((s) => s.usaData);
   const japanData = useTerraStore((s) => s.japanData);
+  const worldData = useTerraStore((s) => s.worldData);
   const activeProvince = useTerraStore((s) => s.activeProvince);
   const theme = useTerraStore((s) => s.theme);
   const uiLang = useTerraStore((s) => s.uiLang);
@@ -929,6 +1235,8 @@ const SceneContent: React.FC = () => {
   const selectedId = useTerraStore((s) => s.selectedId);
   const hoveredId = useTerraStore((s) => s.hoveredId);
   const neighborHovered = useTerraStore((s) => s.neighborHovered);
+  const hoveredComingSoon = useTerraStore((s) => s.hoveredComingSoon);
+  const selectedComingSoon = useTerraStore((s) => s.selectedComingSoon);
   const showHome = useTerraStore((s) => s.showHome);
   const showLabels = useTerraStore((s) => s.showLabels);
   const showMastery = useTerraStore((s) => s.showMastery);
@@ -944,6 +1252,8 @@ const SceneContent: React.FC = () => {
   const setSelectedId = useTerraStore((s) => s.setSelectedId);
   const setHoveredId = useTerraStore((s) => s.setHoveredId);
   const setNeighborHovered = useTerraStore((s) => s.setNeighborHovered);
+  const setHoveredComingSoon = useTerraStore((s) => s.setHoveredComingSoon);
+  const selectComingSoonCountry = useTerraStore((s) => s.selectComingSoonCountry);
   const setCountry = useTerraStore((s) => s.setCountry);
   const submitLocateClick = useTerraStore((s) => s.submitLocateClick);
   const getCurrentProgressKey = useTerraStore((s) => s.getCurrentProgressKey);
@@ -953,11 +1263,16 @@ const SceneContent: React.FC = () => {
       ? scope === 'capitals'
         ? 'capitals'
         : 'provinces'
-      : country === 'JP' || country === 'MM'
+      : country === 'JP' ||
+          country === 'MM' ||
+          country === 'CN' ||
+          country === 'BR' ||
+          country === 'WORLD'
         ? 'provinces'
         : scope;
   const isProvinceLikeScope =
-    effectiveScope === 'provinces' || effectiveScope === 'capitals';
+    country !== 'WORLD' &&
+    (effectiveScope === 'provinces' || effectiveScope === 'capitals');
   const isUsCapitalsMode = country === 'US' && effectiveScope === 'capitals';
   const unitH = Math.max(0.035, cameraPreset.span * 0.022);
 
@@ -1096,10 +1411,21 @@ const SceneContent: React.FC = () => {
         thailandData,
         laosData,
         myanmarData,
+        chinaData,
+        brazilData,
         usaData,
         japanData,
       }),
-    [country, thailandData, laosData, myanmarData, usaData, japanData],
+    [
+      country,
+      thailandData,
+      laosData,
+      myanmarData,
+      chinaData,
+      brazilData,
+      usaData,
+      japanData,
+    ],
   );
 
   const capitalByParentMap = useMemo(() => {
@@ -1260,8 +1586,8 @@ const SceneContent: React.FC = () => {
     ],
   );
 
-  // Neighbor country ambient geometry when viewing country overview (!focusedProvinceCode && !showHome)
-  const showNeighborLayer = !showHome && !focusedProvinceCode && !focusedDistrictCode;
+  // Render full 3D World Atlas across Earth unless focused deeply into one province/district
+  const showWorldAtlas = showHome || (!focusedProvinceCode && !focusedDistrictCode);
 
   return (
     <>
@@ -1278,66 +1604,33 @@ const SceneContent: React.FC = () => {
         color="#38BDF8"
       />
 
-      {/* Wide Studio Stage Floor */}
-      <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, -0.05, 0]} receiveShadow>
-        <circleGeometry args={[750, 64]} />
+      {/* Wide Global Ocean Stage Floor */}
+      <mesh rotation={[-Math.PI / 2, 0, 0]} position={[-144, -0.05, 0]} receiveShadow>
+        <planeGeometry args={[10000, 5600]} />
         <meshStandardMaterial
-          color={theme === 'dark' ? '#0E1824' : '#DCE5EE'}
+          color={theme === 'dark' ? '#0C1623' : '#DCE6F0'}
           roughness={0.95}
           metalness={0.05}
         />
       </mesh>
 
-      {/* AMBIENT CLICKABLE NEIGHBOR COUNTRIES (Direct Map Switching across TH <-> LA <-> MM!) */}
-      {showNeighborLayer && (country === 'TH' || country === 'MM') && (
-        <NeighborCountryLayer
-          provinces={laosData.provinces}
-          countryCode="LA"
-          label={
-            uiLang === 'th' ? 'ประเทศลาว · ไปยังลาว →' : 'Laos · Go to Laos →'
-          }
-          anchorLonLat={[105.7, 16.55]}
+      {/* UNIFIED 3D WORLD ATLAS (7 Playable Countries + 170 Coming Soon Countries) */}
+      {showWorldAtlas && (
+        <WorldAtlasLayer
+          countries={worldData.countries}
+          activeCountry={showHome ? 'WORLD' : country}
+          showHome={showHome}
+          showLabels={showLabels}
           unitH={unitH}
           theme={theme}
-          isHovered={neighborHovered === 'LA'}
-          onHover={(h) => setNeighborHovered(h ? 'LA' : null)}
-          onActivate={() => setCountry('LA', 'all')}
-        />
-      )}
-
-      {showNeighborLayer && (country === 'TH' || country === 'LA') && (
-        <NeighborCountryLayer
-          provinces={myanmarData.provinces}
-          countryCode="MM"
-          label={
-            uiLang === 'th'
-              ? '← ประเทศเมียนมา · ไปยังเมียนมา'
-              : '← Myanmar · Go to Myanmar'
-          }
-          anchorLonLat={[97.0, 16.6]}
-          unitH={unitH}
-          theme={theme}
-          isHovered={neighborHovered === 'MM'}
-          onHover={(h) => setNeighborHovered(h ? 'MM' : null)}
-          onActivate={() => setCountry('MM', 'all')}
-        />
-      )}
-
-      {showNeighborLayer && (country === 'LA' || country === 'MM') && (
-        <NeighborCountryLayer
-          provinces={thailandData.provinces}
-          countryCode="TH"
-          label={
-            uiLang === 'th'
-              ? 'ประเทศไทย · ไปยังไทย →'
-              : 'Thailand · Go to Thailand →'
-          }
-          anchorLonLat={[100.6, 15.2]}
-          unitH={unitH}
-          theme={theme}
-          isHovered={neighborHovered === 'TH'}
-          onHover={(h) => setNeighborHovered(h ? 'TH' : null)}
-          onActivate={() => setCountry('TH', 'all')}
+          uiLang={uiLang}
+          neighborHovered={neighborHovered}
+          hoveredComingSoon={hoveredComingSoon}
+          selectedComingSoon={selectedComingSoon}
+          onHoverPlayable={setNeighborHovered}
+          onActivatePlayable={(c) => setCountry(c, 'all')}
+          onHoverComingSoon={setHoveredComingSoon}
+          onSelectComingSoon={(item) => selectComingSoonCountry(item, false)}
         />
       )}
 
@@ -1825,7 +2118,7 @@ export const Map3D: React.FC = () => {
       <Canvas
         shadows
         dpr={[1, 2]}
-        camera={{ position: [0, 420, 320], fov: 42, near: 0.05, far: 3000 }}
+        camera={{ position: [0, 2100, 1400], fov: 42, near: 0.15, far: 18000 }}
         gl={{ antialias: true, powerPreference: 'high-performance' }}
       >
         <SceneContent />

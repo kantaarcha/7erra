@@ -1,6 +1,8 @@
 import React from 'react';
 import {
   BarChart3,
+  ChevronDown,
+  Globe,
   Info,
   Landmark,
   Layers,
@@ -11,6 +13,7 @@ import {
 } from 'lucide-react';
 import { useTerraStore } from '../store/useTerraStore';
 import { translations } from '../i18n/translations';
+import type { CountryCode } from '../types/geo';
 import logoImg from '../assets/logo.png';
 
 export const TopBar: React.FC = () => {
@@ -25,6 +28,7 @@ export const TopBar: React.FC = () => {
     activeProvince,
     setShowHome,
     setCountry,
+    enterWorldOverview,
     setUiLang,
     toggleTheme,
     increaseFontScale,
@@ -41,23 +45,29 @@ export const TopBar: React.FC = () => {
   const contextLabel =
     focusedProvinceCode && activeProvince
       ? activeProvince.meta.name[uiLang]
-      : country === 'US'
-        ? scope === 'capitals'
-          ? `${t.countryUsa} · ${t.usCapitalsSummary}`
-          : `${t.countryUsa} · ${t.usAdminSummary}`
-        : country === 'JP'
-          ? `${t.countryJapan} · ${t.jpAdminSummary}`
-          : country === 'MM'
-            ? `${t.countryMyanmar} · ${t.mmAdminSummary}`
-            : country === 'LA'
-              ? scope === 'districts'
-                ? `${t.countryLaos} · 148 ${t.districtsCountLabel}`
-                : `${t.countryLaos} · ${t.laAdminSummary}`
-              : scope === 'districts'
-                ? t.allDistrictsTitle
-                : scope === 'subdistricts'
-                  ? t.allSubdistrictsNationalTitle
-                  : `${t.countryThailand} · ${t.thAdminSummary}`;
+      : country === 'WORLD'
+        ? `${t.countryWorld} · ${t.worldAdminSummary}`
+        : country === 'CN'
+          ? `${t.countryChina} · ${t.cnAdminSummary}`
+          : country === 'BR'
+            ? `${t.countryBrazil} · ${t.brAdminSummary}`
+            : country === 'US'
+              ? scope === 'capitals'
+                ? `${t.countryUsa} · ${t.usCapitalsSummary}`
+                : `${t.countryUsa} · ${t.usAdminSummary}`
+              : country === 'JP'
+                ? `${t.countryJapan} · ${t.jpAdminSummary}`
+                : country === 'MM'
+                  ? `${t.countryMyanmar} · ${t.mmAdminSummary}`
+                  : country === 'LA'
+                    ? scope === 'districts'
+                      ? `${t.countryLaos} · 148 ${t.districtsCountLabel}`
+                      : `${t.countryLaos} · ${t.laAdminSummary}`
+                    : scope === 'districts'
+                      ? t.allDistrictsTitle
+                      : scope === 'subdistricts'
+                        ? t.allSubdistrictsNationalTitle
+                        : `${t.countryThailand} · ${t.thAdminSummary}`;
 
   return (
     <header className="topbar">
@@ -87,36 +97,74 @@ export const TopBar: React.FC = () => {
           </div>
         </button>
 
-        {/* Distant Country Quick Buttons (TH-LA-MM mainland SEA | USA | Japan; TH<->LA<->MM switched on map!) */}
-        <div className="world-jump-switch" role="group" aria-label="Region Hub">
+        {/* Global World Hub + Playable Country Switcher (compact on Desktop & Mobile 390px) */}
+        <div className="world-jump-switch" role="group" aria-label="World Region Hub">
           <button
             type="button"
-            className={`prov-btn ${country === 'TH' || country === 'LA' || country === 'MM' ? 'active' : ''}`}
-            onClick={() => setCountry('TH', 'all')}
+            className={`prov-btn ${country === 'WORLD' ? 'active' : ''}`}
+            onClick={enterWorldOverview}
           >
-            {uiLang === 'th' ? 'ไทย · เพื่อนบ้าน' : 'TH · LA · MM'}
+            <Globe size={13} />
+            <span>{t.worldBtnLabel}</span>
           </button>
-          <button
-            type="button"
-            className={`prov-btn ${country === 'US' ? 'active' : ''}`}
-            onClick={() => setCountry('US', 'all')}
-          >
-            {uiLang === 'th' ? 'สหรัฐฯ' : 'USA'}
-          </button>
-          <button
-            type="button"
-            className={`prov-btn ${country === 'JP' ? 'active' : ''}`}
-            onClick={() => setCountry('JP', 'all')}
-          >
-            {uiLang === 'th' ? 'ญี่ปุ่น' : 'Japan'}
-          </button>
+
+          <div className="topbar-country-select-wrap">
+            <select
+              className="topbar-country-select"
+              value={country}
+              onChange={(e) => {
+                const val = e.target.value as CountryCode;
+                if (val === 'WORLD') enterWorldOverview();
+                else setCountry(val, 'all');
+              }}
+              aria-label={uiLang === 'th' ? 'เลือกประเทศ' : 'Select Country'}
+            >
+              {country === 'WORLD' && (
+                <option value="WORLD">
+                  {uiLang === 'th' ? 'เลือกประเทศ (7)...' : 'Pick Country (7)...'}
+                </option>
+              )}
+              <option value="TH">
+                {uiLang === 'th' ? 'ไทย (77 จังหวัด)' : 'Thailand (77)'}
+              </option>
+              <option value="LA">
+                {uiLang === 'th' ? 'ลาว (18 แขวง)' : 'Laos (18)'}
+              </option>
+              <option value="MM">
+                {uiLang === 'th' ? 'เมียนมา (14 รัฐ/เขต)' : 'Myanmar (14)'}
+              </option>
+              <option value="CN">
+                {uiLang === 'th' ? 'จีน (33 มณฑล/เขต)' : 'China (33)'}
+              </option>
+              <option value="BR">
+                {uiLang === 'th' ? 'บราซิล (27 รัฐ)' : 'Brazil (27)'}
+              </option>
+              <option value="US">
+                {uiLang === 'th' ? 'สหรัฐฯ (50 รัฐ)' : 'USA (50)'}
+              </option>
+              <option value="JP">
+                {uiLang === 'th' ? 'ญี่ปุ่น (47 จังหวัด)' : 'Japan (47)'}
+              </option>
+              <option value="_SOON" disabled>
+                {uiLang === 'th'
+                  ? '— 170 ประเทศอื่น: เร็ว ๆ นี้ —'
+                  : '— 170 Other Nations: Coming Soon —'}
+              </option>
+            </select>
+            <ChevronDown size={12} className="topbar-select-chevron" />
+          </div>
         </div>
       </div>
 
       <div className="topbar-right">
         {/* Scope Switcher */}
         <div className="scope-switch" role="group" aria-label="Map Scope">
-          {country === 'US' ? (
+          {country === 'WORLD' ? (
+            <button type="button" className="scope-btn active">
+              <Globe size={13} />
+              <span>{t.scopeWorld}</span>
+            </button>
+          ) : country === 'US' ? (
             <>
               <button
                 type="button"
@@ -144,6 +192,16 @@ export const TopBar: React.FC = () => {
             <button type="button" className="scope-btn active">
               <Layers size={13} />
               <span>{t.scopeDivisions}</span>
+            </button>
+          ) : country === 'CN' ? (
+            <button type="button" className="scope-btn active">
+              <Layers size={13} />
+              <span>{t.scopeChinaDivisions}</span>
+            </button>
+          ) : country === 'BR' ? (
+            <button type="button" className="scope-btn active">
+              <Layers size={13} />
+              <span>{t.scopeBrazilStates}</span>
             </button>
           ) : (
             <>

@@ -1,8 +1,13 @@
-# 7erra — Patch 0.7
+# 7erra — Patch 0.8
 
-> 3D Cartographic Memory Studio for **Thailand** (**76 + 1**), **Laos** (**18 Divisions / 148 Districts**), **Myanmar** (**14 States & Regions** bordering western Thailand), **United States** (**50 States & 50 State Capitals**), and **Japan** (**47 Prefectures**) with redesigned 7erra hex-crystal 3D beacons and tactile sound effects.
+> Global 3D Cartographic Memory Studio for **Thailand** (**76 + 1**), **Laos** (**18 Divisions / 148 Districts**), **Myanmar** (**14 States & Regions**), **China** (**33 Provincial Divisions**), **Brazil** (**27 States & Federal District**), **United States** (**50 States & 50 State Capitals**), and **Japan** (**47 Prefectures**) arranged in a unified **3D World Map layout** with **170 worldwide countries** marked **Coming Soon**.
 
-## Release History (Patch 0.0 – 0.7)
+## Release History (Patch 0.0 – 0.8)
+
+### Patch 0.8
+- **Unified Global 3D World Map Layout:** Placed all countries across Earth in real geographic coordinates (including Alaska & Hawaii in true global positions), with subtle ocean graticule lines and clickable 3D country switching across all 7 playable nations.
+- **China (33 Provincial Divisions) & Brazil (27 States / Federal District):** Added full bilingual TH/EN coverage for **China** (22 Provinces, 4 Municipalities, 5 Autonomous Regions, and 2 SARs across 6 regions) and **Brazil** (26 States + Distrito Federal across 5 IBGE regions), complete with Explore, Locate, Recall quizzes, and progress tracking.
+- **Worldwide "Coming Soon" Countries (170 Nations):** Rendered all 170 remaining sovereign countries across the globe in a single batched WebGL atlas layer with exact triangle picking — hovering or clicking any unreleased country displays its Thai & English name with a **เร็ว ๆ นี้ / Coming Soon** badge.
 
 ### Patch 0.7
 - **Bordering Myanmar Coverage (14 States & Regions):** Added basic Level-1 coverage for **Myanmar** (**7 States & 7 Regions**, 4 geographical regions, Thai/English names & highlights) flush along Thailand’s western border with clickable on-map switching across **Thailand ↔ Laos ↔ Myanmar**.

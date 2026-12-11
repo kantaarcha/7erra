@@ -26,10 +26,13 @@ export const HomeView: React.FC = () => {
     thailandData,
     laosData,
     setUsername,
+    enterWorldOverview,
     enterThailandOverview,
     enterAllDistricts,
     enterLaosOverview,
     enterMyanmarOverview,
+    enterChinaOverview,
+    enterBrazilOverview,
     enterUsaOverview,
     enterUsaCapitals,
     enterJapanOverview,
@@ -171,6 +174,21 @@ export const HomeView: React.FC = () => {
         <div className="home-grid-2col">
           <button
             type="button"
+            className="launch-card full-span world-hero-card"
+            onClick={enterWorldOverview}
+          >
+            <div className="launch-icon teal">
+              <Globe size={19} />
+            </div>
+            <div className="launch-body">
+              <h3>{t.launchWorldTitle}</h3>
+              <p>{t.launchWorldDesc}</p>
+            </div>
+            <ArrowRight size={15} className="launch-arrow" />
+          </button>
+
+          <button
+            type="button"
             className="launch-card"
             onClick={() => enterThailandOverview('all')}
           >
@@ -232,9 +250,39 @@ export const HomeView: React.FC = () => {
           <button
             type="button"
             className="launch-card"
-            onClick={() => enterUsaOverview('all')}
+            onClick={() => enterChinaOverview('all')}
+          >
+            <div className="launch-icon forge">
+              <Globe size={18} />
+            </div>
+            <div className="launch-body">
+              <h3>{t.launchChinaTitle}</h3>
+              <p>{t.launchChinaDesc}</p>
+            </div>
+            <ArrowRight size={15} className="launch-arrow" />
+          </button>
+
+          <button
+            type="button"
+            className="launch-card"
+            onClick={() => enterBrazilOverview('all')}
           >
             <div className="launch-icon emerald">
+              <Globe size={18} />
+            </div>
+            <div className="launch-body">
+              <h3>{t.launchBrazilTitle}</h3>
+              <p>{t.launchBrazilDesc}</p>
+            </div>
+            <ArrowRight size={15} className="launch-arrow" />
+          </button>
+
+          <button
+            type="button"
+            className="launch-card"
+            onClick={() => enterUsaOverview('all')}
+          >
+            <div className="launch-icon cyan">
               <Globe size={18} />
             </div>
             <div className="launch-body">
@@ -347,8 +395,9 @@ export const HomeView: React.FC = () => {
 
         <div className="home-footer">
           <span className="home-stat-line">
-            {t.countryThailand} (77) · {t.countryLaos} (18) · {t.countryUsa} (50) ·{' '}
-            {t.countryJapan} (47)
+            {t.countryThailand} · {t.countryLaos} · {t.countryMyanmar} ·{' '}
+            {t.countryChina} · {t.countryBrazil} · {t.countryUsa} ·{' '}
+            {t.countryJapan} (+170 {t.comingSoonBadge})
           </span>
           <button
             type="button"

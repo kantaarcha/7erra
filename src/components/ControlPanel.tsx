@@ -72,6 +72,23 @@ const MM_SHORT_REGION_LABELS: Record<string, { th: string; en: string }> = {
   '4': { th: 'ใต้-ชายแดน', en: 'Lower' },
 };
 
+const CN_SHORT_REGION_LABELS: Record<string, { th: string; en: string }> = {
+  '1': { th: 'จีนเหนือ', en: 'North' },
+  '2': { th: 'อีสานจีน', en: 'Northeast' },
+  '3': { th: 'ตะวันออก', en: 'East' },
+  '4': { th: 'กลาง-ใต้', en: 'Cent-South' },
+  '5': { th: 'ตต.เฉียงใต้', en: 'Southwest' },
+  '6': { th: 'ตต.เฉียงเหนือ', en: 'Northwest' },
+};
+
+const BR_SHORT_REGION_LABELS: Record<string, { th: string; en: string }> = {
+  '1': { th: 'เหนือ', en: 'North' },
+  '2': { th: 'ตอ.เฉียงเหนือ', en: 'Northeast' },
+  '3': { th: 'กลาง-ตต.', en: 'Cent-West' },
+  '4': { th: 'ตอ.เฉียงใต้', en: 'Southeast' },
+  '5': { th: 'ใต้', en: 'South' },
+};
+
 export const ControlPanel: React.FC = () => {
   const {
     country,
@@ -80,17 +97,22 @@ export const ControlPanel: React.FC = () => {
     allSubdistrictsData,
     laosData,
     myanmarData,
+    chinaData,
+    brazilData,
     usaData,
     japanData,
+    worldData,
     activeProvince,
     uiLang,
     quizLang,
     mode,
     scope,
     regionFilter,
+    worldFilter,
     focusedProvinceCode,
     focusedDistrictCode,
     selectedId,
+    selectedComingSoon,
     searchQuery,
     mobileSheetOpen,
     locateQueue,
@@ -105,8 +127,11 @@ export const ControlPanel: React.FC = () => {
     recallStreak,
     progress,
     setMode,
+    setCountry,
     setQuizLang,
     setRegionFilter,
+    setWorldFilter,
+    selectComingSoonCountry,
     enterThailandOverview,
     enterLaosOverview,
     enterAllDistricts,
@@ -139,10 +164,21 @@ export const ControlPanel: React.FC = () => {
         thailandData,
         laosData,
         myanmarData,
+        chinaData,
+        brazilData,
         usaData,
         japanData,
       }),
-    [country, thailandData, laosData, myanmarData, usaData, japanData],
+    [
+      country,
+      thailandData,
+      laosData,
+      myanmarData,
+      chinaData,
+      brazilData,
+      usaData,
+      japanData,
+    ],
   );
 
   const capitalByParentMap = useMemo(() => {
@@ -156,8 +192,11 @@ export const ControlPanel: React.FC = () => {
   }, [country, usaData.cities]);
 
   const regionsInCountry = useMemo(() => {
+    if (country === 'WORLD') return [];
     if (country === 'LA') return laosData.regions;
     if (country === 'MM') return myanmarData.regions;
+    if (country === 'CN') return chinaData.regions;
+    if (country === 'BR') return brazilData.regions;
     if (country === 'US') return usaData.regions;
     if (country === 'JP') return japanData.regions;
     return thailandData.regions;
@@ -165,6 +204,8 @@ export const ControlPanel: React.FC = () => {
     country,
     laosData.regions,
     myanmarData.regions,
+    chinaData.regions,
+    brazilData.regions,
     usaData.regions,
     japanData.regions,
     thailandData.regions,
@@ -221,12 +262,34 @@ export const ControlPanel: React.FC = () => {
       ? scope === 'capitals'
         ? 'capitals'
         : 'provinces'
-      : country === 'JP' || country === 'MM'
+      : country === 'JP' ||
+          country === 'MM' ||
+          country === 'CN' ||
+          country === 'BR' ||
+          country === 'WORLD'
         ? 'provinces'
         : scope;
   const isProvinceLikeScope =
-    effectiveScope === 'provinces' || effectiveScope === 'capitals';
+    country !== 'WORLD' &&
+    (effectiveScope === 'provinces' || effectiveScope === 'capitals');
   const isUsCapitalsMode = country === 'US' && effectiveScope === 'capitals';
+
+  const filteredWorldCountries = useMemo(() => {
+    if (country !== 'WORLD') return [];
+    const q = searchQuery.trim().toLowerCase();
+    return worldData.countries.filter((c) => {
+      if (worldFilter === 'playable' && !c.playableCode) return false;
+      if (worldFilter === 'soon' && c.playableCode) return false;
+      if (!q) return true;
+      return (
+        c.name.th.toLowerCase().includes(q) ||
+        c.name.en.toLowerCase().includes(q) ||
+        c.continent.th.toLowerCase().includes(q) ||
+        c.continent.en.toLowerCase().includes(q) ||
+        c.code.toLowerCase().includes(q)
+      );
+    });
+  }, [country, worldData.countries, worldFilter, searchQuery]);
 
   const selectedProvince = useMemo(() => {
     if (!isProvinceLikeScope || !selectedId) return null;
@@ -302,7 +365,7 @@ export const ControlPanel: React.FC = () => {
   }, [effectiveScope, selectedId, country, focusedProvinceCode, activeProvince, allSubdistrictsData]);
 
   const hasExploreSelection = Boolean(
-    selectedProvince || selectedDistrict || selectedSubdistrictInfo,
+    selectedComingSoon || selectedProvince || selectedDistrict || selectedSubdistrictInfo,
   );
 
   const filteredProvinces = useMemo(() => {
@@ -382,7 +445,7 @@ export const ControlPanel: React.FC = () => {
       return {
         code: p.code,
         th:
-          country === 'US' || country === 'JP'
+          country === 'US' || country === 'JP' || country === 'CN' || country === 'BR'
             ? p.name.th
             : `${p.typeLabel.th}${p.name.th}`,
         en: p.name.en,
@@ -443,10 +506,11 @@ export const ControlPanel: React.FC = () => {
   );
 
   const activeIdsSet = useMemo(() => {
+    if (country === 'WORLD') return new Set<string>();
     if (isProvinceLikeScope) return new Set(activeProvinces.map((p) => p.code));
     if (effectiveScope === 'districts') return new Set(activeDistricts.map((d) => d.code));
     return new Set(activeSubdistricts.map((s) => s.code));
-  }, [isProvinceLikeScope, effectiveScope, activeProvinces, activeDistricts, activeSubdistricts]);
+  }, [country, isProvinceLikeScope, effectiveScope, activeProvinces, activeDistricts, activeSubdistricts]);
 
   const quizDoneCount = useMemo(() => {
     if (mode === 'explore') return 0;
@@ -469,6 +533,9 @@ export const ControlPanel: React.FC = () => {
       : null;
 
   const mobileSummaryTitle =
+    (selectedComingSoon
+      ? `${selectedComingSoon.name[uiLang]} (${t.comingSoonBadge})`
+      : null) ??
     (selectedCapital && selectedProvince
       ? `${selectedCapital.name[uiLang]}, ${selectedProvince.name[uiLang]}`
       : selectedProvince?.name[uiLang]) ??
@@ -476,21 +543,27 @@ export const ControlPanel: React.FC = () => {
     selectedSubdistrictInfo?.item.name[uiLang] ??
     (focusedProvinceCode && activeProvince
       ? activeProvince.meta.name[uiLang]
-      : country === 'US'
-        ? isUsCapitalsMode
-          ? t.usCapitalsSummary
-          : t.usaTitle
-        : country === 'JP'
-          ? t.japanTitle
-          : country === 'MM'
-            ? t.myanmarTitle
-            : country === 'LA'
-              ? t.laosTitle
-              : effectiveScope === 'districts'
-                ? t.allDistrictsTitle
-                : effectiveScope === 'subdistricts'
-                  ? t.allSubdistrictsNationalTitle
-                  : t.thailandTitle);
+      : country === 'WORLD'
+        ? t.worldTitle
+        : country === 'CN'
+          ? t.chinaTitle
+          : country === 'BR'
+            ? t.brazilTitle
+            : country === 'US'
+              ? isUsCapitalsMode
+                ? t.usCapitalsSummary
+                : t.usaTitle
+              : country === 'JP'
+                ? t.japanTitle
+                : country === 'MM'
+                  ? t.myanmarTitle
+                  : country === 'LA'
+                    ? t.laosTitle
+                    : effectiveScope === 'districts'
+                      ? t.allDistrictsTitle
+                      : effectiveScope === 'subdistricts'
+                        ? t.allSubdistrictsNationalTitle
+                        : t.thailandTitle);
 
   const renderQuizLangPills = () => (
     <div className="quiz-lang-row">
@@ -515,11 +588,15 @@ export const ControlPanel: React.FC = () => {
       ? LA_SHORT_REGION_LABELS
       : country === 'MM'
         ? MM_SHORT_REGION_LABELS
-        : country === 'US'
-          ? US_SHORT_REGION_LABELS
-          : country === 'JP'
-            ? JP_SHORT_REGION_LABELS
-            : TH_SHORT_REGION_LABELS;
+        : country === 'CN'
+          ? CN_SHORT_REGION_LABELS
+          : country === 'BR'
+            ? BR_SHORT_REGION_LABELS
+            : country === 'US'
+              ? US_SHORT_REGION_LABELS
+              : country === 'JP'
+                ? JP_SHORT_REGION_LABELS
+                : TH_SHORT_REGION_LABELS;
 
   const visibleDistrictRows =
     focusedProvinceCode ? filteredDistricts : filteredDistricts.slice(0, 140);
@@ -527,17 +604,23 @@ export const ControlPanel: React.FC = () => {
     focusedProvinceCode ? filteredSubdistricts : filteredSubdistricts.slice(0, 120);
 
   const adminSummaryText =
-    country === 'US'
-      ? isUsCapitalsMode
-        ? t.usCapitalsSummary
-        : t.usAdminSummary
-      : country === 'JP'
-        ? t.jpAdminSummary
-        : country === 'MM'
-          ? t.mmAdminSummary
-          : country === 'LA'
-            ? t.laAdminSummary
-            : t.thAdminSummary;
+    country === 'WORLD'
+      ? t.worldAdminSummary
+      : country === 'CN'
+        ? t.cnAdminSummary
+        : country === 'BR'
+          ? t.brAdminSummary
+          : country === 'US'
+            ? isUsCapitalsMode
+              ? t.usCapitalsSummary
+              : t.usAdminSummary
+            : country === 'JP'
+              ? t.jpAdminSummary
+              : country === 'MM'
+                ? t.mmAdminSummary
+                : country === 'LA'
+                  ? t.laAdminSummary
+                  : t.thAdminSummary;
 
   const canDrillIntoProvince = country === 'TH' || country === 'LA';
 
@@ -600,7 +683,7 @@ export const ControlPanel: React.FC = () => {
         </div>
       </div>
 
-      {/* Mode Switcher */}
+      {/* Mode Switcher (World Atlas is Explore-first; countries have Explore / Locate / Recall) */}
       <div className="mode-tabs" role="tablist">
         <button
           type="button"
@@ -612,55 +695,87 @@ export const ControlPanel: React.FC = () => {
           <Compass size={15} />
           <span>{t.modeExplore}</span>
         </button>
-        <button
-          type="button"
-          role="tab"
-          aria-selected={mode === 'locate'}
-          className={`mode-tab ${mode === 'locate' ? 'active' : ''}`}
-          onClick={() => setMode('locate')}
-        >
-          <MousePointerClick size={15} />
-          <span>{t.modeLocate}</span>
-        </button>
-        <button
-          type="button"
-          role="tab"
-          aria-selected={mode === 'recall'}
-          className={`mode-tab ${mode === 'recall' ? 'active' : ''}`}
-          onClick={() => setMode('recall')}
-        >
-          <Keyboard size={15} />
-          <span>{t.modeRecall}</span>
-        </button>
+        {country !== 'WORLD' && (
+          <>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={mode === 'locate'}
+              className={`mode-tab ${mode === 'locate' ? 'active' : ''}`}
+              onClick={() => setMode('locate')}
+            >
+              <MousePointerClick size={15} />
+              <span>{t.modeLocate}</span>
+            </button>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={mode === 'recall'}
+              className={`mode-tab ${mode === 'recall' ? 'active' : ''}`}
+              onClick={() => setMode('recall')}
+            >
+              <Keyboard size={15} />
+              <span>{t.modeRecall}</span>
+            </button>
+          </>
+        )}
       </div>
 
       {/* Region Tabs & Navigation Subbar */}
       <div className="panel-subbar">
-        {!focusedProvinceCode && (
+        {country === 'WORLD' ? (
           <div className="subbar-stack">
-            <div className="region-tabs" role="tablist" aria-label="Regions">
+            <div className="region-tabs" role="tablist" aria-label="World Status Filter">
               <button
                 type="button"
-                className={`region-tab ${regionFilter === 'all' ? 'active' : ''}`}
-                onClick={() => setRegionFilter('all')}
+                className={`region-tab ${worldFilter === 'all' ? 'active' : ''}`}
+                onClick={() => setWorldFilter('all')}
               >
-                {t.filterAll} ({allProvincesInCountry.length})
+                {t.worldFilterAll} ({worldData.meta.totalCount})
               </button>
-              {regionsInCountry.map((r) => (
-                <button
-                  key={r.code}
-                  type="button"
-                  className={`region-tab ${regionFilter === r.code ? 'active' : ''}`}
-                  onClick={() => setRegionFilter(r.code as RegionFilter)}
-                >
-                  {shortLabels[r.code]?.[uiLang] ?? r.name[uiLang]} ({r.provinceCodes.length})
-                </button>
-              ))}
+              <button
+                type="button"
+                className={`region-tab ${worldFilter === 'playable' ? 'active' : ''}`}
+                onClick={() => setWorldFilter('playable')}
+              >
+                {t.worldFilterPlayable} ({worldData.meta.playableCount})
+              </button>
+              <button
+                type="button"
+                className={`region-tab ${worldFilter === 'soon' ? 'active' : ''}`}
+                onClick={() => setWorldFilter('soon')}
+              >
+                {t.worldFilterSoon} ({worldData.meta.comingSoonCount})
+              </button>
             </div>
+            <div className="admin-summary-line">{adminSummaryText}</div>
+          </div>
+        ) : (
+          !focusedProvinceCode && (
+            <div className="subbar-stack">
+              <div className="region-tabs" role="tablist" aria-label="Regions">
+                <button
+                  type="button"
+                  className={`region-tab ${regionFilter === 'all' ? 'active' : ''}`}
+                  onClick={() => setRegionFilter('all')}
+                >
+                  {t.filterAll} ({allProvincesInCountry.length})
+                </button>
+                {regionsInCountry.map((r) => (
+                  <button
+                    key={r.code}
+                    type="button"
+                    className={`region-tab ${regionFilter === r.code ? 'active' : ''}`}
+                    onClick={() => setRegionFilter(r.code as RegionFilter)}
+                  >
+                    {shortLabels[r.code]?.[uiLang] ?? r.name[uiLang]} ({r.provinceCodes.length})
+                  </button>
+                ))}
+              </div>
 
-            {isProvinceLikeScope && (
-              <div className="admin-summary-line">{adminSummaryText}</div>
-            )}
+              {isProvinceLikeScope && (
+                <div className="admin-summary-line">{adminSummaryText}</div>
+              )}
 
             {(effectiveScope === 'districts' || effectiveScope === 'subdistricts') &&
               canDrillIntoProvince && (
@@ -696,10 +811,10 @@ export const ControlPanel: React.FC = () => {
                     ))}
                   </select>
                   <ChevronDown size={15} className="select-chevron" />
-                </div>
-              )}
+              </div>
+            )}
           </div>
-        )}
+        ))}
 
         {focusedProvinceCode && effectiveScope === 'districts' && canDrillIntoProvince && (
           <div className="subbar-stack">
@@ -844,7 +959,54 @@ export const ControlPanel: React.FC = () => {
         {/* MODE 1: EXPLORE */}
         {mode === 'explore' && (
           <div className="explore-content">
-            {selectedProvince ? (
+            {selectedComingSoon ? (
+              <div className="detail-section coming-soon-card">
+                <div className="detail-header">
+                  <div className="detail-title-col">
+                    <div className="detail-kicker-row">
+                      <span className="detail-type-italic">
+                        {selectedComingSoon.continent[uiLang]} · {selectedComingSoon.code}
+                      </span>
+                      <span className="coming-soon-tag">
+                        {t.comingSoonBadge}
+                      </span>
+                    </div>
+                    <h2 className="detail-title">
+                      {selectedComingSoon.name.th}
+                    </h2>
+                    <p className="detail-subtitle-italic">
+                      {selectedComingSoon.name.en}
+                    </p>
+                  </div>
+                  <div className="detail-head-actions">
+                    <button
+                      type="button"
+                      className="btn-ghost-sm"
+                      onClick={() => selectComingSoonCountry(selectedComingSoon, true)}
+                      title="Center"
+                    >
+                      <MapPin size={14} />
+                    </button>
+                    <button
+                      type="button"
+                      className="btn-ghost-sm"
+                      onClick={() => selectComingSoonCountry(null)}
+                      title={t.closeBtn}
+                    >
+                      <X size={14} />
+                    </button>
+                  </div>
+                </div>
+                <blockquote className="detail-motto">
+                  <span className="detail-motto-label">{t.comingSoonLong}</span>
+                  <p>
+                    {uiLang === 'th'
+                      ? `ข้อมูลระดับเขตการปกครองของประเทศ${selectedComingSoon.name.th} จะเปิดให้ฝึกในแพตช์ถัดไป เร็ว ๆ นี้`
+                      : `Regional divisions and quizzes for ${selectedComingSoon.name.en} are coming soon in a future update.`}
+                  </p>
+                </blockquote>
+              </div>
+            ) : selectedProvince ? (
               <div className="detail-section">
                 <div className="detail-header">
                   <div className="detail-title-col">
@@ -1155,8 +1317,8 @@ export const ControlPanel: React.FC = () => {
               </div>
             ) : (
               <div className="empty-hint-flat">
-                <h3>{t.explorePromptTitle}</h3>
-                <p>{t.explorePromptHint}</p>
+                <h3>{country === 'WORLD' ? t.worldPromptTitle : t.explorePromptTitle}</h3>
+                <p>{country === 'WORLD' ? t.worldPromptHint : t.explorePromptHint}</p>
               </div>
             )}
 
@@ -1168,12 +1330,53 @@ export const ControlPanel: React.FC = () => {
                   type="text"
                   value={searchQuery}
                   onChange={(e) => setSearchQuery(e.target.value)}
-                  placeholder={t.searchPlaceholder}
+                  placeholder={
+                    country === 'WORLD' ? t.worldSearchPlaceholder : t.searchPlaceholder
+                  }
                   className="search-input"
                 />
               </div>
 
               <div className="area-list">
+                {country === 'WORLD' &&
+                  filteredWorldCountries.map((wc) => {
+                    const isPlayable = Boolean(wc.playableCode);
+                    const isSelectedSoon = selectedComingSoon?.code === wc.code;
+                    return (
+                      <button
+                        key={wc.code}
+                        type="button"
+                        className={`area-row ${isSelectedSoon ? 'selected' : ''} ${
+                          isPlayable ? 'world-playable-row' : 'world-soon-row'
+                        }`}
+                        onClick={() => {
+                          if (wc.playableCode) {
+                            setCountry(wc.playableCode, 'all');
+                          } else {
+                            selectComingSoonCountry(wc, true);
+                          }
+                        }}
+                      >
+                        <div className="area-row-names">
+                          <span className="area-name-main">
+                            {uiLang === 'th' ? wc.name.th : wc.name.en}
+                          </span>
+                          <span className="area-name-sub">
+                            {uiLang === 'th' ? wc.name.en : wc.name.th} ·{' '}
+                            {wc.continent[uiLang]}
+                          </span>
+                        </div>
+                        <span
+                          className={`world-status-badge ${
+                            isPlayable ? 'playable' : 'soon'
+                          }`}
+                        >
+                          {isPlayable ? t.playableBadge : t.comingSoonBadge}
+                        </span>
+                      </button>
+                    );
+                  })}
+
                 {isProvinceLikeScope &&
                   filteredProvinces.map((p) => {
                     const cap = isUsCapitalsMode ? capitalByParentMap.get(p.code) : undefined;
@@ -1426,11 +1629,15 @@ export const ControlPanel: React.FC = () => {
                           ? t.recallPlaceholderPrefecture
                           : country === 'MM'
                             ? t.recallPlaceholderMyanmar
-                            : effectiveScope === 'provinces'
-                              ? t.recallPlaceholderProvince
-                              : effectiveScope === 'districts'
-                                ? t.recallPlaceholderDistrict
-                                : t.recallPlaceholderSubdistrict
+                            : country === 'CN'
+                              ? t.recallPlaceholderChina
+                              : country === 'BR'
+                                ? t.recallPlaceholderBrazil
+                                : effectiveScope === 'provinces'
+                                  ? t.recallPlaceholderProvince
+                                  : effectiveScope === 'districts'
+                                    ? t.recallPlaceholderDistrict
+                                    : t.recallPlaceholderSubdistrict
                   }
                   className="recall-input"
                   autoComplete="off"

@@ -133,23 +133,23 @@ export const TutorialModal: React.FC = () => {
               <div className="tutorial-item-head">
                 <Globe size={16} className="accent-teal-icon" />
                 <strong>
-                  {isTh ? 'การสลับประเทศ · เมืองหลวงสหรัฐฯ · เสียงกด' : 'Countries, US Capitals & Sound'}
+                  {isTh ? 'แผนที่โลก · 7 ประเทศพร้อมฝึก · เร็ว ๆ นี้' : 'World Atlas, 7 Nations & Coming Soon'}
                 </strong>
               </div>
               <ul className="modal-list">
                 <li>
                   <Compass size={12} style={{ display: 'inline', verticalAlign: 'middle' }} />{' '}
-                  <strong>{isTh ? 'ไทย ↔ ลาว ↔ เมียนมา:' : 'TH ↔ LA ↔ MM:'}</strong>{' '}
+                  <strong>{isTh ? 'แผนที่โลก (World):' : 'Global Layout:'}</strong>{' '}
                   {isTh
-                    ? 'คลิกประเทศเพื่อนบ้านหรือปุ่มบนแผนที่เพื่อข้ามไปมาระหว่าง ไทย ลาว และเมียนมาได้ทันที'
-                    : 'Click neighboring countries or floating pills on the 3D map to hop across Thailand, Laos, and Myanmar'}
+                    ? 'กดปุ่ม "แผนที่โลก" เพื่อชมทุกประเทศบนพิกัดจริง หรือคลิกประเทศสีสว่าง (ไทย ลาว เมียนมา จีน บราซิล สหรัฐฯ ญี่ปุ่น) บนแผนที่เพื่อเข้าฝึกทันที'
+                    : 'Click "World" to browse the full globe, or tap any highlighted nation (TH, LA, MM, CN, BR, US, JP) on the map to study'}
                 </li>
                 <li>
                   <MapPin size={12} style={{ display: 'inline', verticalAlign: 'middle' }} />{' '}
-                  <strong>{isTh ? 'สหรัฐฯ & ญี่ปุ่น:' : 'USA & Japan:'}</strong>{' '}
+                  <strong>{isTh ? 'เร็ว ๆ นี้ & เมืองหลวงสหรัฐฯ:' : 'Coming Soon & US Capitals:'}</strong>{' '}
                   {isTh
-                    ? 'สลับจากแถบบนหรือหน้า Home โดยสหรัฐฯ เลือกเล่นได้ทั้ง 50 รัฐ และ เมืองหลวง 50 รัฐพร้อมหมุดคริสตัล 3 มิติ (ตั้งค่าเสียงใน Settings)'
-                    : 'Switch in TopBar or Home; USA supports both 50 States and 50 State Capitals crystal beacons (toggle sound in Settings)'}
+                    ? 'ประเทศอื่น ๆ อีก 170 แห่งแสดงเป็น "เร็ว ๆ นี้" เมื่อชี้/คลิก ส่วนโหมดเมืองหลวงสหรัฐฯ มีหมุดคริสตัล 3 มิติ (ตั้งค่าเสียงกดได้ใน Settings)'
+                    : '170 other countries show "Coming Soon" on hover/click; US Capitals mode features 7erra 3D crystal beacons (toggle audio in Settings)'}
                 </li>
               </ul>
             </div>

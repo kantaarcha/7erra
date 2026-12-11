@@ -22,6 +22,13 @@ from world_meta import (
     TH_MAJOR_CITIES,
     LA_MAJOR_CITIES,
 )
+from world_countries_meta import (
+    CHINA_DIVISIONS_META,
+    BRAZIL_STATES_META,
+    CONTINENT_TH,
+    WORLD_PLAYABLE_MAP,
+    WORLD_COUNTRIES_TH,
+)
 
 GEO_DIR = os.environ.get(
     "GEO_SRC_DIR",
@@ -511,12 +518,9 @@ def format_cities(city_rows, country_code, transform_fn=None):
 
 
 def transform_us_coords(lon, lat, tag):
+    # Preserve real geographic world coordinates; wrap tiny easternmost Aleutians past -180
     if lon > 0:
         lon -= 360.0
-    if tag in ("Alaska", "US-AK"):
-        return (-117.5 + (lon + 152.0) * 0.34, 25.2 + (lat - 64.0) * 0.38)
-    if tag in ("Hawaii", "US-HI"):
-        return (-104.8 + (lon + 157.0) * 1.15, 22.8 + (lat - 20.8) * 1.15)
     return (lon, lat)
 
 
@@ -526,9 +530,17 @@ def transform_geom_points(geom, state_name):
 
     if geom["type"] == "Polygon":
         return {"type": "Polygon", "coordinates": [tx_ring(r) for r in geom["coordinates"]]}
+    polys = []
+    for poly in geom["coordinates"]:
+        rings = [tx_ring(r) for r in poly]
+        # Keep polygons within standard western hemisphere (>= -180 deg) so world edges never clip
+        if rings and all(pt[0] >= -180.0 for pt in rings[0]):
+            polys.append(rings)
+    if not polys:
+        polys = [[tx_ring(r) for r in geom["coordinates"][0]]]
     return {
         "type": "MultiPolygon",
-        "coordinates": [[tx_ring(r) for r in poly] for poly in geom["coordinates"]],
+        "coordinates": polys,
     }
 
 
@@ -610,7 +622,7 @@ def build_usa():
         "meta": {
             "countryCode": "US",
             "name": {"th": "สหรัฐอเมริกา", "en": "United States"},
-            "version": "PublicaMundi-US-50",
+            "version": "PublicaMundi-US-50-WorldCoords",
             "provinceCount": len(provinces_out),
             "regionCount": len(regions_out),
             "attribution": "PublicaMundi US States GeoJSON",
@@ -755,6 +767,217 @@ def build_myanmar():
         json.dump(bundle, f, ensure_ascii=False, separators=(",", ":"))
     kb = os.path.getsize(out_path) / 1024.0
     print(f"Built myanmar.json: {len(provinces_out)} divisions, {len(regions_out)} regions ({kb:.1f} KB)")
+
+
+def build_china():
+    src = os.path.join(GEO_DIR, "chn_adm1.geojson")
+    src_50 = os.path.join(GEO_DIR, "world_countries_50m.geojson")
+    with open(src, encoding="utf-8") as f:
+        raw = json.load(f)
+    with open(src_50, encoding="utf-8") as f:
+        raw_50 = json.load(f)
+
+    geom_by_code = {}
+    for ft in raw["features"]:
+        iso = (ft["properties"].get("iso_3166_2") or "").strip()
+        if iso in CHINA_DIVISIONS_META:
+            geom_by_code[iso] = simplify_geom(ft["geometry"], 0.025)
+
+    for ft in raw_50["features"]:
+        a3 = ft["properties"].get("ADM0_A3")
+        if a3 == "HKG":
+            geom_by_code["CN-HK"] = simplify_geom(ft["geometry"], 0.004)
+        elif a3 == "MAC":
+            geom_by_code["CN-MO"] = simplify_geom(ft["geometry"], 0.002)
+
+    provinces_out = []
+    region_map = {}
+
+    for code in sorted(CHINA_DIVISIONS_META.keys()):
+        if code not in geom_by_code:
+            raise RuntimeError(f"Missing China geometry for {code}")
+        th_name, en_name, rcode, r_th, r_en, t_th, t_en, motto, extra_aliases = CHINA_DIVISIONS_META[code]
+        geom = geom_by_code[code]
+        centroid, area = geom_metrics(geom)
+
+        provinces_out.append({
+            "id": code,
+            "code": code,
+            "countryCode": "CN",
+            "adminLevel": 1,
+            "regionCode": rcode,
+            "regionName": {"th": r_th, "en": r_en},
+            "typeLabel": {"th": t_th, "en": t_en},
+            "districtType": {"th": "เมือง", "en": "Prefectures"},
+            "subdistrictType": {"th": "", "en": ""},
+            "name": {"th": th_name, "en": en_name},
+            "motto": motto,
+            "isSpecialAdmin": t_en in ("Municipality", "SAR", "Autonomous Region"),
+            "aliases": build_aliases(th_name, en_name, ["มณฑล", "มหานคร", "เขตปกครองตนเอง", "เขตบริหารพิเศษ"], ["province", "municipality", "sar"]) + extra_aliases,
+            "centroid": centroid,
+            "areaSqKm": area,
+            "districtCount": 0,
+            "subdistrictCount": 0,
+            "geometry": geom,
+        })
+        region_map.setdefault(rcode, {"code": rcode, "name": {"th": r_th, "en": r_en}, "provinceCodes": []})
+        region_map[rcode]["provinceCodes"].append(code)
+
+    regions_out = [region_map[k] for k in sorted(region_map.keys())]
+    bundle = {
+        "meta": {
+            "countryCode": "CN",
+            "name": {"th": "ประเทศจีน", "en": "China"},
+            "version": "NaturalEarth-CHN-33",
+            "provinceCount": len(provinces_out),
+            "regionCount": len(regions_out),
+            "attribution": "Natural Earth 10m/50m China Provincial Divisions",
+        },
+        "regions": regions_out,
+        "provinces": provinces_out,
+        "cities": [],
+    }
+    out_path = os.path.join(DATA_DIR, "china.json")
+    with open(out_path, "w", encoding="utf-8") as f:
+        json.dump(bundle, f, ensure_ascii=False, separators=(",", ":"))
+    kb = os.path.getsize(out_path) / 1024.0
+    print(f"Built china.json: {len(provinces_out)} divisions, {len(regions_out)} regions ({kb:.1f} KB)")
+
+
+def build_brazil():
+    src = os.path.join(GEO_DIR, "bra_adm1.geojson")
+    with open(src, encoding="utf-8") as f:
+        raw = json.load(f)
+
+    provinces_out = []
+    region_map = {}
+
+    for ft in sorted(raw["features"], key=lambda x: x["properties"]["iso_3166_2"]):
+        code = ft["properties"]["iso_3166_2"].strip()
+        if code not in BRAZIL_STATES_META:
+            raise RuntimeError(f"Unknown Brazil division {code}")
+        th_name, en_name, rcode, r_th, r_en, t_th, t_en, motto, extra_aliases = BRAZIL_STATES_META[code]
+        geom = simplify_geom(ft["geometry"], 0.024)
+        centroid, area = geom_metrics(geom)
+
+        provinces_out.append({
+            "id": code,
+            "code": code,
+            "countryCode": "BR",
+            "adminLevel": 1,
+            "regionCode": rcode,
+            "regionName": {"th": r_th, "en": r_en},
+            "typeLabel": {"th": t_th, "en": t_en},
+            "districtType": {"th": "เทศบาล", "en": "Municipalities"},
+            "subdistrictType": {"th": "", "en": ""},
+            "name": {"th": th_name, "en": en_name},
+            "motto": motto,
+            "isSpecialAdmin": code == "BR-DF",
+            "aliases": build_aliases(th_name, en_name, ["รัฐ", "เขตสหพันธ์"], ["state", "federal district"]) + extra_aliases,
+            "centroid": centroid,
+            "areaSqKm": area,
+            "districtCount": 0,
+            "subdistrictCount": 0,
+            "geometry": geom,
+        })
+        region_map.setdefault(rcode, {"code": rcode, "name": {"th": r_th, "en": r_en}, "provinceCodes": []})
+        region_map[rcode]["provinceCodes"].append(code)
+
+    regions_out = [region_map[k] for k in sorted(region_map.keys())]
+    bundle = {
+        "meta": {
+            "countryCode": "BR",
+            "name": {"th": "ประเทศบราซิล", "en": "Brazil"},
+            "version": "NaturalEarth-BRA-27",
+            "provinceCount": len(provinces_out),
+            "regionCount": len(regions_out),
+            "attribution": "Natural Earth 10m Admin-1 Brazil",
+        },
+        "regions": regions_out,
+        "provinces": provinces_out,
+        "cities": [],
+    }
+    out_path = os.path.join(DATA_DIR, "brazil.json")
+    with open(out_path, "w", encoding="utf-8") as f:
+        json.dump(bundle, f, ensure_ascii=False, separators=(",", ":"))
+    kb = os.path.getsize(out_path) / 1024.0
+    print(f"Built brazil.json: {len(provinces_out)} units, {len(regions_out)} regions ({kb:.1f} KB)")
+
+
+def geom_bbox(geom):
+    minx, miny = float("inf"), float("inf")
+    maxx, maxy = float("-inf"), float("-inf")
+    polys = [geom["coordinates"]] if geom["type"] == "Polygon" else geom["coordinates"]
+    for poly in polys:
+        for ring in poly:
+            for pt in ring:
+                if pt[0] < minx:
+                    minx = pt[0]
+                if pt[0] > maxx:
+                    maxx = pt[0]
+                if pt[1] < miny:
+                    miny = pt[1]
+                if pt[1] > maxy:
+                    maxy = pt[1]
+    return [round(minx, 3), round(miny, 3), round(maxx, 3), round(maxy, 3)]
+
+
+def build_world():
+    src_110 = os.path.join(GEO_DIR, "world_countries_110m.geojson")
+    src_50 = os.path.join(GEO_DIR, "world_countries_50m.geojson")
+    with open(src_110, encoding="utf-8") as f:
+        raw_110 = json.load(f)
+    with open(src_50, encoding="utf-8") as f:
+        raw_50 = json.load(f)
+
+    features = [ft for ft in raw_110["features"] if ft["properties"].get("ADM0_A3") != "ATA"]
+    # Append Singapore from 50m so ASEAN neighbors are complete
+    for ft in raw_50["features"]:
+        if ft["properties"].get("ADM0_A3") == "SGP":
+            features.append(ft)
+            break
+
+    countries_out = []
+    for ft in features:
+        a3 = (ft["properties"].get("ADM0_A3") or "").strip()
+        if a3 not in WORLD_COUNTRIES_TH:
+            raise RuntimeError(f"Missing Thai name in WORLD_COUNTRIES_TH for {a3}")
+        th_name, en_name = WORLD_COUNTRIES_TH[a3]
+        cont_en = (ft["properties"].get("CONTINENT") or "Other").strip()
+        cont_th = CONTINENT_TH.get(cont_en, cont_en)
+        geom = simplify_geom(ft["geometry"], 0.04 if a3 != "SGP" else 0.005)
+        centroid, area = geom_metrics(geom)
+        bbox = geom_bbox(geom)
+        playable_code = WORLD_PLAYABLE_MAP.get(a3)
+
+        countries_out.append({
+            "id": a3,
+            "code": a3,
+            "playableCode": playable_code,
+            "name": {"th": th_name, "en": en_name},
+            "continent": {"th": cont_th, "en": cont_en},
+            "centroid": centroid,
+            "bbox": bbox,
+            "areaSqKm": area,
+            "geometry": geom,
+        })
+
+    countries_out.sort(key=lambda c: (0 if c["playableCode"] else 1, c["name"]["en"]))
+    bundle = {
+        "meta": {
+            "version": "NaturalEarth-110m-World-177",
+            "totalCount": len(countries_out),
+            "playableCount": sum(1 for c in countries_out if c["playableCode"]),
+            "comingSoonCount": sum(1 for c in countries_out if not c["playableCode"]),
+            "attribution": "Natural Earth 110m/50m Admin-0 Countries",
+        },
+        "countries": countries_out,
+    }
+    out_path = os.path.join(DATA_DIR, "world.json")
+    with open(out_path, "w", encoding="utf-8") as f:
+        json.dump(bundle, f, ensure_ascii=False, separators=(",", ":"))
+    kb = os.path.getsize(out_path) / 1024.0
+    print(f"Built world.json: {len(countries_out)} countries ({bundle['meta']['playableCount']} playable, {bundle['meta']['comingSoonCount']} coming soon) ({kb:.1f} KB)")
 
 
 def main():
@@ -1071,8 +1294,12 @@ def main():
     print(f"Built th-all-subdistricts.json: {len(all_subdistricts_out)} subdistricts ({s_kb:.1f} KB)")
 
     build_laos()
+    build_myanmar()
+    build_china()
+    build_brazil()
     build_usa()
     build_japan()
+    build_world()
 
 
 if __name__ == "__main__":

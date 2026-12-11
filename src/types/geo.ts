@@ -1,4 +1,4 @@
-export type CountryCode = 'TH' | 'LA' | 'MM' | 'US' | 'JP';
+export type CountryCode = 'WORLD' | 'TH' | 'LA' | 'MM' | 'CN' | 'BR' | 'US' | 'JP';
 export type Language = 'th' | 'en';
 export type AnswerLanguage = 'th' | 'en' | 'both';
 export type AppTheme = 'dark' | 'light';
@@ -14,6 +14,29 @@ export interface LocalizedText {
 export interface GeoPolygonGeometry {
   type: 'Polygon' | 'MultiPolygon';
   coordinates: number[][][] | number[][][][];
+}
+
+export interface WorldCountryItem {
+  id: string;
+  code: string;
+  playableCode: Exclude<CountryCode, 'WORLD'> | null;
+  name: LocalizedText;
+  continent: LocalizedText;
+  centroid: [number, number];
+  bbox: [number, number, number, number];
+  areaSqKm: number;
+  geometry: GeoPolygonGeometry;
+}
+
+export interface WorldDataset {
+  meta: {
+    version: string;
+    totalCount: number;
+    playableCount: number;
+    comingSoonCount: number;
+    attribution: string;
+  };
+  countries: WorldCountryItem[];
 }
 
 export interface RegionInfo {

@@ -16,6 +16,8 @@ export const ProgressModal: React.FC = () => {
     enterThailandOverview,
     enterLaosOverview,
     enterMyanmarOverview,
+    enterChinaOverview,
+    enterBrazilOverview,
     enterUsaOverview,
     enterUsaCapitals,
     enterJapanOverview,
@@ -65,6 +67,8 @@ export const ProgressModal: React.FC = () => {
   const laProg = getRec('la-provinces');
   const laDistProg = getRec('la-districts');
   const mmProg = getRec('mm-divisions');
+  const cnProg = getRec('cn-divisions');
+  const brProg = getRec('br-states');
   const usProg = getRec('us-states');
   const usCapProg = getRec('us-capitals');
   const jpProg = getRec('jp-prefectures');
@@ -277,6 +281,64 @@ export const ProgressModal: React.FC = () => {
               <div className="prog-level-flat">
                 <h4>{uiLang === 'th' ? 'พิมพ์จำ (Recall)' : 'Recall Quiz'}</h4>
                 {renderBarRow(t.progressRecallLabel, mmProg.recallDone.length, 14, 'emerald')}
+              </div>
+            </div>
+          </div>
+
+          {/* China Overview Progress */}
+          <div className="prog-section">
+            <div className="prog-province-head">
+              <button
+                type="button"
+                className="prog-prov-title-btn"
+                onClick={() => {
+                  enterChinaOverview('all');
+                  setProgressOpen(false);
+                }}
+              >
+                <strong>{t.chinaTitle}</strong>
+                <span className="prog-prov-sub">{t.cnAdminSummary}</span>
+              </button>
+            </div>
+
+            <div className="prog-level-grid">
+              <div className="prog-level-flat">
+                <h4>{uiLang === 'th' ? 'คลิกหา (Locate)' : 'Locate Quiz'}</h4>
+                {renderBarRow(t.progressLocateLabel, cnProg.locateDone.length, 33, 'amber')}
+              </div>
+
+              <div className="prog-level-flat">
+                <h4>{uiLang === 'th' ? 'พิมพ์จำ (Recall)' : 'Recall Quiz'}</h4>
+                {renderBarRow(t.progressRecallLabel, cnProg.recallDone.length, 33, 'emerald')}
+              </div>
+            </div>
+          </div>
+
+          {/* Brazil Overview Progress */}
+          <div className="prog-section">
+            <div className="prog-province-head">
+              <button
+                type="button"
+                className="prog-prov-title-btn"
+                onClick={() => {
+                  enterBrazilOverview('all');
+                  setProgressOpen(false);
+                }}
+              >
+                <strong>{t.brazilTitle}</strong>
+                <span className="prog-prov-sub">{t.brAdminSummary}</span>
+              </button>
+            </div>
+
+            <div className="prog-level-grid">
+              <div className="prog-level-flat">
+                <h4>{uiLang === 'th' ? 'คลิกหา (Locate)' : 'Locate Quiz'}</h4>
+                {renderBarRow(t.progressLocateLabel, brProg.locateDone.length, 27, 'amber')}
+              </div>
+
+              <div className="prog-level-flat">
+                <h4>{uiLang === 'th' ? 'พิมพ์จำ (Recall)' : 'Recall Quiz'}</h4>
+                {renderBarRow(t.progressRecallLabel, brProg.recallDone.length, 27, 'emerald')}
               </div>
             </div>
           </div>
