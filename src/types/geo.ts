@@ -1,4 +1,18 @@
-export type CountryCode = 'WORLD' | 'TH' | 'LA' | 'MM' | 'CN' | 'BR' | 'US' | 'JP';
+export type CountryCode =
+  | 'WORLD'
+  | 'TH'
+  | 'LA'
+  | 'MM'
+  | 'CN'
+  | 'BR'
+  | 'US'
+  | 'JP'
+  | 'GB'
+  | 'FR'
+  | 'ES'
+  | 'RU'
+  | 'CA'
+  | 'AU';
 export type Language = 'th' | 'en';
 export type AnswerLanguage = 'th' | 'en' | 'both';
 export type AppTheme = 'dark' | 'light';

@@ -1,8 +1,12 @@
-# 7erra — Patch 0.8
+# 7erra — Patch 0.9
 
-> Global 3D Cartographic Memory Studio for **Thailand** (**76 + 1**), **Laos** (**18 Divisions / 148 Districts**), **Myanmar** (**14 States & Regions**), **China** (**33 Provincial Divisions**), **Brazil** (**27 States & Federal District**), **United States** (**50 States & 50 State Capitals**), and **Japan** (**47 Prefectures**) arranged in a unified **3D World Map layout** with **170 worldwide countries** marked **Coming Soon**.
+> Global 3D Cartographic Memory Studio for **Thailand** (**76 + 1**), **Laos** (**18 / 148**), **Myanmar** (**14**), **China** (**33**), **Brazil** (**27**), **United States** (**50 + Capitals**), **Japan** (**47**), **United Kingdom** (**12**), **France** (**13**), **Spain** (**19**), **Russia** (**83**), **Canada** (**13**), and **Australia** (**8**) arranged in a unified **3D World Map layout** with **164 worldwide countries** marked **Coming Soon**.
 
-## Release History (Patch 0.0 – 0.8)
+## Release History (Patch 0.0 – 0.9)
+
+### Patch 0.9
+- **6 New Playable Nations:** Added full bilingual TH/EN coverage across **United Kingdom** (12 Regions/Nations), **France** (13 Metropolitan Regions), **Spain** (19 Autonomous Communities & Cities), **Russia** (83 Undisputed Federal Subjects with Eurasia Chukotka unwrapping), **Canada** (13 Provinces & Territories), and **Australia** (8 States & Mainland Territories).
+- **Unified Emerald World Map Highlights:** Colored all 13 playable countries on the 3D World Map in a cohesive single emerald-green palette so playable territories clearly stand out from the 164 Coming Soon nations.
 
 ### Patch 0.8
 - **Unified Global 3D World Map Layout:** Placed all countries across Earth in real geographic coordinates (including Alaska & Hawaii in true global positions), with subtle ocean graticule lines and clickable 3D country switching across all 7 playable nations.

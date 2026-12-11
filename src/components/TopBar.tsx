@@ -51,23 +51,35 @@ export const TopBar: React.FC = () => {
           ? `${t.countryChina} · ${t.cnAdminSummary}`
           : country === 'BR'
             ? `${t.countryBrazil} · ${t.brAdminSummary}`
-            : country === 'US'
-              ? scope === 'capitals'
-                ? `${t.countryUsa} · ${t.usCapitalsSummary}`
-                : `${t.countryUsa} · ${t.usAdminSummary}`
-              : country === 'JP'
-                ? `${t.countryJapan} · ${t.jpAdminSummary}`
-                : country === 'MM'
-                  ? `${t.countryMyanmar} · ${t.mmAdminSummary}`
-                  : country === 'LA'
-                    ? scope === 'districts'
-                      ? `${t.countryLaos} · 148 ${t.districtsCountLabel}`
-                      : `${t.countryLaos} · ${t.laAdminSummary}`
-                    : scope === 'districts'
-                      ? t.allDistrictsTitle
-                      : scope === 'subdistricts'
-                        ? t.allSubdistrictsNationalTitle
-                        : `${t.countryThailand} · ${t.thAdminSummary}`;
+            : country === 'GB'
+              ? `${t.countryUk} · ${t.gbAdminSummary}`
+              : country === 'FR'
+                ? `${t.countryFrance} · ${t.frAdminSummary}`
+                : country === 'ES'
+                  ? `${t.countrySpain} · ${t.esAdminSummary}`
+                  : country === 'RU'
+                    ? `${t.countryRussia} · ${t.ruAdminSummary}`
+                    : country === 'CA'
+                      ? `${t.countryCanada} · ${t.caAdminSummary}`
+                      : country === 'AU'
+                        ? `${t.countryAustralia} · ${t.auAdminSummary}`
+                        : country === 'US'
+                          ? scope === 'capitals'
+                            ? `${t.countryUsa} · ${t.usCapitalsSummary}`
+                            : `${t.countryUsa} · ${t.usAdminSummary}`
+                          : country === 'JP'
+                            ? `${t.countryJapan} · ${t.jpAdminSummary}`
+                            : country === 'MM'
+                              ? `${t.countryMyanmar} · ${t.mmAdminSummary}`
+                              : country === 'LA'
+                                ? scope === 'districts'
+                                  ? `${t.countryLaos} · 148 ${t.districtsCountLabel}`
+                                  : `${t.countryLaos} · ${t.laAdminSummary}`
+                                : scope === 'districts'
+                                  ? t.allDistrictsTitle
+                                  : scope === 'subdistricts'
+                                    ? t.allSubdistrictsNationalTitle
+                                    : `${t.countryThailand} · ${t.thAdminSummary}`;
 
   return (
     <header className="topbar">
@@ -121,7 +133,7 @@ export const TopBar: React.FC = () => {
             >
               {country === 'WORLD' && (
                 <option value="WORLD">
-                  {uiLang === 'th' ? 'เลือกประเทศ (7)...' : 'Pick Country (7)...'}
+                  {uiLang === 'th' ? 'เลือกประเทศ (13)...' : 'Pick Country (13)...'}
                 </option>
               )}
               <option value="TH">
@@ -145,10 +157,28 @@ export const TopBar: React.FC = () => {
               <option value="JP">
                 {uiLang === 'th' ? 'ญี่ปุ่น (47 จังหวัด)' : 'Japan (47)'}
               </option>
+              <option value="GB">
+                {uiLang === 'th' ? 'อังกฤษ/สหราชอาณาจักร (12)' : 'United Kingdom (12)'}
+              </option>
+              <option value="FR">
+                {uiLang === 'th' ? 'ฝรั่งเศส (13 แคว้น)' : 'France (13)'}
+              </option>
+              <option value="ES">
+                {uiLang === 'th' ? 'สเปน (19 แคว้น)' : 'Spain (19)'}
+              </option>
+              <option value="RU">
+                {uiLang === 'th' ? 'รัสเซีย (83 เขตสหพันธรัฐ)' : 'Russia (83)'}
+              </option>
+              <option value="CA">
+                {uiLang === 'th' ? 'แคนาดา (13 รัฐ/ดินแดน)' : 'Canada (13)'}
+              </option>
+              <option value="AU">
+                {uiLang === 'th' ? 'ออสเตรเลีย (8 รัฐ/ดินแดน)' : 'Australia (8)'}
+              </option>
               <option value="_SOON" disabled>
                 {uiLang === 'th'
-                  ? '— 170 ประเทศอื่น: เร็ว ๆ นี้ —'
-                  : '— 170 Other Nations: Coming Soon —'}
+                  ? '— 164 ประเทศอื่น: เร็ว ๆ นี้ —'
+                  : '— 164 Other Nations: Coming Soon —'}
               </option>
             </select>
             <ChevronDown size={12} className="topbar-select-chevron" />
@@ -202,6 +232,36 @@ export const TopBar: React.FC = () => {
             <button type="button" className="scope-btn active">
               <Layers size={13} />
               <span>{t.scopeBrazilStates}</span>
+            </button>
+          ) : country === 'GB' ? (
+            <button type="button" className="scope-btn active">
+              <Layers size={13} />
+              <span>{t.scopeUkRegions}</span>
+            </button>
+          ) : country === 'FR' ? (
+            <button type="button" className="scope-btn active">
+              <Layers size={13} />
+              <span>{t.scopeFranceRegions}</span>
+            </button>
+          ) : country === 'ES' ? (
+            <button type="button" className="scope-btn active">
+              <Layers size={13} />
+              <span>{t.scopeSpainCommunities}</span>
+            </button>
+          ) : country === 'RU' ? (
+            <button type="button" className="scope-btn active">
+              <Layers size={13} />
+              <span>{t.scopeRussiaSubjects}</span>
+            </button>
+          ) : country === 'CA' ? (
+            <button type="button" className="scope-btn active">
+              <Layers size={13} />
+              <span>{t.scopeCanadaProvinces}</span>
+            </button>
+          ) : country === 'AU' ? (
+            <button type="button" className="scope-btn active">
+              <Layers size={13} />
+              <span>{t.scopeAustraliaStates}</span>
             </button>
           ) : (
             <>

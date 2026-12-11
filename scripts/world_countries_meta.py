@@ -111,6 +111,12 @@ WORLD_PLAYABLE_MAP = {
     "BRA": "BR",
     "USA": "US",
     "JPN": "JP",
+    "GBR": "GB",
+    "FRA": "FR",
+    "ESP": "ES",
+    "RUS": "RU",
+    "CAN": "CA",
+    "AUS": "AU",
 }
 
 # Complete Thai + English dictionary for all 177 countries in world.json

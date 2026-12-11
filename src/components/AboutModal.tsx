@@ -14,6 +14,21 @@ interface ReleaseEntry {
 
 const RELEASE_HISTORY: ReleaseEntry[] = [
   {
+    version: 'Patch 0.9',
+    titleTh: 'เพิ่มอีก 6 ประเทศทั่วโลก (อังกฤษ ฝรั่งเศส สเปน รัสเซีย แคนาดา ออสเตรเลีย) · สีเขียวเดียวบนแผนที่โลก',
+    titleEn: 'UK, France, Spain, Russia, Canada & Australia + Unified Green World Map Highlights',
+    bulletsTh: [
+      'เพิ่ม 6 ประเทศใหม่พร้อมข้อมูล TH/EN ครบทุกโหมด: สหราชอาณาจักร (12), ฝรั่งเศส (13), สเปน (19), รัสเซีย (83), แคนาดา (13) และออสเตรเลีย (8)',
+      'ปรับประเทศที่พร้อมฝึกทั้งหมด 13 ประเทศบนแผนที่โลกเป็นสีเขียวมรกตโทนเดียวกัน เพื่อให้แยกออกจากประเทศ "เร็ว ๆ นี้" (164 ประเทศ) ได้ทันที',
+      'ปรับเส้นขอบแนวอาร์กติกของรัสเซีย (ชูคอตคา) ให้เชื่อมต่อฝั่งยูเรเซียครบทั้ง 83 เขตสหพันธรัฐโดยไม่ล้ำข้ามทวีปอเมริกาเหนือ',
+    ],
+    bulletsEn: [
+      'Added 6 new playable nations with bilingual TH/EN names & regions: UK (12), France (13), Spain (19), Russia (83), Canada (13), and Australia (8)',
+      'Unified all 13 playable countries on the 3D World Map into a single emerald-green color so active nations stand out cleanly from 164 Coming Soon nations',
+      'Unwrapped Chukotka across 180°E so all 83 Russian federal subjects render contiguously over Eurasia',
+    ],
+  },
+  {
     version: 'Patch 0.8',
     titleTh: 'แผนที่โลก 3 มิติ · เพิ่มประเทศจีน (33) และบราซิล (27) · สถานะเร็ว ๆ นี้ทุกประเทศ',
     titleEn: 'Global 3D World Atlas, China (33), Brazil (27) & Worldwide "Coming Soon" Nations',
@@ -164,7 +179,7 @@ export const AboutModal: React.FC = () => {
             <div>
               <h2 id="about-modal-title">{t.aboutTitle}</h2>
               <span className="patch-tag-italic">
-                v0.8 · World (177) · TH (77) · LA (18) · MM (14) · CN (33) · BR (27) · US (50+Capitals) · JP (47)
+                v0.9 · World (177) · 13 Playable · TH · LA · MM · CN · BR · US · JP · GB · FR · ES · RU · CA · AU
               </span>
             </div>
           </div>
@@ -206,7 +221,7 @@ export const AboutModal: React.FC = () => {
             <>
               <p className="modal-lead">{t.aboutDesc}</p>
 
-              <h3>Patch 0.8</h3>
+              <h3>Patch 0.9</h3>
               <ul className="modal-list">
                 {(uiLang === 'th'
                   ? RELEASE_HISTORY[0].bulletsTh
@@ -223,7 +238,7 @@ export const AboutModal: React.FC = () => {
 
               <h3>{t.aboutDataTitle}</h3>
               <p className="modal-note">
-                Thailand: GeoThai / OCHA COD-AB · Laos: geoBoundaries · World / Myanmar / China / Brazil: Natural Earth Admin-0 &amp; Admin-1 · USA: PublicaMundi · Japan: dataofjapan/land
+                Thailand: GeoThai / OCHA COD-AB · Laos: geoBoundaries · UK: ONS / martinjc · France &amp; Spain: IGN Regions / CCAA · USA: PublicaMundi · Japan: dataofjapan/land · World / MM / CN / BR / RU / CA / AU: Natural Earth
               </p>
             </>
           ) : (

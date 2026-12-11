@@ -105,11 +105,16 @@ export function buildShapesFromGeometry(
     for (let h = 1; h < poly.length; h++) {
       const holeRing = poly[h];
       if (holeRing.length < 3) continue;
-      const holePath = new THREE.Path();
-      holeRing.forEach((pt, idx) => {
+      const holePts: THREE.Vector2[] = [];
+      for (const pt of holeRing) {
         const [x, y] = projectLonLat(pt[0], pt[1], country);
-        if (idx === 0) holePath.moveTo(x, y);
-        else holePath.lineTo(x, y);
+        holePts.push(new THREE.Vector2(x, y));
+      }
+      if (Math.abs(THREE.ShapeUtils.area(holePts)) < 1e-4) continue;
+      const holePath = new THREE.Path();
+      holePts.forEach((p, idx) => {
+        if (idx === 0) holePath.moveTo(p.x, p.y);
+        else holePath.lineTo(p.x, p.y);
       });
       holePath.closePath();
       shape.holes.push(holePath);
@@ -129,11 +134,21 @@ export function buildExtrudedGeo(
   borderGeometry: THREE.BufferGeometry;
 } {
   const shapes = buildShapesFromGeometry(geometry, country);
-  const extrudeGeometry = new THREE.ExtrudeGeometry(shapes, {
-    depth: 1,
-    bevelEnabled: false,
-    curveSegments: 1,
-  });
+  let extrudeGeometry: THREE.ExtrudeGeometry;
+  try {
+    extrudeGeometry = new THREE.ExtrudeGeometry(shapes, {
+      depth: 1,
+      bevelEnabled: false,
+      curveSegments: 1,
+    });
+  } catch {
+    for (const s of shapes) s.holes = [];
+    extrudeGeometry = new THREE.ExtrudeGeometry(shapes, {
+      depth: 1,
+      bevelEnabled: false,
+      curveSegments: 1,
+    });
+  }
 
   const positions: number[] = [];
   const polygons =

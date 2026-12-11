@@ -29,6 +29,14 @@ from world_countries_meta import (
     WORLD_PLAYABLE_MAP,
     WORLD_COUNTRIES_TH,
 )
+from patch09_meta import (
+    UK_REGIONS_META,
+    FRANCE_REGIONS_META,
+    SPAIN_COMMUNITIES_META,
+    CANADA_PROVINCES_META,
+    AUSTRALIA_STATES_META,
+    RUSSIA_SUBJECTS_META,
+)
 
 GEO_DIR = os.environ.get(
     "GEO_SRC_DIR",
@@ -980,6 +988,288 @@ def build_world():
     print(f"Built world.json: {len(countries_out)} countries ({bundle['meta']['playableCount']} playable, {bundle['meta']['comingSoonCount']} coming soon) ({kb:.1f} KB)")
 
 
+def _prune_small_polygons(geom, min_area_deg2):
+    if min_area_deg2 <= 0:
+        return geom
+    hole_min = max(min_area_deg2 * 2.0, 0.003)
+
+    def clean_poly_holes(poly):
+        if not poly or not poly[0]:
+            return None
+        outer = poly[0]
+        outer_area = abs(ring_area_signed(outer))
+        holes = [
+            h for h in poly[1:]
+            if h and len(h) >= 4 and abs(ring_area_signed(h)) >= hole_min and abs(ring_area_signed(h)) < outer_area * 0.9
+        ]
+        return [outer] + holes
+
+    if geom["type"] == "Polygon":
+        cleaned = clean_poly_holes(geom["coordinates"])
+        return {"type": "Polygon", "coordinates": cleaned} if cleaned else geom
+
+    if geom["type"] != "MultiPolygon":
+        return geom
+    polys = geom["coordinates"]
+    areas = [abs(ring_area_signed(p[0])) if p and p[0] else 0.0 for p in polys]
+    max_a = max(areas) if areas else 0.0
+    kept = []
+    for p, a in zip(polys, areas):
+        if p and p[0] and (a >= min_area_deg2 or a == max_a):
+            c = clean_poly_holes(p)
+            if c:
+                kept.append(c)
+    if not kept:
+        kept = [polys[0]]
+    if len(kept) == 1:
+        return {"type": "Polygon", "coordinates": kept[0]}
+    return {"type": "MultiPolygon", "coordinates": kept}
+
+
+def _emit_adm1_bundle(
+    src_filename,
+    out_filename,
+    country_code,
+    country_th,
+    country_en,
+    version,
+    attribution,
+    key_fn,
+    meta_map,
+    tol,
+    alias_th_prefixes,
+    alias_en_prefixes,
+    district_type_th,
+    district_type_en,
+    filter_fn=None,
+    min_poly_area=0.0015,
+    geom_tx_fn=None,
+):
+    src = os.path.join(GEO_DIR, src_filename)
+    with open(src, encoding="utf-8") as f:
+        raw = json.load(f)
+
+    provinces_out = []
+    region_map = {}
+
+    for ft in raw["features"]:
+        if filter_fn and not filter_fn(ft):
+            continue
+        k = key_fn(ft)
+        if k not in meta_map:
+            continue
+        row = meta_map[k]
+        if len(row) == 10:
+            code, th_name, en_name, rcode, r_th, r_en, t_th, t_en, motto, extra_aliases = row
+        else:
+            code = k
+            th_name, en_name, rcode, r_th, r_en, t_th, t_en, motto, extra_aliases = row
+
+        raw_geom = geom_tx_fn(code, ft["geometry"]) if geom_tx_fn else ft["geometry"]
+        pruned = _prune_small_polygons(raw_geom, min_poly_area)
+        geom = simplify_geom(pruned, tol)
+        # Fallback stride downsampling if an individual ring remained overly dense (>800 pts)
+        def downsample_ring(r):
+            if len(r) <= 800:
+                return [[round(pt[0], 4), round(pt[1], 4)] for pt in r]
+            step = max(2, len(r) // 600)
+            sampled = r[::step]
+            if sampled[0] != sampled[-1]:
+                sampled.append(sampled[0])
+            return [[round(pt[0], 4), round(pt[1], 4)] for pt in sampled]
+
+        def sanitize_poly(poly):
+            if not poly or len(poly[0]) < 4:
+                return None
+            outer = downsample_ring(poly[0])
+            holes = []
+            for h in poly[1:]:
+                dh = downsample_ring(h)
+                if len(set(tuple(pt) for pt in dh)) >= 3 and abs(ring_area_signed(dh)) >= 0.002:
+                    holes.append(dh)
+            return [outer] + holes
+
+        if geom["type"] == "Polygon":
+            sp = sanitize_poly(geom["coordinates"])
+            geom = {"type": "Polygon", "coordinates": sp if sp else [downsample_ring(geom["coordinates"][0])]}
+        else:
+            cleaned_polys = [sp for poly in geom["coordinates"] if (sp := sanitize_poly(poly)) is not None]
+            geom = {"type": "MultiPolygon", "coordinates": cleaned_polys}
+
+        centroid, area = geom_metrics(geom)
+
+        provinces_out.append({
+            "id": code,
+            "code": code,
+            "countryCode": country_code,
+            "adminLevel": 1,
+            "regionCode": rcode,
+            "regionName": {"th": r_th, "en": r_en},
+            "typeLabel": {"th": t_th, "en": t_en},
+            "districtType": {"th": district_type_th, "en": district_type_en},
+            "subdistrictType": {"th": "", "en": ""},
+            "name": {"th": th_name, "en": en_name},
+            "motto": motto,
+            "isSpecialAdmin": t_en in ("Federal City", "Territory", "Autonomous City", "Country"),
+            "aliases": build_aliases(th_name, en_name, alias_th_prefixes, alias_en_prefixes) + extra_aliases,
+            "centroid": centroid,
+            "areaSqKm": area,
+            "districtCount": 0,
+            "subdistrictCount": 0,
+            "geometry": geom,
+        })
+        region_map.setdefault(rcode, {"code": rcode, "name": {"th": r_th, "en": r_en}, "provinceCodes": []})
+        region_map[rcode]["provinceCodes"].append(code)
+
+    provinces_out.sort(key=lambda p: p["code"])
+    for r in region_map.values():
+        r["provinceCodes"].sort()
+    regions_out = [region_map[k] for k in sorted(region_map.keys())]
+    bundle = {
+        "meta": {
+            "countryCode": country_code,
+            "name": {"th": country_th, "en": country_en},
+            "version": version,
+            "provinceCount": len(provinces_out),
+            "regionCount": len(regions_out),
+            "attribution": attribution,
+        },
+        "regions": regions_out,
+        "provinces": provinces_out,
+        "cities": [],
+    }
+    out_path = os.path.join(DATA_DIR, out_filename)
+    with open(out_path, "w", encoding="utf-8") as f:
+        json.dump(bundle, f, ensure_ascii=False, separators=(",", ":"))
+    kb = os.path.getsize(out_path) / 1024.0
+    print(f"Built {out_filename}: {len(provinces_out)} units, {len(regions_out)} regions ({kb:.1f} KB)")
+
+
+def build_uk():
+    _emit_adm1_bundle(
+        src_filename="uk_12regions.geojson",
+        out_filename="uk.json",
+        country_code="GB",
+        country_th="สหราชอาณาจักร (อังกฤษ)",
+        country_en="United Kingdom",
+        version="ONS-UK-12Regions",
+        attribution="ONS / martinjc UK Regions & Nations GeoJSON",
+        key_fn=lambda ft: (ft["properties"].get("EER13NM") or ft["properties"].get("NAME") or "").strip(),
+        meta_map=UK_REGIONS_META,
+        tol=0.016,
+        alias_th_prefixes=["ภูมิภาค", "ประเทศ"],
+        alias_en_prefixes=["region"],
+        district_type_th="เทศมณฑล",
+        district_type_en="Counties",
+    )
+
+
+def build_france():
+    _emit_adm1_bundle(
+        src_filename="fra_regions.geojson",
+        out_filename="france.json",
+        country_code="FR",
+        country_th="ประเทศฝรั่งเศส",
+        country_en="France",
+        version="IGN-FRA-13Regions",
+        attribution="gregoiredavid/france-geojson Metropolitan Regions",
+        key_fn=lambda ft: str(ft["properties"]["code"]).strip(),
+        meta_map=FRANCE_REGIONS_META,
+        tol=0.01,
+        alias_th_prefixes=["แคว้น"],
+        alias_en_prefixes=["region"],
+        district_type_th="จังหวัด",
+        district_type_en="Departments",
+    )
+
+
+def build_spain():
+    _emit_adm1_bundle(
+        src_filename="esp_ccaa.geojson",
+        out_filename="spain.json",
+        country_code="ES",
+        country_th="ประเทศสเปน",
+        country_en="Spain",
+        version="IGN-ESP-19CCAA",
+        attribution="click_that_hood Spain Autonomous Communities",
+        key_fn=lambda ft: str(ft["properties"]["cod_ccaa"]).strip(),
+        meta_map=SPAIN_COMMUNITIES_META,
+        tol=0.016,
+        alias_th_prefixes=["แคว้น", "แคว้นปกครองตนเอง"],
+        alias_en_prefixes=["community"],
+        district_type_th="จังหวัด",
+        district_type_en="Provinces",
+    )
+
+
+def build_canada():
+    _emit_adm1_bundle(
+        src_filename="can_adm1.geojson",
+        out_filename="canada.json",
+        country_code="CA",
+        country_th="ประเทศแคนาดา",
+        country_en="Canada",
+        version="NaturalEarth-CAN-13",
+        attribution="Natural Earth 10m Admin-1 Canada",
+        key_fn=lambda ft: str(ft["properties"].get("iso_3166_2") or "").strip(),
+        meta_map=CANADA_PROVINCES_META,
+        tol=0.03,
+        alias_th_prefixes=["รัฐ", "ดินแดน"],
+        alias_en_prefixes=["province", "territory"],
+        district_type_th="เขต",
+        district_type_en="Divisions",
+    )
+
+
+def build_australia():
+    _emit_adm1_bundle(
+        src_filename="aus_adm1.geojson",
+        out_filename="australia.json",
+        country_code="AU",
+        country_th="ประเทศออสเตรเลีย",
+        country_en="Australia",
+        version="NaturalEarth-AUS-8",
+        attribution="Natural Earth 10m Admin-1 Australia",
+        key_fn=lambda ft: str(ft["properties"].get("iso_3166_2") or "").strip(),
+        meta_map=AUSTRALIA_STATES_META,
+        tol=0.02,
+        alias_th_prefixes=["รัฐ", "ดินแดน"],
+        alias_en_prefixes=["state", "territory"],
+        district_type_th="เขตปกครองท้องถิ่น",
+        district_type_en="LGAs",
+        filter_fn=lambda ft: ft["properties"].get("name") != "Lord Howe Island",
+    )
+
+
+def build_russia():
+    def tx_rus_geom(code, geom):
+        if code != "RU-CHU":
+            return geom
+        def tx_ring(r):
+            return [[round(pt[0] + 360.0 if pt[0] < 0 else pt[0], 4), round(pt[1], 4)] for pt in r]
+        if geom["type"] == "Polygon":
+            return {"type": "Polygon", "coordinates": [tx_ring(r) for r in geom["coordinates"]]}
+        return {"type": "MultiPolygon", "coordinates": [[tx_ring(r) for r in poly] for poly in geom["coordinates"]]}
+
+    _emit_adm1_bundle(
+        src_filename="rus_adm1.geojson",
+        out_filename="russia.json",
+        country_code="RU",
+        country_th="ประเทศรัสเซีย",
+        country_en="Russia",
+        version="NaturalEarth-RUS-83",
+        attribution="Natural Earth 10m Admin-1 Russia",
+        key_fn=lambda ft: str(ft["properties"].get("iso_3166_2") or "").strip(),
+        meta_map=RUSSIA_SUBJECTS_META,
+        tol=0.035,
+        alias_th_prefixes=["แคว้น", "สาธารณรัฐ", "ดินแดน", "เขตปกครองตนเอง"],
+        alias_en_prefixes=["oblast", "republic", "krai", "okrug"],
+        district_type_th="เขต",
+        district_type_en="Districts",
+        geom_tx_fn=tx_rus_geom,
+    )
+
+
 def main():
     with open(os.path.join(GEO_DIR, "regions.json"), encoding="utf-8") as f:
         regions_raw = json.load(f)
@@ -1299,6 +1589,12 @@ def main():
     build_brazil()
     build_usa()
     build_japan()
+    build_uk()
+    build_france()
+    build_spain()
+    build_canada()
+    build_australia()
+    build_russia()
     build_world()
 
 

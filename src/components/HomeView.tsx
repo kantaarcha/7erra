@@ -36,6 +36,12 @@ export const HomeView: React.FC = () => {
     enterUsaOverview,
     enterUsaCapitals,
     enterJapanOverview,
+    enterUkOverview,
+    enterFranceOverview,
+    enterSpainOverview,
+    enterRussiaOverview,
+    enterCanadaOverview,
+    enterAustraliaOverview,
     enterProvince,
     setSettingsOpen,
     setProgressOpen,
@@ -309,7 +315,7 @@ export const HomeView: React.FC = () => {
 
           <button
             type="button"
-            className="launch-card full-span"
+            className="launch-card"
             onClick={() => enterJapanOverview('all')}
           >
             <div className="launch-icon forge">
@@ -318,6 +324,96 @@ export const HomeView: React.FC = () => {
             <div className="launch-body">
               <h3>{t.launchJapanTitle}</h3>
               <p>{t.launchJapanDesc}</p>
+            </div>
+            <ArrowRight size={15} className="launch-arrow" />
+          </button>
+
+          <button
+            type="button"
+            className="launch-card"
+            onClick={() => enterUkOverview('all')}
+          >
+            <div className="launch-icon emerald">
+              <Globe size={18} />
+            </div>
+            <div className="launch-body">
+              <h3>{t.launchUkTitle}</h3>
+              <p>{t.launchUkDesc}</p>
+            </div>
+            <ArrowRight size={15} className="launch-arrow" />
+          </button>
+
+          <button
+            type="button"
+            className="launch-card"
+            onClick={() => enterFranceOverview('all')}
+          >
+            <div className="launch-icon teal">
+              <Globe size={18} />
+            </div>
+            <div className="launch-body">
+              <h3>{t.launchFranceTitle}</h3>
+              <p>{t.launchFranceDesc}</p>
+            </div>
+            <ArrowRight size={15} className="launch-arrow" />
+          </button>
+
+          <button
+            type="button"
+            className="launch-card"
+            onClick={() => enterSpainOverview('all')}
+          >
+            <div className="launch-icon cyan">
+              <Globe size={18} />
+            </div>
+            <div className="launch-body">
+              <h3>{t.launchSpainTitle}</h3>
+              <p>{t.launchSpainDesc}</p>
+            </div>
+            <ArrowRight size={15} className="launch-arrow" />
+          </button>
+
+          <button
+            type="button"
+            className="launch-card"
+            onClick={() => enterCanadaOverview('all')}
+          >
+            <div className="launch-icon emerald">
+              <Globe size={18} />
+            </div>
+            <div className="launch-body">
+              <h3>{t.launchCanadaTitle}</h3>
+              <p>{t.launchCanadaDesc}</p>
+            </div>
+            <ArrowRight size={15} className="launch-arrow" />
+          </button>
+
+          <button
+            type="button"
+            className="launch-card"
+            onClick={() => enterAustraliaOverview('all')}
+          >
+            <div className="launch-icon forge">
+              <Globe size={18} />
+            </div>
+            <div className="launch-body">
+              <h3>{t.launchAustraliaTitle}</h3>
+              <p>{t.launchAustraliaDesc}</p>
+            </div>
+            <ArrowRight size={15} className="launch-arrow" />
+          </button>
+
+          <button
+            type="button"
+            className="launch-card full-span"
+            onClick={() => enterRussiaOverview('all')}
+          >
+            <div className="launch-icon teal">
+              <Globe size={18} />
+            </div>
+            <div className="launch-body">
+              <h3>{t.launchRussiaTitle}</h3>
+              <p>{t.launchRussiaDesc}</p>
             </div>
             <ArrowRight size={15} className="launch-arrow" />
           </button>
@@ -397,7 +493,9 @@ export const HomeView: React.FC = () => {
           <span className="home-stat-line">
             {t.countryThailand} · {t.countryLaos} · {t.countryMyanmar} ·{' '}
             {t.countryChina} · {t.countryBrazil} · {t.countryUsa} ·{' '}
-            {t.countryJapan} (+170 {t.comingSoonBadge})
+            {t.countryJapan} · {t.countryUk} · {t.countryFrance} ·{' '}
+            {t.countrySpain} · {t.countryRussia} · {t.countryCanada} ·{' '}
+            {t.countryAustralia} (+164 {t.comingSoonBadge})
           </span>
           <button
             type="button"

@@ -378,26 +378,6 @@ const MergedMapLayer: React.FC<MergedMapLayerProps> = React.memo(
 
 MergedMapLayer.displayName = 'MergedMapLayer';
 
-const PLAYABLE_WORLD_COLORS_DARK: Record<string, string> = {
-  TH: '#10B981',
-  LA: '#14B8A6',
-  MM: '#0EA5E9',
-  CN: '#F97316',
-  BR: '#22C55E',
-  US: '#3B82F6',
-  JP: '#F59E0B',
-};
-
-const PLAYABLE_WORLD_COLORS_LIGHT: Record<string, string> = {
-  TH: '#34D399',
-  LA: '#2DD4BF',
-  MM: '#38BDF8',
-  CN: '#FB923C',
-  BR: '#4ADE80',
-  US: '#60A5FA',
-  JP: '#FBBF24',
-};
-
 interface WorldPlayableBlockProps {
   item: WorldCountryItem;
   isWorldMode: boolean;
@@ -444,15 +424,19 @@ const WorldPlayableBlock: React.FC<WorldPlayableBlockProps> = React.memo(
 
     const fillHex = isWorldMode
       ? theme === 'dark'
-        ? PLAYABLE_WORLD_COLORS_DARK[pCode] ?? '#14B8A6'
-        : PLAYABLE_WORLD_COLORS_LIGHT[pCode] ?? '#2DD4BF'
+        ? isHovered
+          ? '#34D399'
+          : '#10B981'
+        : isHovered
+          ? '#059669'
+          : '#34D399'
       : theme === 'dark'
         ? isHovered
-          ? '#1F4F5E'
-          : '#162C3C'
+          ? '#1F5A4A'
+          : '#14332C'
         : isHovered
-          ? '#8CC8D4'
-          : '#C2D6E2';
+          ? '#6EE7B7'
+          : '#B7E2D2';
 
     const labelPos = projectToWorld(
       item.centroid[0],
@@ -1221,6 +1205,12 @@ const SceneContent: React.FC = () => {
   const brazilData = useTerraStore((s) => s.brazilData);
   const usaData = useTerraStore((s) => s.usaData);
   const japanData = useTerraStore((s) => s.japanData);
+  const ukData = useTerraStore((s) => s.ukData);
+  const franceData = useTerraStore((s) => s.franceData);
+  const spainData = useTerraStore((s) => s.spainData);
+  const canadaData = useTerraStore((s) => s.canadaData);
+  const australiaData = useTerraStore((s) => s.australiaData);
+  const russiaData = useTerraStore((s) => s.russiaData);
   const worldData = useTerraStore((s) => s.worldData);
   const activeProvince = useTerraStore((s) => s.activeProvince);
   const theme = useTerraStore((s) => s.theme);
@@ -1267,6 +1257,12 @@ const SceneContent: React.FC = () => {
           country === 'MM' ||
           country === 'CN' ||
           country === 'BR' ||
+          country === 'GB' ||
+          country === 'FR' ||
+          country === 'ES' ||
+          country === 'RU' ||
+          country === 'CA' ||
+          country === 'AU' ||
           country === 'WORLD'
         ? 'provinces'
         : scope;
@@ -1415,6 +1411,12 @@ const SceneContent: React.FC = () => {
         brazilData,
         usaData,
         japanData,
+        ukData,
+        franceData,
+        spainData,
+        canadaData,
+        australiaData,
+        russiaData,
       }),
     [
       country,
@@ -1425,6 +1427,12 @@ const SceneContent: React.FC = () => {
       brazilData,
       usaData,
       japanData,
+      ukData,
+      franceData,
+      spainData,
+      canadaData,
+      australiaData,
+      russiaData,
     ],
   );
 

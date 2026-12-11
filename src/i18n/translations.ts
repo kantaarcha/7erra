@@ -15,6 +15,12 @@ export interface TranslationDict {
   countryMyanmar: string;
   countryChina: string;
   countryBrazil: string;
+  countryUk: string;
+  countryFrance: string;
+  countrySpain: string;
+  countryRussia: string;
+  countryCanada: string;
+  countryAustralia: string;
   countryUsa: string;
   countryJapan: string;
   worldAdminSummary: string;
@@ -23,6 +29,12 @@ export interface TranslationDict {
   mmAdminSummary: string;
   cnAdminSummary: string;
   brAdminSummary: string;
+  gbAdminSummary: string;
+  frAdminSummary: string;
+  esAdminSummary: string;
+  ruAdminSummary: string;
+  caAdminSummary: string;
+  auAdminSummary: string;
   usAdminSummary: string;
   usCapitalsSummary: string;
   jpAdminSummary: string;
@@ -52,6 +64,18 @@ export interface TranslationDict {
   launchChinaDesc: string;
   launchBrazilTitle: string;
   launchBrazilDesc: string;
+  launchUkTitle: string;
+  launchUkDesc: string;
+  launchFranceTitle: string;
+  launchFranceDesc: string;
+  launchSpainTitle: string;
+  launchSpainDesc: string;
+  launchRussiaTitle: string;
+  launchRussiaDesc: string;
+  launchCanadaTitle: string;
+  launchCanadaDesc: string;
+  launchAustraliaTitle: string;
+  launchAustraliaDesc: string;
   launchUsaTitle: string;
   launchUsaDesc: string;
   launchUsaCapitalsTitle: string;
@@ -66,6 +90,12 @@ export interface TranslationDict {
   myanmarTitle: string;
   chinaTitle: string;
   brazilTitle: string;
+  ukTitle: string;
+  franceTitle: string;
+  spainTitle: string;
+  russiaTitle: string;
+  canadaTitle: string;
+  australiaTitle: string;
   usaTitle: string;
   japanTitle: string;
   allDistrictsTitle: string;
@@ -75,6 +105,12 @@ export interface TranslationDict {
   scopeDivisions: string;
   scopeChinaDivisions: string;
   scopeBrazilStates: string;
+  scopeUkRegions: string;
+  scopeFranceRegions: string;
+  scopeSpainCommunities: string;
+  scopeRussiaSubjects: string;
+  scopeCanadaProvinces: string;
+  scopeAustraliaStates: string;
   scopeStates: string;
   scopeCapitals: string;
   scopePrefectures: string;
@@ -122,6 +158,12 @@ export interface TranslationDict {
   recallPlaceholderMyanmar: string;
   recallPlaceholderChina: string;
   recallPlaceholderBrazil: string;
+  recallPlaceholderUk: string;
+  recallPlaceholderFrance: string;
+  recallPlaceholderSpain: string;
+  recallPlaceholderRussia: string;
+  recallPlaceholderCanada: string;
+  recallPlaceholderAustralia: string;
   recallPlaceholderState: string;
   recallPlaceholderCapital: string;
   recallPlaceholderPrefecture: string;
@@ -180,10 +222,10 @@ export const translations: Record<Language, TranslationDict> = {
   th: {
     brandName: '7erra',
     brandTagline: 'สตูดิโอแผนที่ 3 มิติเพื่อการท่องจำระดับโลก',
-    patchLabel: 'Patch 0.8',
+    patchLabel: 'Patch 0.9',
     homeTitle: 'หน้าหลัก',
     homeSubtitle:
-      'แผนที่โลก 3 มิติ · พร้อมฝึก 7 ประเทศ (ไทย 77 · ลาว 18 · เมียนมา 14 · จีน 33 · บราซิล 27 · สหรัฐฯ 50+เมืองหลวง · ญี่ปุ่น 47) และอีก 170 ประเทศทั่วโลก (เร็ว ๆ นี้)',
+      'แผนที่โลก 3 มิติ · พร้อมฝึก 13 ประเทศ (ไทย · ลาว · เมียนมา · จีน · บราซิล · สหรัฐฯ · ญี่ปุ่น · อังกฤษ · ฝรั่งเศส · สเปน · รัสเซีย · แคนาดา · ออสเตรเลีย) และอีก 164 ประเทศ (เร็ว ๆ นี้)',
     usernameLabel: 'ชื่อผู้เล่น (Username)',
     usernamePlaceholder: 'ตั้งชื่อของคุณ เช่น คุณภูมิศาสตร์...',
     welcomePrefix: 'สวัสดี,',
@@ -193,14 +235,26 @@ export const translations: Record<Language, TranslationDict> = {
     countryMyanmar: 'ประเทศเมียนมา',
     countryChina: 'ประเทศจีน',
     countryBrazil: 'ประเทศบราซิล',
+    countryUk: 'สหราชอาณาจักร (อังกฤษ)',
+    countryFrance: 'ประเทศฝรั่งเศส',
+    countrySpain: 'ประเทศสเปน',
+    countryRussia: 'ประเทศรัสเซีย',
+    countryCanada: 'ประเทศแคนาดา',
+    countryAustralia: 'ประเทศออสเตรเลีย',
     countryUsa: 'สหรัฐอเมริกา',
     countryJapan: 'ประเทศญี่ปุ่น',
-    worldAdminSummary: '7 ประเทศพร้อมฝึก · 170 ประเทศเร็ว ๆ นี้',
+    worldAdminSummary: '13 ประเทศพร้อมฝึก · 164 ประเทศเร็ว ๆ นี้',
     thAdminSummary: '76 จังหวัด และ 1 การปกครองพิเศษ',
     laAdminSummary: '17 แขวง และ 1 นครหลวง',
     mmAdminSummary: '7 รัฐ และ 7 เขตภาค (14 พื้นที่)',
     cnAdminSummary: '33 เขตระดับมณฑล (6 ภาค)',
     brAdminSummary: '26 รัฐ และ 1 เขตสหพันธ์ (27 พื้นที่)',
+    gbAdminSummary: '9 แคว้นอังกฤษ + สกอตแลนด์ เวลส์ ไอร์แลนด์เหนือ (12)',
+    frAdminSummary: '13 แคว้นเมโทรโพลิแทน',
+    esAdminSummary: '17 แคว้นปกครองตนเอง และ 2 นครปกครองตนเอง (19)',
+    ruAdminSummary: '83 เขตสหพันธรัฐ (7 ภาค)',
+    caAdminSummary: '10 รัฐ และ 3 ดินแดน (13 พื้นที่)',
+    auAdminSummary: '6 รัฐ และ 2 ดินแดน (8 พื้นที่)',
     usAdminSummary: '50 รัฐ (States)',
     usCapitalsSummary: 'เมืองหลวง 50 รัฐ (State Capitals)',
     jpAdminSummary: '47 จังหวัด (Prefectures)',
@@ -213,13 +267,13 @@ export const translations: Record<Language, TranslationDict> = {
     worldFilterSoon: 'เร็ว ๆ นี้',
     worldPromptTitle: 'สำรวจแผนที่โลก 3 มิติ',
     worldPromptHint:
-      'คลิกประเทศสีสว่าง (ไทย ลาว เมียนมา จีน บราซิล สหรัฐฯ ญี่ปุ่น) เพื่อเข้าฝึกทันที หรือคลิกประเทศอื่นทั่วโลกเพื่อดูสถานะ "เร็ว ๆ นี้"',
+      'คลิกประเทศสีเขียว (13 ประเทศพร้อมฝึกทั่วโลก) เพื่อเข้าเล่นทันที หรือคลิกประเทศสีเทาเพื่อดูสถานะ "เร็ว ๆ นี้"',
     goToLaos: 'ประเทศลาว · ไปยังลาว →',
     goToThailand: 'ประเทศไทย · ไปยังไทย →',
     goToMyanmar: '← ประเทศเมียนมา · ไปยังเมียนมา',
     launchWorldTitle: 'แผนที่โลก 3 มิติ · ทุกประเทศทั่วโลก',
     launchWorldDesc:
-      'วางตำแหน่งทุกประเทศตามจริงบนแผนที่โลก 7 ประเทศพร้อมเล่น + 170 ประเทศแสดงสถานะเร็ว ๆ นี้',
+      'วางตำแหน่งทุกประเทศตามจริงบนแผนที่โลก 13 ประเทศพร้อมเล่น (สีเขียว) + 164 ประเทศเร็ว ๆ นี้',
     launchThailandTitle: 'ประเทศไทย · ผังจังหวัด 6 ภาค',
     launchThailandDesc:
       '76 จังหวัด และ 1 การปกครองพิเศษ พร้อมคำขวัญประจำจังหวัดครบทุกแห่ง',
@@ -237,6 +291,24 @@ export const translations: Record<Language, TranslationDict> = {
     launchBrazilTitle: 'ประเทศบราซิล · 27 รัฐ / เขตสหพันธ์',
     launchBrazilDesc:
       '26 รัฐ และเขตสหพันธ์กรุงบราซีเลีย ครบ 5 ภูมิภาคในอเมริกาใต้',
+    launchUkTitle: 'สหราชอาณาจักร · 12 แคว้น / ประเทศ',
+    launchUkDesc:
+      '9 แคว้นอังกฤษ พร้อมสกอตแลนด์ เวลส์ และไอร์แลนด์เหนือ ครบ 4 กลุ่มภูมิภาค',
+    launchFranceTitle: 'ฝรั่งเศส · 13 แคว้นเมโทรโพลิแทน',
+    launchFranceDesc:
+      'อีล-เดอ-ฟร็องส์ (ปารีส) นอร์ม็องดี บริตตานี และคอร์ซิกา ครบทั้งแผ่นดินใหญ่',
+    launchSpainTitle: 'สเปน · 19 แคว้น / นครปกครองตนเอง',
+    launchSpainDesc:
+      '17 แคว้น (มาดริด คาตาโลเนีย อันดาลูเซีย ฯลฯ) และ 2 นครเซวตา-เมลียา',
+    launchRussiaTitle: 'รัสเซีย · 83 เขตสหพันธรัฐ',
+    launchRussiaDesc:
+      'ครบ 83 สาธารณรัฐ แคว้น มณฑล และนครสหพันธ์ (มอสโก เซนต์ปีเตอร์สเบิร์ก ไซบีเรีย)',
+    launchCanadaTitle: 'แคนาดา · 13 รัฐ / ดินแดน',
+    launchCanadaDesc:
+      '10 รัฐ (ออนแทรีโอ ควิเบก บริติชโคลัมเบีย ฯลฯ) และ 3 ดินแดนทางเหนือ',
+    launchAustraliaTitle: 'ออสเตรเลีย · 8 รัฐ / ดินแดน',
+    launchAustraliaDesc:
+      '6 รัฐ (นิวเซาท์เวลส์ วิกตอเรีย ควีนส์แลนด์ ฯลฯ) และ 2 ดินแดนในโอเชียเนีย',
     launchJapanTitle: 'ประเทศญี่ปุ่น · 47 จังหวัด (Prefectures)',
     launchJapanDesc:
       'แผนที่ 3 มิติครบทั้ง 47 จังหวัด แยกตาม 8 ภูมิภาค พร้อมคำบรรยายภาษาไทย',
@@ -254,6 +326,12 @@ export const translations: Record<Language, TranslationDict> = {
     myanmarTitle: 'ประเทศเมียนมา',
     chinaTitle: 'ประเทศจีน',
     brazilTitle: 'ประเทศบราซิล',
+    ukTitle: 'สหราชอาณาจักร',
+    franceTitle: 'ประเทศฝรั่งเศส',
+    spainTitle: 'ประเทศสเปน',
+    russiaTitle: 'ประเทศรัสเซีย',
+    canadaTitle: 'ประเทศแคนาดา',
+    australiaTitle: 'ประเทศออสเตรเลีย',
     usaTitle: 'สหรัฐอเมริกา',
     japanTitle: 'ประเทศญี่ปุ่น',
     allDistrictsTitle: 'ผังอำเภอ / เขตทั่วไทย',
@@ -263,6 +341,12 @@ export const translations: Record<Language, TranslationDict> = {
     scopeDivisions: '14 รัฐ / เขตภาค',
     scopeChinaDivisions: '33 มณฑล / เขต',
     scopeBrazilStates: '27 รัฐ / เขตสหพันธ์',
+    scopeUkRegions: '12 แคว้น / ประเทศ',
+    scopeFranceRegions: '13 แคว้น',
+    scopeSpainCommunities: '19 แคว้นปกครองตนเอง',
+    scopeRussiaSubjects: '83 เขตสหพันธรัฐ',
+    scopeCanadaProvinces: '13 รัฐ / ดินแดน',
+    scopeAustraliaStates: '8 รัฐ / ดินแดน',
     scopeStates: '50 รัฐ',
     scopeCapitals: 'เมืองหลวง 50 รัฐ',
     scopePrefectures: '47 จังหวัด',
@@ -296,7 +380,7 @@ export const translations: Record<Language, TranslationDict> = {
     explorePromptHint:
       'แตะพื้นที่ในประเทศเพื่อดูข้อมูล หรือคลิกประเทศรอบข้างบนแผนที่โลก (ประเทศที่ยังไม่เปิดฝึกจะแสดงว่า "เร็ว ๆ นี้")',
     searchPlaceholder: 'ค้นหาชื่อพื้นที่ / เมืองหลวง / รหัส...',
-    worldSearchPlaceholder: 'ค้นหาประเทศทั่วโลก เช่น ฝรั่งเศส, จีน, บราซิล, India...',
+    worldSearchPlaceholder: 'ค้นหาประเทศทั่วโลก เช่น อังกฤษ, ฝรั่งเศส, รัสเซีย, Canada...',
     locatePrompt: 'คลิกหาพื้นที่:',
     locateCapitalPrompt: 'คลิกหารัฐที่เป็นที่ตั้งเมืองหลวง:',
     locateSubPrompt: 'เล็งและแตะลงบนแท่ง 3 มิติของพื้นที่เป้าหมาย',
@@ -311,6 +395,12 @@ export const translations: Record<Language, TranslationDict> = {
     recallPlaceholderMyanmar: 'พิมพ์ชื่อรัฐ / เขตภาคพม่า เช่น ย่างกุ้ง, มัณฑะเลย์, Shan...',
     recallPlaceholderChina: 'พิมพ์ชื่อมณฑล / เขตของจีน เช่น ปักกิ่ง, เซี่ยงไฮ้, เสฉวน, Sichuan...',
     recallPlaceholderBrazil: 'พิมพ์ชื่อรัฐของบราซิล เช่น เซาเปาลู, รีโอเดจาเนโร, Bahia...',
+    recallPlaceholderUk: 'พิมพ์ชื่อแคว้นอังกฤษ / สหราชอาณาจักร เช่น ลอนดอน, Scotland, Wales...',
+    recallPlaceholderFrance: 'พิมพ์ชื่อแคว้นของฝรั่งเศส เช่น ปารีส, นอร์ม็องดี, Brittany...',
+    recallPlaceholderSpain: 'พิมพ์ชื่อแคว้นของสเปน เช่น มาดริด, คาตาโลเนีย, Andalusia...',
+    recallPlaceholderRussia: 'พิมพ์ชื่อเขตสหพันธรัฐรัสเซีย เช่น มอสโก, ตาตาร์สถาน, Moscow, Siberia...',
+    recallPlaceholderCanada: 'พิมพ์ชื่อรัฐ / ดินแดนของแคนาดา เช่น ออนแทรีโอ, ควิเบก, Yukon...',
+    recallPlaceholderAustralia: 'พิมพ์ชื่อรัฐ / ดินแดนของออสเตรเลีย เช่น นิวเซาท์เวลส์, Victoria, Perth...',
     recallPlaceholderState: 'พิมพ์ชื่อรัฐ เช่น แคลิฟอร์เนีย, Texas, NY...',
     recallPlaceholderCapital:
       'พิมพ์ชื่อเมืองหลวงรัฐ เช่น sacramento, california หรือ แซคราเมนโต...',
@@ -361,21 +451,21 @@ export const translations: Record<Language, TranslationDict> = {
     tutorialSubtitle: 'การควบคุมกล้องบนแผนที่โลก คอมพิวเตอร์ มือถือ และเทคนิคท่องจำ',
     aboutTitle: 'เกี่ยวกับ 7erra & บันทึกการอัปเดต',
     aboutTabOverview: 'ภาพรวม & ข้อมูล',
-    aboutTabChangelog: 'บันทึกการอัปเดต (0.0 – 0.8)',
+    aboutTabChangelog: 'บันทึกการอัปเดต (0.0 – 0.9)',
     aboutDesc:
-      'เว็บแอปแผนที่โลก 3 มิติเพื่อฝึกท่องจำภูมิศาสตร์ ครอบคลุม 7 ประเทศพร้อมฝึก (ไทย 77 · ลาว 18 / 148 เมือง · เมียนมา 14 · จีน 33 · บราซิล 27 · สหรัฐฯ 50 + เมืองหลวง · ญี่ปุ่น 47) พร้อมแสดงประเทศอื่นทั่วโลกเป็น "เร็ว ๆ นี้"',
+      'เว็บแอปแผนที่โลก 3 มิติเพื่อฝึกท่องจำภูมิศาสตร์ ครอบคลุม 13 ประเทศพร้อมฝึก (ไทย 77 · ลาว 18 · เมียนมา 14 · จีน 33 · บราซิล 27 · สหรัฐฯ 50+เมืองหลวง · ญี่ปุ่น 47 · อังกฤษ 12 · ฝรั่งเศส 13 · สเปน 19 · รัสเซีย 83 · แคนาดา 13 · ออสเตรเลีย 8) พร้อมแสดงอีก 164 ประเทศทั่วโลกเป็น "เร็ว ๆ นี้"',
     aboutDataTitle: 'แหล่งข้อมูลขอบเขตพื้นที่',
     aboutFontTitle: 'แบบอักษร (Typography)',
-    changelogBtnLabel: 'อัปเดต (0.0 – 0.8)',
+    changelogBtnLabel: 'อัปเดต (0.0 – 0.9)',
     closeBtn: 'ปิดหน้าต่าง',
   },
   en: {
     brandName: '7erra',
     brandTagline: 'Global 3D Cartographic Memory Studio',
-    patchLabel: 'Patch 0.8',
+    patchLabel: 'Patch 0.9',
     homeTitle: 'Home',
     homeSubtitle:
-      'Global 3D World Atlas · Study 7 Countries (Thailand 77 · Laos 18 · Myanmar 14 · China 33 · Brazil 27 · USA 50+Capitals · Japan 47) + 170 Worldwide Countries (Coming Soon).',
+      'Global 3D World Atlas · Study 13 Countries (Thailand, Laos, Myanmar, China, Brazil, USA, Japan, UK, France, Spain, Russia, Canada, Australia) + 164 Coming Soon.',
     usernameLabel: 'Player Username',
     usernamePlaceholder: 'Enter username e.g. คุณภูมิศาสตร์...',
     welcomePrefix: 'Welcome,',
@@ -385,14 +475,26 @@ export const translations: Record<Language, TranslationDict> = {
     countryMyanmar: 'Myanmar',
     countryChina: 'China',
     countryBrazil: 'Brazil',
+    countryUk: 'United Kingdom',
+    countryFrance: 'France',
+    countrySpain: 'Spain',
+    countryRussia: 'Russia',
+    countryCanada: 'Canada',
+    countryAustralia: 'Australia',
     countryUsa: 'United States',
     countryJapan: 'Japan',
-    worldAdminSummary: '7 Playable · 170 Coming Soon',
+    worldAdminSummary: '13 Playable · 164 Coming Soon',
     thAdminSummary: '76 Provinces & 1 Special Admin',
     laAdminSummary: '17 Provinces & 1 Prefecture',
     mmAdminSummary: '7 States & 7 Regions (14 Divisions)',
     cnAdminSummary: '33 Provincial Divisions (6 Regions)',
     brAdminSummary: '26 States & 1 Federal District (27)',
+    gbAdminSummary: '9 English Regions + Scotland, Wales & NI (12)',
+    frAdminSummary: '13 Metropolitan Regions',
+    esAdminSummary: '17 Autonomous Communities & 2 Cities (19)',
+    ruAdminSummary: '83 Federal Subjects (7 Regions)',
+    caAdminSummary: '10 Provinces & 3 Territories (13)',
+    auAdminSummary: '6 States & 2 Mainland Territories (8)',
     usAdminSummary: '50 States',
     usCapitalsSummary: '50 State Capitals',
     jpAdminSummary: '47 Prefectures',
@@ -405,13 +507,13 @@ export const translations: Record<Language, TranslationDict> = {
     worldFilterSoon: 'Coming Soon',
     worldPromptTitle: 'Explore the 3D World Map',
     worldPromptHint:
-      'Click any highlighted country (Thailand, Laos, Myanmar, China, Brazil, USA, Japan) to study now, or click any other country worldwide to preview "Coming Soon".',
+      'Click any emerald-green country (13 playable nations worldwide) to study now, or click any neutral country to preview "Coming Soon".',
     goToLaos: 'Laos · Go to Laos →',
     goToThailand: 'Thailand · Go to Thailand →',
     goToMyanmar: '← Myanmar · Go to Myanmar',
     launchWorldTitle: '3D World Map · All Countries Worldwide',
     launchWorldDesc:
-      'True global layout: 7 playable countries ready to quiz + 170 countries marked Coming Soon.',
+      'True global layout: 13 unified-green playable countries + 164 countries marked Coming Soon.',
     launchThailandTitle: 'Thailand · 6 Regions Overview',
     launchThailandDesc: '76 Provinces & 1 Special Admin with official provincial mottos.',
     launchAllDistrictsTitle: 'Thailand · Full Districts Layout (928)',
@@ -427,6 +529,24 @@ export const translations: Record<Language, TranslationDict> = {
     launchBrazilTitle: 'Brazil · 27 States & Federal District',
     launchBrazilDesc:
       'All 26 Brazilian states plus Distrito Federal (Brasília) across 5 IBGE regions.',
+    launchUkTitle: 'United Kingdom · 12 Regions & Nations',
+    launchUkDesc:
+      '9 English regions plus Scotland, Wales, and Northern Ireland across 4 groups.',
+    launchFranceTitle: 'France · 13 Metropolitan Regions',
+    launchFranceDesc:
+      'Île-de-France (Paris), Normandy, Brittany, Provence, Corsica & more.',
+    launchSpainTitle: 'Spain · 19 Autonomous Communities & Cities',
+    launchSpainDesc:
+      'All 17 Autonomous Communities plus Ceuta and Melilla across 4 regions.',
+    launchRussiaTitle: 'Russia · 83 Federal Subjects',
+    launchRussiaDesc:
+      '83 Republics, Oblasts, Krais & Federal Cities spanning Eurasia cleanly.',
+    launchCanadaTitle: 'Canada · 13 Provinces & Territories',
+    launchCanadaDesc:
+      'All 10 Provinces (Ontario, Quebec, BC, etc.) & 3 Northern Territories.',
+    launchAustraliaTitle: 'Australia · 8 States & Territories',
+    launchAustraliaDesc:
+      'All 6 Australian States plus ACT (Canberra) and Northern Territory.',
     launchJapanTitle: 'Japan · 47 Prefectures',
     launchJapanDesc: 'Explore and quiz all 47 Japanese prefectures across 8 regions.',
     launchUsaTitle: 'United States · 50 States',
@@ -443,6 +563,12 @@ export const translations: Record<Language, TranslationDict> = {
     myanmarTitle: 'Myanmar',
     chinaTitle: 'China',
     brazilTitle: 'Brazil',
+    ukTitle: 'United Kingdom',
+    franceTitle: 'France',
+    spainTitle: 'Spain',
+    russiaTitle: 'Russia',
+    canadaTitle: 'Canada',
+    australiaTitle: 'Australia',
     usaTitle: 'United States',
     japanTitle: 'Japan',
     allDistrictsTitle: 'All Thailand Districts',
@@ -452,6 +578,12 @@ export const translations: Record<Language, TranslationDict> = {
     scopeDivisions: '14 Divisions',
     scopeChinaDivisions: '33 Divisions',
     scopeBrazilStates: '27 Units',
+    scopeUkRegions: '12 Regions/Nations',
+    scopeFranceRegions: '13 Regions',
+    scopeSpainCommunities: '19 Communities',
+    scopeRussiaSubjects: '83 Subjects',
+    scopeCanadaProvinces: '13 Prov/Territories',
+    scopeAustraliaStates: '8 States/Territories',
     scopeStates: '50 States',
     scopeCapitals: '50 Capitals',
     scopePrefectures: '47 Prefectures',
@@ -485,7 +617,7 @@ export const translations: Record<Language, TranslationDict> = {
     explorePromptHint:
       'Tap any territory to inspect details, click nearby playable countries to switch directly, or tap any other nation to preview "Coming Soon".',
     searchPlaceholder: 'Search territory / capital / code...',
-    worldSearchPlaceholder: 'Search world countries e.g. France, China, Brazil, ฝรั่งเศส...',
+    worldSearchPlaceholder: 'Search world countries e.g. UK, France, Russia, ฝรั่งเศส...',
     locatePrompt: 'Locate on map:',
     locateCapitalPrompt: 'Find the state with capital:',
     locateSubPrompt: 'Tap the matching 3D polygon block',
@@ -500,6 +632,12 @@ export const translations: Record<Language, TranslationDict> = {
     recallPlaceholderMyanmar: 'Type state/region e.g. Yangon, ย่างกุ้ง, Shan...',
     recallPlaceholderChina: 'Type province e.g. Beijing, ปักกิ่ง, เซี่ยงไฮ้, Sichuan...',
     recallPlaceholderBrazil: 'Type state e.g. São Paulo, เซาเปาลู, Bahia, Rio...',
+    recallPlaceholderUk: 'Type UK region/nation e.g. London, ลอนดอน, Scotland, Wales...',
+    recallPlaceholderFrance: 'Type region e.g. Île-de-France, ปารีส, Normandy, Brittany...',
+    recallPlaceholderSpain: 'Type community e.g. Madrid, มาดริด, Catalonia, คาตาโลเนีย...',
+    recallPlaceholderRussia: 'Type subject e.g. Moscow, มอสโก, Tatarstan, Kamchatka...',
+    recallPlaceholderCanada: 'Type province e.g. Ontario, ออนแทรีโอ, Quebec, ควิเบก...',
+    recallPlaceholderAustralia: 'Type state e.g. New South Wales, นิวเซาท์เวลส์, Victoria...',
     recallPlaceholderState: 'Type state e.g. California, แคลิฟอร์เนีย, TX...',
     recallPlaceholderCapital:
       'Type state capital e.g. sacramento, california or austin...',
@@ -552,12 +690,12 @@ export const translations: Record<Language, TranslationDict> = {
     tutorialSubtitle: 'Global layout, mouse & touch controls, and study modes',
     aboutTitle: 'About 7erra & Update Notes',
     aboutTabOverview: 'Overview & Sources',
-    aboutTabChangelog: 'Patch Notes (0.0 – 0.8)',
+    aboutTabChangelog: 'Patch Notes (0.0 – 0.9)',
     aboutDesc:
-      'A 3D interactive world geography studio covering 7 playable nations (Thailand 77, Laos 18/148, Myanmar 14, China 33, Brazil 27, USA 50 + Capitals, Japan 47) surrounded by 170 countries marked Coming Soon.',
+      'A 3D interactive world geography studio covering 13 playable nations (Thailand 77, Laos 18/148, Myanmar 14, China 33, Brazil 27, USA 50 + Capitals, Japan 47, UK 12, France 13, Spain 19, Russia 83, Canada 13, Australia 8) surrounded by 164 countries marked Coming Soon.',
     aboutDataTitle: 'Boundary Data Attribution',
     aboutFontTitle: 'Typography',
-    changelogBtnLabel: 'Notes (0.0 – 0.8)',
+    changelogBtnLabel: 'Notes (0.0 – 0.9)',
     closeBtn: 'Close',
   },
 };

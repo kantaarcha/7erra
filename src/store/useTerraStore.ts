@@ -40,6 +40,12 @@ import chinaJson from '../data/china.json';
 import brazilJson from '../data/brazil.json';
 import usaJson from '../data/usa.json';
 import japanJson from '../data/japan.json';
+import ukJson from '../data/uk.json';
+import franceJson from '../data/france.json';
+import spainJson from '../data/spain.json';
+import canadaJson from '../data/canada.json';
+import australiaJson from '../data/australia.json';
+import russiaJson from '../data/russia.json';
 import worldJson from '../data/world.json';
 import th10Json from '../data/provinces/th-10.json';
 import th11Json from '../data/provinces/th-11.json';
@@ -52,6 +58,12 @@ const CHINA_DATA = chinaJson as unknown as CountryAdm1Dataset;
 const BRAZIL_DATA = brazilJson as unknown as CountryAdm1Dataset;
 const USA_DATA = usaJson as unknown as CountryAdm1Dataset;
 const JAPAN_DATA = japanJson as unknown as CountryAdm1Dataset;
+const UK_DATA = ukJson as unknown as CountryAdm1Dataset;
+const FRANCE_DATA = franceJson as unknown as CountryAdm1Dataset;
+const SPAIN_DATA = spainJson as unknown as CountryAdm1Dataset;
+const CANADA_DATA = canadaJson as unknown as CountryAdm1Dataset;
+const AUSTRALIA_DATA = australiaJson as unknown as CountryAdm1Dataset;
+const RUSSIA_DATA = russiaJson as unknown as CountryAdm1Dataset;
 const WORLD_DATA = worldJson as unknown as WorldDataset;
 
 const PROVINCE_MODULES = import.meta.glob<{ default: ProvinceDataset }>(
@@ -197,6 +209,12 @@ export interface TerraState {
   brazilData: CountryAdm1Dataset;
   usaData: CountryAdm1Dataset;
   japanData: CountryAdm1Dataset;
+  ukData: CountryAdm1Dataset;
+  franceData: CountryAdm1Dataset;
+  spainData: CountryAdm1Dataset;
+  canadaData: CountryAdm1Dataset;
+  australiaData: CountryAdm1Dataset;
+  russiaData: CountryAdm1Dataset;
   worldData: WorldDataset;
   provinceCache: Record<string, ProvinceDataset>;
   activeProvince: ProvinceDataset | null;
@@ -286,6 +304,12 @@ export interface TerraState {
   enterUsaOverview: (region?: RegionFilter) => void;
   enterUsaCapitals: (region?: RegionFilter) => void;
   enterJapanOverview: (region?: RegionFilter) => void;
+  enterUkOverview: (region?: RegionFilter) => void;
+  enterFranceOverview: (region?: RegionFilter) => void;
+  enterSpainOverview: (region?: RegionFilter) => void;
+  enterRussiaOverview: (region?: RegionFilter) => void;
+  enterCanadaOverview: (region?: RegionFilter) => void;
+  enterAustraliaOverview: (region?: RegionFilter) => void;
   enterAllDistricts: (region?: RegionFilter) => void;
   enterAllSubdistricts: (region?: RegionFilter) => Promise<void>;
   enterLaosDistricts: (region?: RegionFilter) => void;
@@ -336,6 +360,12 @@ export function getActiveProvinceList(
     | 'brazilData'
     | 'usaData'
     | 'japanData'
+    | 'ukData'
+    | 'franceData'
+    | 'spainData'
+    | 'canadaData'
+    | 'australiaData'
+    | 'russiaData'
   >,
 ): ProvinceItem[] {
   if (state.country === 'WORLD') return [];
@@ -345,6 +375,12 @@ export function getActiveProvinceList(
   if (state.country === 'BR') return state.brazilData.provinces;
   if (state.country === 'US') return state.usaData.provinces;
   if (state.country === 'JP') return state.japanData.provinces;
+  if (state.country === 'GB') return state.ukData.provinces;
+  if (state.country === 'FR') return state.franceData.provinces;
+  if (state.country === 'ES') return state.spainData.provinces;
+  if (state.country === 'CA') return state.canadaData.provinces;
+  if (state.country === 'AU') return state.australiaData.provinces;
+  if (state.country === 'RU') return state.russiaData.provinces;
   return state.thailandData.provinces;
 }
 
@@ -405,7 +441,13 @@ function getActiveIdsForQuiz(state: TerraState): string[] {
     state.country === 'JP' ||
     state.country === 'MM' ||
     state.country === 'CN' ||
-    state.country === 'BR'
+    state.country === 'BR' ||
+    state.country === 'GB' ||
+    state.country === 'FR' ||
+    state.country === 'ES' ||
+    state.country === 'RU' ||
+    state.country === 'CA' ||
+    state.country === 'AU'
   ) {
     return getActiveProvinceList(state)
       .filter((p) => state.regionFilter === 'all' || p.regionCode === state.regionFilter)
@@ -454,6 +496,12 @@ export const useTerraStore = create<TerraState>((set, get) => ({
   brazilData: BRAZIL_DATA,
   usaData: USA_DATA,
   japanData: JAPAN_DATA,
+  ukData: UK_DATA,
+  franceData: FRANCE_DATA,
+  spainData: SPAIN_DATA,
+  canadaData: CANADA_DATA,
+  australiaData: AUSTRALIA_DATA,
+  russiaData: RUSSIA_DATA,
   worldData: WORLD_DATA,
   provinceCache: EAGER_PROVINCES,
   activeProvince: null,
@@ -523,6 +571,24 @@ export const useTerraStore = create<TerraState>((set, get) => ({
     if (country === 'BR') {
       return regionFilter === 'all' ? 'br-states' : `br-region-${regionFilter}-states`;
     }
+    if (country === 'GB') {
+      return regionFilter === 'all' ? 'gb-regions' : `gb-region-${regionFilter}-regions`;
+    }
+    if (country === 'FR') {
+      return regionFilter === 'all' ? 'fr-regions' : `fr-region-${regionFilter}-regions`;
+    }
+    if (country === 'ES') {
+      return regionFilter === 'all' ? 'es-communities' : `es-region-${regionFilter}-communities`;
+    }
+    if (country === 'RU') {
+      return regionFilter === 'all' ? 'ru-subjects' : `ru-region-${regionFilter}-subjects`;
+    }
+    if (country === 'CA') {
+      return regionFilter === 'all' ? 'ca-provinces' : `ca-region-${regionFilter}-provinces`;
+    }
+    if (country === 'AU') {
+      return regionFilter === 'all' ? 'au-states' : `au-region-${regionFilter}-states`;
+    }
     if (country === 'US') {
       if (scope === 'capitals') {
         return regionFilter === 'all'
@@ -579,6 +645,12 @@ export const useTerraStore = create<TerraState>((set, get) => ({
     else if (country === 'MM') get().enterMyanmarOverview(region);
     else if (country === 'CN') get().enterChinaOverview(region);
     else if (country === 'BR') get().enterBrazilOverview(region);
+    else if (country === 'GB') get().enterUkOverview(region);
+    else if (country === 'FR') get().enterFranceOverview(region);
+    else if (country === 'ES') get().enterSpainOverview(region);
+    else if (country === 'RU') get().enterRussiaOverview(region);
+    else if (country === 'CA') get().enterCanadaOverview(region);
+    else if (country === 'AU') get().enterAustraliaOverview(region);
     else if (country === 'US') get().enterUsaOverview(region);
     else if (country === 'JP') get().enterJapanOverview(region);
     else get().enterThailandOverview(region);
@@ -822,6 +894,144 @@ export const useTerraStore = create<TerraState>((set, get) => ({
     if (m === 'recall') get().resetRecallSession();
   },
 
+  enterUkOverview: (region = 'all') => {
+    set({
+      country: 'GB',
+      showHome: false,
+      scope: 'provinces',
+      regionFilter: region,
+      focusedProvinceCode: null,
+      focusedDistrictCode: null,
+      activeProvince: null,
+      selectedId: null,
+      hoveredId: null,
+      hoveredCityId: null,
+      neighborHovered: null,
+      selectedComingSoon: null,
+      hoveredComingSoon: null,
+      searchQuery: '',
+    });
+    get().flyToCurrentScope();
+    const m = get().mode;
+    if (m === 'locate') get().startLocateSession();
+    if (m === 'recall') get().resetRecallSession();
+  },
+
+  enterFranceOverview: (region = 'all') => {
+    set({
+      country: 'FR',
+      showHome: false,
+      scope: 'provinces',
+      regionFilter: region,
+      focusedProvinceCode: null,
+      focusedDistrictCode: null,
+      activeProvince: null,
+      selectedId: null,
+      hoveredId: null,
+      hoveredCityId: null,
+      neighborHovered: null,
+      selectedComingSoon: null,
+      hoveredComingSoon: null,
+      searchQuery: '',
+    });
+    get().flyToCurrentScope();
+    const m = get().mode;
+    if (m === 'locate') get().startLocateSession();
+    if (m === 'recall') get().resetRecallSession();
+  },
+
+  enterSpainOverview: (region = 'all') => {
+    set({
+      country: 'ES',
+      showHome: false,
+      scope: 'provinces',
+      regionFilter: region,
+      focusedProvinceCode: null,
+      focusedDistrictCode: null,
+      activeProvince: null,
+      selectedId: null,
+      hoveredId: null,
+      hoveredCityId: null,
+      neighborHovered: null,
+      selectedComingSoon: null,
+      hoveredComingSoon: null,
+      searchQuery: '',
+    });
+    get().flyToCurrentScope();
+    const m = get().mode;
+    if (m === 'locate') get().startLocateSession();
+    if (m === 'recall') get().resetRecallSession();
+  },
+
+  enterRussiaOverview: (region = 'all') => {
+    set({
+      country: 'RU',
+      showHome: false,
+      scope: 'provinces',
+      regionFilter: region,
+      focusedProvinceCode: null,
+      focusedDistrictCode: null,
+      activeProvince: null,
+      selectedId: null,
+      hoveredId: null,
+      hoveredCityId: null,
+      neighborHovered: null,
+      selectedComingSoon: null,
+      hoveredComingSoon: null,
+      searchQuery: '',
+    });
+    get().flyToCurrentScope();
+    const m = get().mode;
+    if (m === 'locate') get().startLocateSession();
+    if (m === 'recall') get().resetRecallSession();
+  },
+
+  enterCanadaOverview: (region = 'all') => {
+    set({
+      country: 'CA',
+      showHome: false,
+      scope: 'provinces',
+      regionFilter: region,
+      focusedProvinceCode: null,
+      focusedDistrictCode: null,
+      activeProvince: null,
+      selectedId: null,
+      hoveredId: null,
+      hoveredCityId: null,
+      neighborHovered: null,
+      selectedComingSoon: null,
+      hoveredComingSoon: null,
+      searchQuery: '',
+    });
+    get().flyToCurrentScope();
+    const m = get().mode;
+    if (m === 'locate') get().startLocateSession();
+    if (m === 'recall') get().resetRecallSession();
+  },
+
+  enterAustraliaOverview: (region = 'all') => {
+    set({
+      country: 'AU',
+      showHome: false,
+      scope: 'provinces',
+      regionFilter: region,
+      focusedProvinceCode: null,
+      focusedDistrictCode: null,
+      activeProvince: null,
+      selectedId: null,
+      hoveredId: null,
+      hoveredCityId: null,
+      neighborHovered: null,
+      selectedComingSoon: null,
+      hoveredComingSoon: null,
+      searchQuery: '',
+    });
+    get().flyToCurrentScope();
+    const m = get().mode;
+    if (m === 'locate') get().startLocateSession();
+    if (m === 'recall') get().resetRecallSession();
+  },
+
   enterUsaOverview: (region = 'all') => {
     set({
       country: 'US',
@@ -968,7 +1178,13 @@ export const useTerraStore = create<TerraState>((set, get) => ({
       provinceCode.startsWith('JP-') ||
       provinceCode.startsWith('MM-') ||
       provinceCode.startsWith('CN-') ||
-      provinceCode.startsWith('BR-')
+      provinceCode.startsWith('BR-') ||
+      provinceCode.startsWith('GB-') ||
+      provinceCode.startsWith('FR-') ||
+      provinceCode.startsWith('ES-') ||
+      provinceCode.startsWith('RU-') ||
+      provinceCode.startsWith('CA-') ||
+      provinceCode.startsWith('AU-')
     ) {
       return;
     }
@@ -1047,7 +1263,13 @@ export const useTerraStore = create<TerraState>((set, get) => ({
       country === 'JP' ||
       country === 'MM' ||
       country === 'CN' ||
-      country === 'BR'
+      country === 'BR' ||
+      country === 'GB' ||
+      country === 'FR' ||
+      country === 'ES' ||
+      country === 'RU' ||
+      country === 'CA' ||
+      country === 'AU'
     ) {
       // Admin-1 / World only (no deeper drill-down)
       return;
@@ -1241,11 +1463,23 @@ export const useTerraStore = create<TerraState>((set, get) => ({
             ? 0.66
             : country === 'BR'
               ? 0.74
-              : country === 'US'
-                ? 0.58
-                : country === 'JP'
+              : country === 'GB'
+                ? 0.8
+                : country === 'FR'
                   ? 0.78
-                  : 0.72;
+                  : country === 'ES'
+                    ? 0.76
+                    : country === 'CA'
+                      ? 0.62
+                      : country === 'AU'
+                        ? 0.68
+                        : country === 'RU'
+                          ? 0.56
+                          : country === 'US'
+                            ? 0.58
+                            : country === 'JP'
+                              ? 0.78
+                              : 0.72;
 
     if (
       scope === 'provinces' ||
@@ -1254,7 +1488,13 @@ export const useTerraStore = create<TerraState>((set, get) => ({
       country === 'JP' ||
       country === 'MM' ||
       country === 'CN' ||
-      country === 'BR'
+      country === 'BR' ||
+      country === 'GB' ||
+      country === 'FR' ||
+      country === 'ES' ||
+      country === 'RU' ||
+      country === 'CA' ||
+      country === 'AU'
     ) {
       const filtered = provList
         .filter((p) => regionFilter === 'all' || p.regionCode === regionFilter)
@@ -1320,7 +1560,13 @@ export const useTerraStore = create<TerraState>((set, get) => ({
       country === 'JP' ||
       country === 'MM' ||
       country === 'CN' ||
-      country === 'BR'
+      country === 'BR' ||
+      country === 'GB' ||
+      country === 'FR' ||
+      country === 'ES' ||
+      country === 'RU' ||
+      country === 'CA' ||
+      country === 'AU'
     ) {
       const p = getActiveProvinceList(get()).find((x) => x.code === id);
       if (p) geom = p.geometry;
@@ -1393,7 +1639,13 @@ export const useTerraStore = create<TerraState>((set, get) => ({
       country === 'JP' ||
       country === 'MM' ||
       country === 'CN' ||
-      country === 'BR'
+      country === 'BR' ||
+      country === 'GB' ||
+      country === 'FR' ||
+      country === 'ES' ||
+      country === 'RU' ||
+      country === 'CA' ||
+      country === 'AU'
     ) {
       isMatch = clickedId === targetCode;
     } else {
@@ -1505,7 +1757,13 @@ export const useTerraStore = create<TerraState>((set, get) => ({
       country === 'JP' ||
       country === 'MM' ||
       country === 'CN' ||
-      country === 'BR'
+      country === 'BR' ||
+      country === 'GB' ||
+      country === 'FR' ||
+      country === 'ES' ||
+      country === 'RU' ||
+      country === 'CA' ||
+      country === 'AU'
     ) {
       candidates = getActiveProvinceList(get())
         .filter((p) => activeIds.has(p.code))

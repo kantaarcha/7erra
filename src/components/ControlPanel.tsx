@@ -89,6 +89,50 @@ const BR_SHORT_REGION_LABELS: Record<string, { th: string; en: string }> = {
   '5': { th: 'ใต้', en: 'South' },
 };
 
+const GB_SHORT_REGION_LABELS: Record<string, { th: string; en: string }> = {
+  '1': { th: 'ลอนดอน-ใต้', en: 'South' },
+  '2': { th: 'กลาง-ตอ.', en: 'Midlands/E' },
+  '3': { th: 'อังกฤษเหนือ', en: 'North' },
+  '4': { th: 'ประเทศร่วม', en: 'Nations' },
+};
+
+const FR_SHORT_REGION_LABELS: Record<string, { th: string; en: string }> = {
+  '1': { th: 'ปารีส-กลาง', en: 'Paris/Cent' },
+  '2': { th: 'เหนือ-ตต.', en: 'N & West' },
+  '3': { th: 'ตะวันออก', en: 'East' },
+  '4': { th: 'ใต้-คอร์ซิกา', en: 'South' },
+};
+
+const ES_SHORT_REGION_LABELS: Record<string, { th: string; en: string }> = {
+  '1': { th: 'ตอนเหนือ', en: 'North' },
+  '2': { th: 'ตอนกลาง', en: 'Central' },
+  '3': { th: 'ตอ.-หมู่เกาะ', en: 'E & Islands' },
+  '4': { th: 'ใต้-โพ้นทะเล', en: 'S & Cities' },
+};
+
+const CA_SHORT_REGION_LABELS: Record<string, { th: string; en: string }> = {
+  '1': { th: 'ตะวันตก', en: 'West' },
+  '2': { th: 'ตอนกลาง', en: 'Central' },
+  '3': { th: 'แอตแลนติก', en: 'Atlantic' },
+  '4': { th: 'เหนือสุด', en: 'North' },
+};
+
+const AU_SHORT_REGION_LABELS: Record<string, { th: string; en: string }> = {
+  '1': { th: 'ตะวันออก', en: 'East' },
+  '2': { th: 'กลาง-ใต้', en: 'Cent-South' },
+  '3': { th: 'ตต.-เหนือ', en: 'W & North' },
+};
+
+const RU_SHORT_REGION_LABELS: Record<string, { th: string; en: string }> = {
+  '1': { th: 'กลาง', en: 'Central' },
+  '2': { th: 'ตต.เฉียงเหนือ', en: 'Northwest' },
+  '3': { th: 'ใต้-คอเคซัส', en: 'South' },
+  '4': { th: 'วอลกา', en: 'Volga' },
+  '5': { th: 'อูรัล', en: 'Urals' },
+  '6': { th: 'ไซบีเรีย', en: 'Siberia' },
+  '7': { th: 'ตะวันออกไกล', en: 'Far East' },
+};
+
 export const ControlPanel: React.FC = () => {
   const {
     country,
@@ -101,6 +145,12 @@ export const ControlPanel: React.FC = () => {
     brazilData,
     usaData,
     japanData,
+    ukData,
+    franceData,
+    spainData,
+    canadaData,
+    australiaData,
+    russiaData,
     worldData,
     activeProvince,
     uiLang,
@@ -168,6 +218,12 @@ export const ControlPanel: React.FC = () => {
         brazilData,
         usaData,
         japanData,
+        ukData,
+        franceData,
+        spainData,
+        canadaData,
+        australiaData,
+        russiaData,
       }),
     [
       country,
@@ -178,6 +234,12 @@ export const ControlPanel: React.FC = () => {
       brazilData,
       usaData,
       japanData,
+      ukData,
+      franceData,
+      spainData,
+      canadaData,
+      australiaData,
+      russiaData,
     ],
   );
 
@@ -197,6 +259,12 @@ export const ControlPanel: React.FC = () => {
     if (country === 'MM') return myanmarData.regions;
     if (country === 'CN') return chinaData.regions;
     if (country === 'BR') return brazilData.regions;
+    if (country === 'GB') return ukData.regions;
+    if (country === 'FR') return franceData.regions;
+    if (country === 'ES') return spainData.regions;
+    if (country === 'CA') return canadaData.regions;
+    if (country === 'AU') return australiaData.regions;
+    if (country === 'RU') return russiaData.regions;
     if (country === 'US') return usaData.regions;
     if (country === 'JP') return japanData.regions;
     return thailandData.regions;
@@ -206,6 +274,12 @@ export const ControlPanel: React.FC = () => {
     myanmarData.regions,
     chinaData.regions,
     brazilData.regions,
+    ukData.regions,
+    franceData.regions,
+    spainData.regions,
+    canadaData.regions,
+    australiaData.regions,
+    russiaData.regions,
     usaData.regions,
     japanData.regions,
     thailandData.regions,
@@ -266,6 +340,12 @@ export const ControlPanel: React.FC = () => {
           country === 'MM' ||
           country === 'CN' ||
           country === 'BR' ||
+          country === 'GB' ||
+          country === 'FR' ||
+          country === 'ES' ||
+          country === 'RU' ||
+          country === 'CA' ||
+          country === 'AU' ||
           country === 'WORLD'
         ? 'provinces'
         : scope;
@@ -445,7 +525,16 @@ export const ControlPanel: React.FC = () => {
       return {
         code: p.code,
         th:
-          country === 'US' || country === 'JP' || country === 'CN' || country === 'BR'
+          country === 'US' ||
+          country === 'JP' ||
+          country === 'CN' ||
+          country === 'BR' ||
+          country === 'GB' ||
+          country === 'FR' ||
+          country === 'ES' ||
+          country === 'RU' ||
+          country === 'CA' ||
+          country === 'AU'
             ? p.name.th
             : `${p.typeLabel.th}${p.name.th}`,
         en: p.name.en,
@@ -549,21 +638,33 @@ export const ControlPanel: React.FC = () => {
           ? t.chinaTitle
           : country === 'BR'
             ? t.brazilTitle
-            : country === 'US'
-              ? isUsCapitalsMode
-                ? t.usCapitalsSummary
-                : t.usaTitle
-              : country === 'JP'
-                ? t.japanTitle
-                : country === 'MM'
-                  ? t.myanmarTitle
-                  : country === 'LA'
-                    ? t.laosTitle
-                    : effectiveScope === 'districts'
-                      ? t.allDistrictsTitle
-                      : effectiveScope === 'subdistricts'
-                        ? t.allSubdistrictsNationalTitle
-                        : t.thailandTitle);
+            : country === 'GB'
+              ? t.ukTitle
+              : country === 'FR'
+                ? t.franceTitle
+                : country === 'ES'
+                  ? t.spainTitle
+                  : country === 'RU'
+                    ? t.russiaTitle
+                    : country === 'CA'
+                      ? t.canadaTitle
+                      : country === 'AU'
+                        ? t.australiaTitle
+                        : country === 'US'
+                          ? isUsCapitalsMode
+                            ? t.usCapitalsSummary
+                            : t.usaTitle
+                          : country === 'JP'
+                            ? t.japanTitle
+                            : country === 'MM'
+                              ? t.myanmarTitle
+                              : country === 'LA'
+                                ? t.laosTitle
+                                : effectiveScope === 'districts'
+                                  ? t.allDistrictsTitle
+                                  : effectiveScope === 'subdistricts'
+                                    ? t.allSubdistrictsNationalTitle
+                                    : t.thailandTitle);
 
   const renderQuizLangPills = () => (
     <div className="quiz-lang-row">
@@ -592,11 +693,23 @@ export const ControlPanel: React.FC = () => {
           ? CN_SHORT_REGION_LABELS
           : country === 'BR'
             ? BR_SHORT_REGION_LABELS
-            : country === 'US'
-              ? US_SHORT_REGION_LABELS
-              : country === 'JP'
-                ? JP_SHORT_REGION_LABELS
-                : TH_SHORT_REGION_LABELS;
+            : country === 'GB'
+              ? GB_SHORT_REGION_LABELS
+              : country === 'FR'
+                ? FR_SHORT_REGION_LABELS
+                : country === 'ES'
+                  ? ES_SHORT_REGION_LABELS
+                  : country === 'CA'
+                    ? CA_SHORT_REGION_LABELS
+                    : country === 'AU'
+                      ? AU_SHORT_REGION_LABELS
+                      : country === 'RU'
+                        ? RU_SHORT_REGION_LABELS
+                        : country === 'US'
+                          ? US_SHORT_REGION_LABELS
+                          : country === 'JP'
+                            ? JP_SHORT_REGION_LABELS
+                            : TH_SHORT_REGION_LABELS;
 
   const visibleDistrictRows =
     focusedProvinceCode ? filteredDistricts : filteredDistricts.slice(0, 140);
@@ -610,17 +723,29 @@ export const ControlPanel: React.FC = () => {
         ? t.cnAdminSummary
         : country === 'BR'
           ? t.brAdminSummary
-          : country === 'US'
-            ? isUsCapitalsMode
-              ? t.usCapitalsSummary
-              : t.usAdminSummary
-            : country === 'JP'
-              ? t.jpAdminSummary
-              : country === 'MM'
-                ? t.mmAdminSummary
-                : country === 'LA'
-                  ? t.laAdminSummary
-                  : t.thAdminSummary;
+          : country === 'GB'
+            ? t.gbAdminSummary
+            : country === 'FR'
+              ? t.frAdminSummary
+              : country === 'ES'
+                ? t.esAdminSummary
+                : country === 'RU'
+                  ? t.ruAdminSummary
+                  : country === 'CA'
+                    ? t.caAdminSummary
+                    : country === 'AU'
+                      ? t.auAdminSummary
+                      : country === 'US'
+                        ? isUsCapitalsMode
+                          ? t.usCapitalsSummary
+                          : t.usAdminSummary
+                        : country === 'JP'
+                          ? t.jpAdminSummary
+                          : country === 'MM'
+                            ? t.mmAdminSummary
+                            : country === 'LA'
+                              ? t.laAdminSummary
+                              : t.thAdminSummary;
 
   const canDrillIntoProvince = country === 'TH' || country === 'LA';
 
@@ -1633,11 +1758,23 @@ export const ControlPanel: React.FC = () => {
                               ? t.recallPlaceholderChina
                               : country === 'BR'
                                 ? t.recallPlaceholderBrazil
-                                : effectiveScope === 'provinces'
-                                  ? t.recallPlaceholderProvince
-                                  : effectiveScope === 'districts'
-                                    ? t.recallPlaceholderDistrict
-                                    : t.recallPlaceholderSubdistrict
+                                : country === 'GB'
+                                  ? t.recallPlaceholderUk
+                                  : country === 'FR'
+                                    ? t.recallPlaceholderFrance
+                                    : country === 'ES'
+                                      ? t.recallPlaceholderSpain
+                                      : country === 'RU'
+                                        ? t.recallPlaceholderRussia
+                                        : country === 'CA'
+                                          ? t.recallPlaceholderCanada
+                                          : country === 'AU'
+                                            ? t.recallPlaceholderAustralia
+                                            : effectiveScope === 'provinces'
+                                              ? t.recallPlaceholderProvince
+                                              : effectiveScope === 'districts'
+                                                ? t.recallPlaceholderDistrict
+                                                : t.recallPlaceholderSubdistrict
                   }
                   className="recall-input"
                   autoComplete="off"

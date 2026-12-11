@@ -133,7 +133,7 @@ export const TutorialModal: React.FC = () => {
               <div className="tutorial-item-head">
                 <Globe size={16} className="accent-teal-icon" />
                 <strong>
-                  {isTh ? 'แผนที่โลก · 7 ประเทศพร้อมฝึก · เร็ว ๆ นี้' : 'World Atlas, 7 Nations & Coming Soon'}
+                  {isTh ? 'แผนที่โลก · 13 ประเทศพร้อมฝึก · เร็ว ๆ นี้' : 'World Atlas, 13 Nations & Coming Soon'}
                 </strong>
               </div>
               <ul className="modal-list">
@@ -141,15 +141,15 @@ export const TutorialModal: React.FC = () => {
                   <Compass size={12} style={{ display: 'inline', verticalAlign: 'middle' }} />{' '}
                   <strong>{isTh ? 'แผนที่โลก (World):' : 'Global Layout:'}</strong>{' '}
                   {isTh
-                    ? 'กดปุ่ม "แผนที่โลก" เพื่อชมทุกประเทศบนพิกัดจริง หรือคลิกประเทศสีสว่าง (ไทย ลาว เมียนมา จีน บราซิล สหรัฐฯ ญี่ปุ่น) บนแผนที่เพื่อเข้าฝึกทันที'
-                    : 'Click "World" to browse the full globe, or tap any highlighted nation (TH, LA, MM, CN, BR, US, JP) on the map to study'}
+                    ? 'กดปุ่ม "แผนที่โลก" เพื่อชมทุกประเทศบนพิกัดจริง หรือคลิกประเทศสีเขียวทั้ง 13 ประเทศบนแผนที่เพื่อเข้าฝึกทันที'
+                    : 'Click "World" to browse the full globe, or tap any emerald-green playable nation (13 countries) on the map to study'}
                 </li>
                 <li>
                   <MapPin size={12} style={{ display: 'inline', verticalAlign: 'middle' }} />{' '}
                   <strong>{isTh ? 'เร็ว ๆ นี้ & เมืองหลวงสหรัฐฯ:' : 'Coming Soon & US Capitals:'}</strong>{' '}
                   {isTh
-                    ? 'ประเทศอื่น ๆ อีก 170 แห่งแสดงเป็น "เร็ว ๆ นี้" เมื่อชี้/คลิก ส่วนโหมดเมืองหลวงสหรัฐฯ มีหมุดคริสตัล 3 มิติ (ตั้งค่าเสียงกดได้ใน Settings)'
-                    : '170 other countries show "Coming Soon" on hover/click; US Capitals mode features 7erra 3D crystal beacons (toggle audio in Settings)'}
+                    ? 'ประเทศอื่น ๆ อีก 164 แห่งแสดงเป็น "เร็ว ๆ นี้" เมื่อชี้/คลิก ส่วนโหมดเมืองหลวงสหรัฐฯ มีหมุดคริสตัล 3 มิติ (ตั้งค่าเสียงกดได้ใน Settings)'
+                    : '164 other countries show "Coming Soon" on hover/click; US Capitals mode features 7erra 3D crystal beacons (toggle audio in Settings)'}
                 </li>
               </ul>
             </div>
