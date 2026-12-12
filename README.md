@@ -1,8 +1,15 @@
-# 7erra — Patch 0.9
+# 7erra — Patch 1.0
 
-> Global 3D Cartographic Memory Studio for **Thailand** (**76 + 1**), **Laos** (**18 / 148**), **Myanmar** (**14**), **China** (**33**), **Brazil** (**27**), **United States** (**50 + Capitals**), **Japan** (**47**), **United Kingdom** (**12**), **France** (**13**), **Spain** (**19**), **Russia** (**83**), **Canada** (**13**), and **Australia** (**8**) arranged in a unified **3D World Map layout** with **164 worldwide countries** marked **Coming Soon**.
+> Global **3D Globe & Flat World Atlas** Memory Studio for **24 Playable Countries** (Thailand, Laos, Myanmar, Cambodia, Vietnam, Malaysia, Indonesia, Philippines, China, Taiwan, Japan, India, UK, France, Germany, Italy, Spain, Russia, USA, Canada, Mexico, Brazil, Argentina, Australia) plus **177 World Nations & Capitals** and **153 Coming Soon** territories.
 
-## Release History (Patch 0.0 – 0.9)
+## Release History (Patch 0.0 – 1.0)
+
+### Patch 1.0
+- **Decluttered Home & Zone Navigation:** Removed background floating pins and heavy blur orbs; reorganized Home launch options into Hero Globes/Atlas + Zone tabs (`ASEAN`, `Asia`, `Europe`, `Americas`, `Oceania`, `TH/LA Drill-Down`) with one-click Map or Capitals launches.
+- **3D Globe ↔ Flat World Map Toggle:** Switch seamlessly between a spherical curved **3D Globe** (Natural Earth 50m coastlines & dynamic vertex-colored countries) and a **Flat 3D World Atlas**.
+- **11 New Playable Countries (24 Total):** Added **Cambodia** (24), **Vietnam** (63), **Malaysia** (16), **Indonesia** (33), **Philippines** (17 regions), **Taiwan** (21), **India** (36), **Germany** (16), **Italy** (20), **Mexico** (32), and **Argentina** (24).
+- **Capitals Quiz Everywhere & World Quiz Mode:** Added **Locate** and **Recall** quizzes inside **World Mode** (`177 Countries` + `177 World Capitals`) filtered by continent zones, plus Admin-1 Capitals quiz mode across all 24 playable countries.
+- **Anti-Lag & Border LOD Overhaul:** Implemented dynamic per-country chunk lazy loading (`import()`), R3F `frameloop="demand"`, batched merged Admin-1 geometry, procedural cartographic micro-texture, dual-LOD zoomed-out borders, and GPU-friendly surfaces.
 
 ### Patch 0.9
 - **6 New Playable Nations:** Added full bilingual TH/EN coverage across **United Kingdom** (12 Regions/Nations), **France** (13 Metropolitan Regions), **Spain** (19 Autonomous Communities & Cities), **Russia** (83 Undisputed Federal Subjects with Eurasia Chukotka unwrapping), **Canada** (13 Provinces & Territories), and **Australia** (8 States & Mainland Territories).

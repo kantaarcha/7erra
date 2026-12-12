@@ -1,6 +1,7 @@
 import React, { useMemo, useState } from 'react';
 import {
   ArrowLeft,
+  ArrowRight,
   BarChart3,
   CheckCircle2,
   ChevronDown,
@@ -19,138 +20,29 @@ import {
   X,
 } from 'lucide-react';
 import {
+  getActiveCountryDataset,
   getActiveDistrictList,
   getActiveProvinceList,
   getActiveSubdistrictList,
+  getActiveWorldCountryList,
   useTerraStore,
 } from '../store/useTerraStore';
 import { translations } from '../i18n/translations';
+import { COUNTRY_BY_CODE, WORLD_CONTINENT_TABS } from '../data/countryCatalog';
 import type {
   AllSubdistrictItem,
   AnswerLanguage,
   CityItem,
+  LaosDataset,
   RegionFilter,
 } from '../types/geo';
-
-const TH_SHORT_REGION_LABELS: Record<string, { th: string; en: string }> = {
-  '1': { th: 'เหนือ', en: 'North' },
-  '2': { th: 'กลาง', en: 'Central' },
-  '3': { th: 'อีสาน', en: 'Northeast' },
-  '4': { th: 'ตะวันออก', en: 'East' },
-  '5': { th: 'ตะวันตก', en: 'West' },
-  '6': { th: 'ใต้', en: 'South' },
-};
-
-const LA_SHORT_REGION_LABELS: Record<string, { th: string; en: string }> = {
-  '1': { th: 'ลาวเหนือ', en: 'North' },
-  '2': { th: 'ลาวกลาง', en: 'Central' },
-  '3': { th: 'ลาวใต้', en: 'South' },
-};
-
-const US_SHORT_REGION_LABELS: Record<string, { th: string; en: string }> = {
-  '1': { th: 'ตะวันออกเฉียงเหนือ', en: 'Northeast' },
-  '2': { th: 'มิดเวสต์', en: 'Midwest' },
-  '3': { th: 'ตอนใต้', en: 'South' },
-  '4': { th: 'ตะวันตก', en: 'West' },
-};
-
-const JP_SHORT_REGION_LABELS: Record<string, { th: string; en: string }> = {
-  '1': { th: 'ฮอกไกโด', en: 'Hokkaido' },
-  '2': { th: 'โทโฮกุ', en: 'Tohoku' },
-  '3': { th: 'คันโต', en: 'Kanto' },
-  '4': { th: 'ชูบุ', en: 'Chubu' },
-  '5': { th: 'คันไซ', en: 'Kansai' },
-  '6': { th: 'ชูโงกุ', en: 'Chugoku' },
-  '7': { th: 'ชิโกกุ', en: 'Shikoku' },
-  '8': { th: 'คิวชู-โอกินาวะ', en: 'Kyushu' },
-};
-
-const MM_SHORT_REGION_LABELS: Record<string, { th: string; en: string }> = {
-  '1': { th: 'พม่าตอนบน', en: 'Upper' },
-  '2': { th: 'พม่าตอนกลาง', en: 'Central' },
-  '3': { th: 'พม่าตะวันตก', en: 'Western' },
-  '4': { th: 'ใต้-ชายแดน', en: 'Lower' },
-};
-
-const CN_SHORT_REGION_LABELS: Record<string, { th: string; en: string }> = {
-  '1': { th: 'จีนเหนือ', en: 'North' },
-  '2': { th: 'อีสานจีน', en: 'Northeast' },
-  '3': { th: 'ตะวันออก', en: 'East' },
-  '4': { th: 'กลาง-ใต้', en: 'Cent-South' },
-  '5': { th: 'ตต.เฉียงใต้', en: 'Southwest' },
-  '6': { th: 'ตต.เฉียงเหนือ', en: 'Northwest' },
-};
-
-const BR_SHORT_REGION_LABELS: Record<string, { th: string; en: string }> = {
-  '1': { th: 'เหนือ', en: 'North' },
-  '2': { th: 'ตอ.เฉียงเหนือ', en: 'Northeast' },
-  '3': { th: 'กลาง-ตต.', en: 'Cent-West' },
-  '4': { th: 'ตอ.เฉียงใต้', en: 'Southeast' },
-  '5': { th: 'ใต้', en: 'South' },
-};
-
-const GB_SHORT_REGION_LABELS: Record<string, { th: string; en: string }> = {
-  '1': { th: 'ลอนดอน-ใต้', en: 'South' },
-  '2': { th: 'กลาง-ตอ.', en: 'Midlands/E' },
-  '3': { th: 'อังกฤษเหนือ', en: 'North' },
-  '4': { th: 'ประเทศร่วม', en: 'Nations' },
-};
-
-const FR_SHORT_REGION_LABELS: Record<string, { th: string; en: string }> = {
-  '1': { th: 'ปารีส-กลาง', en: 'Paris/Cent' },
-  '2': { th: 'เหนือ-ตต.', en: 'N & West' },
-  '3': { th: 'ตะวันออก', en: 'East' },
-  '4': { th: 'ใต้-คอร์ซิกา', en: 'South' },
-};
-
-const ES_SHORT_REGION_LABELS: Record<string, { th: string; en: string }> = {
-  '1': { th: 'ตอนเหนือ', en: 'North' },
-  '2': { th: 'ตอนกลาง', en: 'Central' },
-  '3': { th: 'ตอ.-หมู่เกาะ', en: 'E & Islands' },
-  '4': { th: 'ใต้-โพ้นทะเล', en: 'S & Cities' },
-};
-
-const CA_SHORT_REGION_LABELS: Record<string, { th: string; en: string }> = {
-  '1': { th: 'ตะวันตก', en: 'West' },
-  '2': { th: 'ตอนกลาง', en: 'Central' },
-  '3': { th: 'แอตแลนติก', en: 'Atlantic' },
-  '4': { th: 'เหนือสุด', en: 'North' },
-};
-
-const AU_SHORT_REGION_LABELS: Record<string, { th: string; en: string }> = {
-  '1': { th: 'ตะวันออก', en: 'East' },
-  '2': { th: 'กลาง-ใต้', en: 'Cent-South' },
-  '3': { th: 'ตต.-เหนือ', en: 'W & North' },
-};
-
-const RU_SHORT_REGION_LABELS: Record<string, { th: string; en: string }> = {
-  '1': { th: 'กลาง', en: 'Central' },
-  '2': { th: 'ตต.เฉียงเหนือ', en: 'Northwest' },
-  '3': { th: 'ใต้-คอเคซัส', en: 'South' },
-  '4': { th: 'วอลกา', en: 'Volga' },
-  '5': { th: 'อูรัล', en: 'Urals' },
-  '6': { th: 'ไซบีเรีย', en: 'Siberia' },
-  '7': { th: 'ตะวันออกไกล', en: 'Far East' },
-};
 
 export const ControlPanel: React.FC = () => {
   const {
     country,
-    thailandData,
+    countryCache,
     allDistrictsData,
     allSubdistrictsData,
-    laosData,
-    myanmarData,
-    chinaData,
-    brazilData,
-    usaData,
-    japanData,
-    ukData,
-    franceData,
-    spainData,
-    canadaData,
-    australiaData,
-    russiaData,
     worldData,
     activeProvince,
     uiLang,
@@ -159,6 +51,7 @@ export const ControlPanel: React.FC = () => {
     scope,
     regionFilter,
     worldFilter,
+    worldZoneFilter,
     focusedProvinceCode,
     focusedDistrictCode,
     selectedId,
@@ -176,11 +69,13 @@ export const ControlPanel: React.FC = () => {
     recallFeedback,
     recallStreak,
     progress,
+    autoFollow,
     setMode,
     setCountry,
     setQuizLang,
     setRegionFilter,
     setWorldFilter,
+    setWorldZoneFilter,
     selectComingSoonCountry,
     enterThailandOverview,
     enterLaosOverview,
@@ -206,84 +101,40 @@ export const ControlPanel: React.FC = () => {
 
   const [recallInput, setRecallInput] = useState('');
   const t = translations[uiLang];
+  const isWorld = country === 'WORLD';
+  const entry = !isWorld ? COUNTRY_BY_CODE[country] : null;
+  const activeDataset = useMemo(
+    () => getActiveCountryDataset({ country, countryCache }),
+    [country, countryCache],
+  );
+
+  const worldList = useMemo(
+    () => getActiveWorldCountryList({ worldData, worldFilter, worldZoneFilter }),
+    [worldData, worldFilter, worldZoneFilter],
+  );
+
+  const worldByCodeMap = useMemo(() => {
+    const m = new Map<string, (typeof worldData.countries)[number]>();
+    for (const c of worldData.countries) m.set(c.code, c);
+    return m;
+  }, [worldData.countries]);
 
   const allProvincesInCountry = useMemo(
-    () =>
-      getActiveProvinceList({
-        country,
-        thailandData,
-        laosData,
-        myanmarData,
-        chinaData,
-        brazilData,
-        usaData,
-        japanData,
-        ukData,
-        franceData,
-        spainData,
-        canadaData,
-        australiaData,
-        russiaData,
-      }),
-    [
-      country,
-      thailandData,
-      laosData,
-      myanmarData,
-      chinaData,
-      brazilData,
-      usaData,
-      japanData,
-      ukData,
-      franceData,
-      spainData,
-      canadaData,
-      australiaData,
-      russiaData,
-    ],
+    () => getActiveProvinceList({ country, countryCache }),
+    [country, countryCache],
   );
 
   const capitalByParentMap = useMemo(() => {
     const map = new Map<string, CityItem>();
-    if (country === 'US') {
-      for (const c of usaData.cities) {
-        map.set(c.parentCode, c);
-      }
+    for (const c of activeDataset?.cities ?? []) {
+      map.set(c.parentCode, c);
     }
     return map;
-  }, [country, usaData.cities]);
+  }, [activeDataset]);
 
   const regionsInCountry = useMemo(() => {
-    if (country === 'WORLD') return [];
-    if (country === 'LA') return laosData.regions;
-    if (country === 'MM') return myanmarData.regions;
-    if (country === 'CN') return chinaData.regions;
-    if (country === 'BR') return brazilData.regions;
-    if (country === 'GB') return ukData.regions;
-    if (country === 'FR') return franceData.regions;
-    if (country === 'ES') return spainData.regions;
-    if (country === 'CA') return canadaData.regions;
-    if (country === 'AU') return australiaData.regions;
-    if (country === 'RU') return russiaData.regions;
-    if (country === 'US') return usaData.regions;
-    if (country === 'JP') return japanData.regions;
-    return thailandData.regions;
-  }, [
-    country,
-    laosData.regions,
-    myanmarData.regions,
-    chinaData.regions,
-    brazilData.regions,
-    ukData.regions,
-    franceData.regions,
-    spainData.regions,
-    canadaData.regions,
-    australiaData.regions,
-    russiaData.regions,
-    usaData.regions,
-    japanData.regions,
-    thailandData.regions,
-  ]);
+    return activeDataset?.regions ?? [];
+  }, [activeDataset]);
 
   const activeProvinces = useMemo(() => {
     return allProvincesInCountry.filter(
@@ -299,7 +150,7 @@ export const ControlPanel: React.FC = () => {
         activeProvince,
         regionFilter,
         allDistrictsData,
-        laosData,
+        countryCache,
       }),
     [
       country,
@@ -307,7 +158,7 @@ export const ControlPanel: React.FC = () => {
       activeProvince,
       regionFilter,
       allDistrictsData,
-      laosData,
+      countryCache,
     ],
   );
 
@@ -331,283 +182,389 @@ export const ControlPanel: React.FC = () => {
     ],
   );
 
-  const effectiveScope =
-    country === 'US'
-      ? scope === 'capitals'
-        ? 'capitals'
-        : 'provinces'
-      : country === 'JP' ||
-          country === 'MM' ||
-          country === 'CN' ||
-          country === 'BR' ||
-          country === 'GB' ||
-          country === 'FR' ||
-          country === 'ES' ||
-          country === 'RU' ||
-          country === 'CA' ||
-          country === 'AU' ||
-          country === 'WORLD'
-        ? 'provinces'
-        : scope;
-  const isProvinceLikeScope =
-    country !== 'WORLD' &&
-    (effectiveScope === 'provinces' || effectiveScope === 'capitals');
-  const isUsCapitalsMode = country === 'US' && effectiveScope === 'capitals';
+  const activeCapitals = useMemo(() => {
+    if (scope !== 'capitals' || isWorld) return [];
+    const activeParentIds = new Set(activeProvinces.map((p) => p.code));
+    return (activeDataset?.cities ?? []).filter((c) =>
+      activeParentIds.has(c.parentCode),
+    );
+  }, [scope, isWorld, activeDataset, activeProvinces]);
 
-  const filteredWorldCountries = useMemo(() => {
-    if (country !== 'WORLD') return [];
+  const worldCapitalsList = useMemo(() => {
+    if (!isWorld || scope !== 'capitals') return [];
+    return worldList.filter((w) => Boolean(w.capital));
+  }, [isWorld, scope, worldList]);
+
+  const provinceLookup = useMemo(() => {
+    const m = new Map<string, (typeof allProvincesInCountry)[number]>();
+    for (const p of allProvincesInCountry) m.set(p.code, p);
+    return m;
+  }, [allProvincesInCountry]);
+
+  const districtNameLookup = useMemo(() => {
+    const m = new Map<string, { th: string; en: string }>();
+    if (activeProvince) {
+      for (const d of activeProvince.districts) m.set(d.code, d.name);
+    }
+    for (const d of allDistrictsData?.districts ?? []) {
+      m.set(d.code, d.name);
+    }
+    const la = countryCache.LA as LaosDataset | undefined;
+    for (const d of la?.districts ?? []) {
+      m.set(d.code, d.name);
+    }
+    return m;
+  }, [activeProvince, allDistrictsData, countryCache]);
+
+  const filteredItems = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
-    return worldData.countries.filter((c) => {
-      if (worldFilter === 'playable' && !c.playableCode) return false;
-      if (worldFilter === 'soon' && c.playableCode) return false;
-      if (!q) return true;
-      return (
-        c.name.th.toLowerCase().includes(q) ||
-        c.name.en.toLowerCase().includes(q) ||
-        c.continent.th.toLowerCase().includes(q) ||
-        c.continent.en.toLowerCase().includes(q) ||
-        c.code.toLowerCase().includes(q)
+
+    if (isWorld) {
+      if (scope === 'capitals') {
+        if (!q) return worldCapitalsList;
+        return worldCapitalsList.filter(
+          (w) =>
+            w.capital!.th.toLowerCase().includes(q) ||
+            w.capital!.en.toLowerCase().includes(q) ||
+            w.name.th.toLowerCase().includes(q) ||
+            w.name.en.toLowerCase().includes(q) ||
+            w.code.toLowerCase().includes(q),
+        );
+      }
+      if (!q) return worldList;
+      return worldList.filter(
+        (w) =>
+          w.name.th.toLowerCase().includes(q) ||
+          w.name.en.toLowerCase().includes(q) ||
+          w.code.toLowerCase().includes(q) ||
+          (w.capital &&
+            (w.capital.th.toLowerCase().includes(q) ||
+              w.capital.en.toLowerCase().includes(q))),
       );
-    });
-  }, [country, worldData.countries, worldFilter, searchQuery]);
+    }
+
+    if (scope === 'capitals') {
+      if (!q) return activeCapitals;
+      return activeCapitals.filter((c) => {
+        const parent = provinceLookup.get(c.parentCode);
+        return (
+          c.name.th.toLowerCase().includes(q) ||
+          c.name.en.toLowerCase().includes(q) ||
+          (parent &&
+            (parent.name.th.toLowerCase().includes(q) ||
+              parent.name.en.toLowerCase().includes(q) ||
+              parent.code.toLowerCase().includes(q)))
+        );
+      });
+    }
+
+    if (scope === 'provinces' || (country !== 'TH' && country !== 'LA')) {
+      if (!q) return activeProvinces;
+      return activeProvinces.filter(
+        (p) =>
+          p.name.th.toLowerCase().includes(q) ||
+          p.name.en.toLowerCase().includes(q) ||
+          p.code.toLowerCase().includes(q),
+      );
+    }
+
+    if (scope === 'districts') {
+      if (!q) return activeDistricts;
+      return activeDistricts.filter(
+        (d) =>
+          d.name.th.toLowerCase().includes(q) ||
+          d.name.en.toLowerCase().includes(q) ||
+          d.code.toLowerCase().includes(q) ||
+          (d.provinceName &&
+            (d.provinceName.th.toLowerCase().includes(q) ||
+              d.provinceName.en.toLowerCase().includes(q))),
+      );
+    }
+
+    if (!q) return activeSubdistricts.slice(0, 140);
+    return activeSubdistricts
+      .filter(
+        (s) =>
+          s.name.th.toLowerCase().includes(q) ||
+          s.name.en.toLowerCase().includes(q) ||
+          s.code.toLowerCase().includes(q),
+      )
+      .slice(0, 140);
+  }, [
+    isWorld,
+    country,
+    scope,
+    searchQuery,
+    worldList,
+    worldCapitalsList,
+    activeCapitals,
+    activeProvinces,
+    activeDistricts,
+    activeSubdistricts,
+    provinceLookup,
+  ]);
+
+  // Selected entity for Explore card
+  const selectedWorldItem = useMemo(() => {
+    if (!isWorld) return null;
+    if (selectedComingSoon) return selectedComingSoon;
+    if (selectedId) return worldByCodeMap.get(selectedId) ?? null;
+    return null;
+  }, [isWorld, selectedComingSoon, selectedId, worldByCodeMap]);
 
   const selectedProvince = useMemo(() => {
-    if (!isProvinceLikeScope || !selectedId) return null;
+    if (isWorld || !selectedId) return null;
     return allProvincesInCountry.find((p) => p.code === selectedId) ?? null;
-  }, [isProvinceLikeScope, selectedId, allProvincesInCountry]);
+  }, [isWorld, selectedId, allProvincesInCountry]);
 
   const selectedCapital = useMemo(() => {
-    if (!isUsCapitalsMode || !selectedProvince) return null;
-    return capitalByParentMap.get(selectedProvince.code) ?? null;
-  }, [isUsCapitalsMode, selectedProvince, capitalByParentMap]);
+    if (isWorld || scope !== 'capitals' || !selectedId) return null;
+    return capitalByParentMap.get(selectedId) ?? null;
+  }, [isWorld, scope, selectedId, capitalByParentMap]);
 
   const selectedDistrict = useMemo(() => {
-    if (effectiveScope !== 'districts' || !selectedId) return null;
+    if ((country !== 'TH' && country !== 'LA') || scope !== 'districts' || !selectedId) {
+      return null;
+    }
     return activeDistricts.find((d) => d.code === selectedId) ?? null;
-  }, [effectiveScope, selectedId, activeDistricts]);
+  }, [country, scope, selectedId, activeDistricts]);
 
-  const selectedDistrictParentProvince = useMemo(() => {
-    if (!selectedDistrict) return null;
-    return (
-      allProvincesInCountry.find((p) => p.code === selectedDistrict.parentId) ?? null
-    );
-  }, [selectedDistrict, allProvincesInCountry]);
+  const selectedSubdistricts = useMemo(() => {
+    if (country !== 'TH' || scope !== 'subdistricts' || !selectedId) return [];
+    if (focusedProvinceCode && activeProvince) {
+      return activeProvince.subdistricts.filter((s) => s.shapeId === selectedId);
+    }
+    return activeSubdistricts.filter((s) => s.shapeId === selectedId);
+  }, [
+    country,
+    scope,
+    selectedId,
+    focusedProvinceCode,
+    activeProvince,
+    activeSubdistricts,
+  ]);
 
   const subdistrictsOfSelectedDistrict = useMemo(() => {
-    if (!selectedDistrict || country !== 'TH') return [];
-    if (
-      activeProvince &&
-      selectedDistrict.parentId === activeProvince.meta.provinceCode
-    ) {
-      return activeProvince.subdistricts.filter(
-        (s) => s.districtCode === selectedDistrict.code,
+    if (!selectedDistrict || !activeProvince) return [];
+    return activeProvince.subdistricts.filter(
+      (s) => s.districtCode === selectedDistrict.code,
+    );
+  }, [selectedDistrict, activeProvince]);
+
+  const districtsOfSelectedProvince = useMemo(() => {
+    if (!selectedProvince) return [];
+    if (country === 'LA') {
+      const la = countryCache.LA as LaosDataset | undefined;
+      return (la?.districts ?? []).filter(
+        (d) => d.parentId === selectedProvince.code,
+      );
+    }
+    if (country === 'TH' && allDistrictsData) {
+      return allDistrictsData.districts.filter(
+        (d) => d.parentId === selectedProvince.code,
       );
     }
     return [];
-  }, [selectedDistrict, activeProvince, country]);
+  }, [selectedProvince, country, countryCache, allDistrictsData]);
 
-  const districtsOfSelectedProvince = useMemo(() => {
-    if (!selectedProvince || country !== 'LA') return [];
-    return laosData.districts.filter((d) => d.parentId === selectedProvince.code);
-  }, [selectedProvince, country, laosData.districts]);
+  // Quiz Target Metadata & Progress
+  const progressKey = getCurrentProgressKey();
+  const modeRecord = progress[progressKey] ?? { locateDone: [], recallDone: [] };
 
-  const selectedSubdistrictInfo = useMemo(() => {
-    if (effectiveScope !== 'subdistricts' || !selectedId || country !== 'TH') return null;
+  const quizPoolCount = isWorld
+    ? scope === 'capitals'
+      ? worldCapitalsList.length
+      : worldList.length
+    : scope === 'capitals'
+      ? activeCapitals.length
+      : scope === 'provinces' || (country !== 'TH' && country !== 'LA')
+        ? activeProvinces.length
+        : scope === 'districts'
+          ? activeDistricts.length
+          : activeSubdistricts.length;
 
-    if (focusedProvinceCode && activeProvince) {
-      const shape = activeProvince.subdistrictShapes.find(
-        (s) => s.shapeId === selectedId,
-      );
-      if (!shape) return null;
-      const item = activeProvince.subdistricts.find(
-        (sub) => sub.code === shape.codes[0],
-      );
-      if (!item) return null;
-      const parentDistrict = activeProvince.districts.find(
-        (d) => d.code === shape.districtCode,
-      );
-      return { shape, item, parentDistrict, nationalItem: null as AllSubdistrictItem | null };
+  const locateCurrentId =
+    locateIndex < locateQueue.length ? locateQueue[locateIndex] : null;
+
+  const locateTargetMeta = useMemo(() => {
+    if (!locateCurrentId) return null;
+
+    if (isWorld) {
+      const wc = worldByCodeMap.get(locateCurrentId);
+      if (!wc) return null;
+      if (scope === 'capitals' && wc.capital) {
+        return {
+          th: wc.capital.th,
+          en: wc.capital.en,
+          hint: `${wc.continent[uiLang]} · ${wc.name[uiLang]}`,
+          isCapitalTarget: true,
+          isWorldTarget: true,
+        };
+      }
+      return {
+        th: wc.name.th,
+        en: wc.name.en,
+        hint: `${wc.continent[uiLang]} (${wc.code})`,
+        isCapitalTarget: false,
+        isWorldTarget: true,
+      };
     }
 
-    if (allSubdistrictsData) {
-      const shape = allSubdistrictsData.shapes.find(
-        (s) => s.shapeId === selectedId,
-      );
-      if (!shape) return null;
-      const nationalItem = allSubdistrictsData.subdistricts.find(
-        (sub) => sub.code === shape.codes[0],
-      );
-      if (!nationalItem) return null;
-      return { shape, item: nationalItem, parentDistrict: null, nationalItem };
+    if (scope === 'capitals') {
+      const cap = capitalByParentMap.get(locateCurrentId);
+      const prov = provinceLookup.get(locateCurrentId);
+      if (!cap) return null;
+      return {
+        th: cap.name.th,
+        en: cap.name.en,
+        hint: prov
+          ? `${prov.typeLabel[uiLang]} ${prov.name[uiLang]} (${prov.regionName[uiLang]})`
+          : '',
+        isCapitalTarget: true,
+        isWorldTarget: false,
+      };
     }
 
-    return null;
-  }, [effectiveScope, selectedId, country, focusedProvinceCode, activeProvince, allSubdistrictsData]);
-
-  const hasExploreSelection = Boolean(
-    selectedComingSoon || selectedProvince || selectedDistrict || selectedSubdistrictInfo,
-  );
-
-  const filteredProvinces = useMemo(() => {
-    const q = searchQuery.trim().toLowerCase();
-    return activeProvinces.filter((p) => {
-      if (!q) return true;
-      if (
-        p.name.th.toLowerCase().includes(q) ||
-        p.name.en.toLowerCase().includes(q) ||
-        p.code.toLowerCase().includes(q)
-      ) {
-        return true;
-      }
-      if (isUsCapitalsMode) {
-        const cap = capitalByParentMap.get(p.code);
-        if (
-          cap &&
-          (cap.name.th.toLowerCase().includes(q) ||
-            cap.name.en.toLowerCase().includes(q))
-        ) {
-          return true;
-        }
-      }
-      return false;
-    });
-  }, [activeProvinces, searchQuery, isUsCapitalsMode, capitalByParentMap]);
-
-  const filteredDistricts = useMemo(() => {
-    const q = searchQuery.trim().toLowerCase();
-    return activeDistricts.filter(
-      (d) =>
-        !q ||
-        d.name.th.toLowerCase().includes(q) ||
-        d.name.en.toLowerCase().includes(q) ||
-        (d.provinceName?.th.toLowerCase().includes(q) ?? false) ||
-        (d.provinceName?.en.toLowerCase().includes(q) ?? false) ||
-        d.code.toLowerCase().includes(q),
-    );
-  }, [activeDistricts, searchQuery]);
-
-  const filteredSubdistricts = useMemo(() => {
-    const q = searchQuery.trim().toLowerCase();
-    return activeSubdistricts.filter((s) => {
-      if (!q) return true;
-      if (s.name.th.toLowerCase().includes(q)) return true;
-      if (s.name.en.toLowerCase().includes(q)) return true;
-      if (s.postalCodes.some((pc) => pc.includes(q))) return true;
-      if ('provinceName' in s && s.provinceName) {
-        if (s.provinceName.th.toLowerCase().includes(q)) return true;
-        if (s.provinceName.en.toLowerCase().includes(q)) return true;
-      }
-      if ('districtName' in s && s.districtName) {
-        if (s.districtName.th.toLowerCase().includes(q)) return true;
-        if (s.districtName.en.toLowerCase().includes(q)) return true;
-      }
-      return false;
-    });
-  }, [activeSubdistricts, searchQuery]);
-
-  const locateTarget = useMemo(() => {
-    if (mode !== 'locate' || locateIndex >= locateQueue.length) return null;
-    const targetCode = locateQueue[locateIndex];
-    if (isProvinceLikeScope) {
-      const p = allProvincesInCountry.find((x) => x.code === targetCode);
+    if (scope === 'provinces' || (country !== 'TH' && country !== 'LA')) {
+      const p = provinceLookup.get(locateCurrentId);
       if (!p) return null;
-      if (isUsCapitalsMode) {
-        const cap = capitalByParentMap.get(p.code);
-        if (cap) {
-          return {
-            code: p.code,
-            th: cap.name.th,
-            en: cap.name.en,
-            hintZone: `${p.name[uiLang]} · ${p.regionName[uiLang]}`,
-          };
-        }
-      }
       return {
-        code: p.code,
-        th:
-          country === 'US' ||
-          country === 'JP' ||
-          country === 'CN' ||
-          country === 'BR' ||
-          country === 'GB' ||
-          country === 'FR' ||
-          country === 'ES' ||
-          country === 'RU' ||
-          country === 'CA' ||
-          country === 'AU'
-            ? p.name.th
-            : `${p.typeLabel.th}${p.name.th}`,
+        th: p.name.th,
         en: p.name.en,
-        hintZone: p.regionName[uiLang],
+        hint: `${p.regionName[uiLang]} · ${p.typeLabel[uiLang]}`,
+        isCapitalTarget: false,
+        isWorldTarget: false,
       };
     }
-    if (effectiveScope === 'districts') {
-      const d = activeDistricts.find((x) => x.code === targetCode);
+
+    if (scope === 'districts') {
+      const d = activeDistricts.find((x) => x.code === locateCurrentId);
       if (!d) return null;
+      const provLabel =
+        d.provinceName?.[uiLang] ?? activeProvince?.meta.name[uiLang] ?? '';
+      const regLabel =
+        provinceLookup.get(d.parentId)?.regionName[uiLang] ??
+        activeProvince?.meta.regionName[uiLang] ??
+        '';
       return {
-        code: d.code,
-        th: `${d.typeLabel.th}${d.name.th}`,
-        en: `${d.name.en} ${d.typeLabel.en}`,
-        hintZone: d.provinceName ? d.provinceName[uiLang] : '',
+        th: d.name.th,
+        en: d.name.en,
+        hint: provLabel ? (regLabel ? `${provLabel} · ${regLabel}` : provLabel) : regLabel,
+        isCapitalTarget: false,
+        isWorldTarget: false,
       };
     }
-    const sub = activeSubdistricts.find((s) => s.code === targetCode);
-    if (!sub) return null;
-    if ('districtName' in sub && sub.provinceName) {
-      return {
-        code: sub.code,
-        th: `${sub.typeLabel.th}${sub.name.th}`,
-        en: `${sub.name.en} ${sub.typeLabel.en}`,
-        hintZone: `${sub.districtName[uiLang]} · ${sub.provinceName[uiLang]}`,
-      };
-    }
-    const dist = activeProvince?.districts.find((d) => d.code === sub.districtCode);
+
+    const s = activeSubdistricts.find((x) => x.code === locateCurrentId);
+    if (!s) return null;
+    const dName = districtNameLookup.get(s.districtCode);
     return {
-      code: sub.code,
-      th: `${sub.typeLabel.th}${sub.name.th}`,
-      en: `${sub.name.en} ${sub.typeLabel.en}`,
-      hintZone: dist
-        ? uiLang === 'th'
-          ? `${dist.typeLabel.th}${dist.name.th}`
-          : dist.name.en
-        : '',
+      th: s.name.th,
+      en: s.name.en,
+      hint: dName ? dName[uiLang] : '',
+      isCapitalTarget: false,
+      isWorldTarget: false,
     };
   }, [
-    mode,
-    locateIndex,
-    locateQueue,
-    isProvinceLikeScope,
-    isUsCapitalsMode,
-    effectiveScope,
+    locateCurrentId,
+    isWorld,
     country,
-    allProvincesInCountry,
+    scope,
+    uiLang,
+    worldByCodeMap,
     capitalByParentMap,
+    provinceLookup,
     activeDistricts,
     activeSubdistricts,
     activeProvince,
-    uiLang,
+    districtNameLookup,
   ]);
 
-  const progKey = getCurrentProgressKey();
-  const currentProg = useMemo(
-    () => progress[progKey] ?? { locateDone: [], recallDone: [] },
-    [progress, progKey],
-  );
+  const recallItems = useMemo(() => {
+    if (isWorld) {
+      return (scope === 'capitals' ? worldCapitalsList : worldList).map((w) => ({
+        id: w.code,
+        th: scope === 'capitals' && w.capital ? w.capital.th : w.name.th,
+        en: scope === 'capitals' && w.capital ? w.capital.en : w.name.en,
+        sub:
+          scope === 'capitals'
+            ? w.name[uiLang]
+            : `${w.continent[uiLang]}${w.capital ? ` · ${w.capital[uiLang]}` : ''}`,
+      }));
+    }
+    if (scope === 'capitals') {
+      return activeCapitals.map((c) => {
+        const prov = provinceLookup.get(c.parentCode);
+        return {
+          id: c.parentCode,
+          th: c.name.th,
+          en: c.name.en,
+          sub: prov ? prov.name[uiLang] : c.parentCode,
+        };
+      });
+    }
+    if (scope === 'provinces' || (country !== 'TH' && country !== 'LA')) {
+      return activeProvinces.map((p) => ({
+        id: p.code,
+        th: p.name.th,
+        en: p.name.en,
+        sub: p.regionName[uiLang],
+      }));
+    }
+    if (scope === 'districts') {
+      return activeDistricts.map((d) => ({
+        id: d.code,
+        th: d.name.th,
+        en: d.name.en,
+        sub:
+          d.provinceName?.[uiLang] ??
+          provinceLookup.get(d.parentId)?.regionName[uiLang] ??
+          activeProvince?.meta.name[uiLang] ??
+          '',
+      }));
+    }
+    return activeSubdistricts.map((s) => ({
+      id: s.code,
+      th: s.name.th,
+      en: s.name.en,
+      sub:
+        ('provinceName' in s && s.provinceName
+          ? `${s.provinceName[uiLang]} · `
+          : '') + (districtNameLookup.get(s.districtCode)?.[uiLang] ?? ''),
+    }));
+  }, [
+    isWorld,
+    country,
+    scope,
+    uiLang,
+    worldList,
+    worldCapitalsList,
+    activeCapitals,
+    activeProvinces,
+    activeDistricts,
+    activeSubdistricts,
+    provinceLookup,
+    districtNameLookup,
+    activeProvince,
+  ]);
 
-  const activeIdsSet = useMemo(() => {
-    if (country === 'WORLD') return new Set<string>();
-    if (isProvinceLikeScope) return new Set(activeProvinces.map((p) => p.code));
-    if (effectiveScope === 'districts') return new Set(activeDistricts.map((d) => d.code));
-    return new Set(activeSubdistricts.map((s) => s.code));
-  }, [country, isProvinceLikeScope, effectiveScope, activeProvinces, activeDistricts, activeSubdistricts]);
+  const recallTotal = recallItems.length;
+  const recallFoundSet = new Set(recallFoundIds);
+  const recallRevealedSet = new Set(recallRevealedIds);
 
-  const quizDoneCount = useMemo(() => {
-    if (mode === 'explore') return 0;
-    const arr = mode === 'locate' ? currentProg.locateDone : currentProg.recallDone;
-    return arr.filter((id) => activeIdsSet.has(id)).length;
-  }, [mode, currentProg, activeIdsSet]);
-
-  const totalTargetCount = activeIdsSet.size;
+  const recallPlaceholder = useMemo(() => {
+    if (isWorld) {
+      return scope === 'capitals'
+        ? t.recallPlaceholderWorldCapital
+        : t.recallPlaceholderWorld;
+    }
+    if (scope === 'capitals') return t.recallPlaceholderCapitalGeneric;
+    if (country === 'TH' || country === 'LA') {
+      if (scope === 'districts') return t.recallPlaceholderDistrict;
+      if (scope === 'subdistricts') return t.recallPlaceholderSubdistrict;
+    }
+    return entry?.recallPlaceholder[uiLang] ?? t.recallPlaceholderCapitalGeneric;
+  }, [isWorld, country, scope, uiLang, entry, t]);
 
   const handleRecallSubmit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -616,199 +573,82 @@ export const ControlPanel: React.FC = () => {
     setRecallInput('');
   };
 
-  const focusedDistrictObj =
+  const regionShortLookup = entry?.shortRegions ?? {};
+  const showRegionTabs =
+    !isWorld &&
+    regionsInCountry.length > 0 &&
+    (scope === 'provinces' ||
+      scope === 'capitals' ||
+      !focusedProvinceCode);
+
+  const mobileSummary = useMemo(() => {
+    if (isWorld) {
+      return selectedWorldItem
+        ? `${selectedWorldItem.name[uiLang]}${
+            selectedWorldItem.capital ? ` · ${selectedWorldItem.capital[uiLang]}` : ''
+          }`
+        : scope === 'capitals'
+          ? t.scopeWorldCapitals
+          : t.scopeWorldCountries;
+    }
+    if (mode === 'locate' && locateTargetMeta) {
+      return `${t.locatePrompt} ${quizLang === 'en' ? locateTargetMeta.en : locateTargetMeta.th}`;
+    }
+    if (selectedCapital) return `${selectedCapital.name[uiLang]}`;
+    if (selectedProvince) return `${selectedProvince.name[uiLang]}`;
+    if (selectedDistrict) return `${selectedDistrict.name[uiLang]}`;
+    if (selectedSubdistricts.length > 0) return `${selectedSubdistricts[0].name[uiLang]}`;
+    return entry?.name[uiLang] ?? t.worldTitle;
+  }, [
+    isWorld,
+    selectedWorldItem,
+    scope,
+    mode,
+    locateTargetMeta,
+    quizLang,
+    selectedCapital,
+    selectedProvince,
+    selectedDistrict,
+    selectedSubdistricts,
+    entry,
+    uiLang,
+    t,
+  ]);
+
+  const activeDistrictName =
     focusedDistrictCode && activeProvince
       ? activeProvince.districts.find((d) => d.code === focusedDistrictCode)
       : null;
 
-  const mobileSummaryTitle =
-    (selectedComingSoon
-      ? `${selectedComingSoon.name[uiLang]} (${t.comingSoonBadge})`
-      : null) ??
-    (selectedCapital && selectedProvince
-      ? `${selectedCapital.name[uiLang]}, ${selectedProvince.name[uiLang]}`
-      : selectedProvince?.name[uiLang]) ??
-    selectedDistrict?.name[uiLang] ??
-    selectedSubdistrictInfo?.item.name[uiLang] ??
-    (focusedProvinceCode && activeProvince
-      ? activeProvince.meta.name[uiLang]
-      : country === 'WORLD'
-        ? t.worldTitle
-        : country === 'CN'
-          ? t.chinaTitle
-          : country === 'BR'
-            ? t.brazilTitle
-            : country === 'GB'
-              ? t.ukTitle
-              : country === 'FR'
-                ? t.franceTitle
-                : country === 'ES'
-                  ? t.spainTitle
-                  : country === 'RU'
-                    ? t.russiaTitle
-                    : country === 'CA'
-                      ? t.canadaTitle
-                      : country === 'AU'
-                        ? t.australiaTitle
-                        : country === 'US'
-                          ? isUsCapitalsMode
-                            ? t.usCapitalsSummary
-                            : t.usaTitle
-                          : country === 'JP'
-                            ? t.japanTitle
-                            : country === 'MM'
-                              ? t.myanmarTitle
-                              : country === 'LA'
-                                ? t.laosTitle
-                                : effectiveScope === 'districts'
-                                  ? t.allDistrictsTitle
-                                  : effectiveScope === 'subdistricts'
-                                    ? t.allSubdistrictsNationalTitle
-                                    : t.thailandTitle);
-
-  const renderQuizLangPills = () => (
-    <div className="quiz-lang-row">
-      <span className="muted-label">{t.quizLangLabel}:</span>
-      <div className="pill-group-mini">
-        {(['th', 'en', 'both'] as AnswerLanguage[]).map((opt) => (
-          <button
-            key={opt}
-            type="button"
-            className={`mini-pill ${quizLang === opt ? 'active' : ''}`}
-            onClick={() => setQuizLang(opt)}
-          >
-            {opt === 'th' ? 'ไทย' : opt === 'en' ? 'EN' : t.quizLangBoth}
-          </button>
-        ))}
-      </div>
-    </div>
-  );
-
-  const shortLabels =
-    country === 'LA'
-      ? LA_SHORT_REGION_LABELS
-      : country === 'MM'
-        ? MM_SHORT_REGION_LABELS
-        : country === 'CN'
-          ? CN_SHORT_REGION_LABELS
-          : country === 'BR'
-            ? BR_SHORT_REGION_LABELS
-            : country === 'GB'
-              ? GB_SHORT_REGION_LABELS
-              : country === 'FR'
-                ? FR_SHORT_REGION_LABELS
-                : country === 'ES'
-                  ? ES_SHORT_REGION_LABELS
-                  : country === 'CA'
-                    ? CA_SHORT_REGION_LABELS
-                    : country === 'AU'
-                      ? AU_SHORT_REGION_LABELS
-                      : country === 'RU'
-                        ? RU_SHORT_REGION_LABELS
-                        : country === 'US'
-                          ? US_SHORT_REGION_LABELS
-                          : country === 'JP'
-                            ? JP_SHORT_REGION_LABELS
-                            : TH_SHORT_REGION_LABELS;
-
-  const visibleDistrictRows =
-    focusedProvinceCode ? filteredDistricts : filteredDistricts.slice(0, 140);
-  const visibleSubdistrictRows =
-    focusedProvinceCode ? filteredSubdistricts : filteredSubdistricts.slice(0, 120);
-
-  const adminSummaryText =
-    country === 'WORLD'
-      ? t.worldAdminSummary
-      : country === 'CN'
-        ? t.cnAdminSummary
-        : country === 'BR'
-          ? t.brAdminSummary
-          : country === 'GB'
-            ? t.gbAdminSummary
-            : country === 'FR'
-              ? t.frAdminSummary
-              : country === 'ES'
-                ? t.esAdminSummary
-                : country === 'RU'
-                  ? t.ruAdminSummary
-                  : country === 'CA'
-                    ? t.caAdminSummary
-                    : country === 'AU'
-                      ? t.auAdminSummary
-                      : country === 'US'
-                        ? isUsCapitalsMode
-                          ? t.usCapitalsSummary
-                          : t.usAdminSummary
-                        : country === 'JP'
-                          ? t.jpAdminSummary
-                          : country === 'MM'
-                            ? t.mmAdminSummary
-                            : country === 'LA'
-                              ? t.laAdminSummary
-                              : t.thAdminSummary;
-
-  const canDrillIntoProvince = country === 'TH' || country === 'LA';
-
   return (
-    <section
-      className={`control-panel ${mobileSheetOpen ? 'mobile-expanded' : 'mobile-collapsed'} ${
-        mode === 'explore' && hasExploreSelection ? 'has-mobile-selection' : ''
-      }`}
+    <aside
+      className={`control-panel ${mobileSheetOpen ? 'mobile-open' : 'mobile-collapsed'}`}
       aria-label="Study Controls"
     >
-      {/* Mobile Bottom Sheet Handle */}
-      <div
+      {/* Mobile Handle Header */}
+      <button
+        type="button"
         className="mobile-sheet-header"
         onClick={() => setMobileSheetOpen(!mobileSheetOpen)}
-        role="button"
-        tabIndex={0}
-        onKeyDown={(e) => {
-          if (e.key === 'Enter' || e.key === ' ') {
-            setMobileSheetOpen(!mobileSheetOpen);
-          }
-        }}
       >
-        <div className="mobile-grabber" />
-        <div className="mobile-header-row">
-          <div className="mobile-header-summary">
-            {mode === 'locate' && locateTarget ? (
-              <>
-                <span className="badge-forge-italic">{t.modeLocate}</span>
-                <strong className="mobile-target-text">
-                  {quizLang === 'en' ? locateTarget.en : locateTarget.th}
-                </strong>
-              </>
-            ) : mode === 'recall' ? (
-              <>
-                <span className="badge-emerald-italic">{t.modeRecall}</span>
-                <strong className="mobile-target-text">
-                  {recallFoundIds.length} / {totalTargetCount}
-                </strong>
-              </>
-            ) : (
-              <>
-                <span className="badge-teal-italic">{t.modeExplore}</span>
-                <strong className="mobile-target-text">{mobileSummaryTitle}</strong>
-              </>
-            )}
-          </div>
-          <span className="mobile-toggle-hint">
+        <div className="mobile-handle-bar" />
+        <div className="mobile-sheet-title-row">
+          <span className="mobile-sheet-summary">{mobileSummary}</span>
+          <span className="mobile-sheet-toggle">
             {mobileSheetOpen ? (
               <>
-                <span>{t.mobileCollapse}</span>
-                <ChevronDown size={15} />
+                <ChevronDown size={15} /> {t.mobileCollapse}
               </>
             ) : (
               <>
-                <span>{t.mobileExpand}</span>
-                <ChevronUp size={15} />
+                <ChevronUp size={15} /> {t.mobileExpand}
               </>
             )}
           </span>
         </div>
-      </div>
+      </button>
 
-      {/* Mode Switcher (World Atlas is Explore-first; countries have Explore / Locate / Recall) */}
+      {/* Top Mode Tabs */}
       <div className="mode-tabs" role="tablist">
         <button
           type="button"
@@ -817,74 +657,123 @@ export const ControlPanel: React.FC = () => {
           className={`mode-tab ${mode === 'explore' ? 'active' : ''}`}
           onClick={() => setMode('explore')}
         >
-          <Compass size={15} />
+          <Compass size={14} />
           <span>{t.modeExplore}</span>
         </button>
-        {country !== 'WORLD' && (
-          <>
-            <button
-              type="button"
-              role="tab"
-              aria-selected={mode === 'locate'}
-              className={`mode-tab ${mode === 'locate' ? 'active' : ''}`}
-              onClick={() => setMode('locate')}
-            >
-              <MousePointerClick size={15} />
-              <span>{t.modeLocate}</span>
-            </button>
-            <button
-              type="button"
-              role="tab"
-              aria-selected={mode === 'recall'}
-              className={`mode-tab ${mode === 'recall' ? 'active' : ''}`}
-              onClick={() => setMode('recall')}
-            >
-              <Keyboard size={15} />
-              <span>{t.modeRecall}</span>
-            </button>
-          </>
-        )}
+        <button
+          type="button"
+          role="tab"
+          aria-selected={mode === 'locate'}
+          className={`mode-tab ${mode === 'locate' ? 'active' : ''}`}
+          onClick={() => setMode('locate')}
+        >
+          <MousePointerClick size={14} />
+          <span>{t.modeLocate}</span>
+        </button>
+        <button
+          type="button"
+          role="tab"
+          aria-selected={mode === 'recall'}
+          className={`mode-tab ${mode === 'recall' ? 'active' : ''}`}
+          onClick={() => setMode('recall')}
+        >
+          <Keyboard size={14} />
+          <span>{t.modeRecall}</span>
+        </button>
       </div>
 
-      {/* Region Tabs & Navigation Subbar */}
+      {/* Subbar: Continent Zones & Status Filter for WORLD | Regions & Breadcrumbs for Countries */}
       <div className="panel-subbar">
-        {country === 'WORLD' ? (
+        {isWorld ? (
           <div className="subbar-stack">
-            <div className="region-tabs" role="tablist" aria-label="World Status Filter">
-              <button
-                type="button"
-                className={`region-tab ${worldFilter === 'all' ? 'active' : ''}`}
-                onClick={() => setWorldFilter('all')}
-              >
-                {t.worldFilterAll} ({worldData.meta.totalCount})
-              </button>
-              <button
-                type="button"
-                className={`region-tab ${worldFilter === 'playable' ? 'active' : ''}`}
-                onClick={() => setWorldFilter('playable')}
-              >
-                {t.worldFilterPlayable} ({worldData.meta.playableCount})
-              </button>
-              <button
-                type="button"
-                className={`region-tab ${worldFilter === 'soon' ? 'active' : ''}`}
-                onClick={() => setWorldFilter('soon')}
-              >
-                {t.worldFilterSoon} ({worldData.meta.comingSoonCount})
-              </button>
+            <div className="region-tabs">
+              {WORLD_CONTINENT_TABS.map((z) => (
+                <button
+                  key={z.id}
+                  type="button"
+                  className={`region-tab ${worldZoneFilter === z.id ? 'active' : ''}`}
+                  onClick={() => setWorldZoneFilter(z.id)}
+                >
+                  {z.label[uiLang]}
+                </button>
+              ))}
             </div>
-            <div className="admin-summary-line">{adminSummaryText}</div>
+            <div className="region-tabs">
+              {(['all', 'playable', 'soon'] as const).map((wf) => (
+                <button
+                  key={wf}
+                  type="button"
+                  className={`region-tab ${worldFilter === wf ? 'active' : ''}`}
+                  onClick={() => setWorldFilter(wf)}
+                >
+                  {wf === 'all'
+                    ? `${t.worldFilterAll} (${worldList.length})`
+                    : wf === 'playable'
+                      ? t.worldFilterPlayable
+                      : t.worldFilterSoon}
+                </button>
+              ))}
+            </div>
           </div>
         ) : (
-          !focusedProvinceCode && (
-            <div className="subbar-stack">
-              <div className="region-tabs" role="tablist" aria-label="Regions">
+          <div className="subbar-stack">
+            {country === 'TH' && focusedProvinceCode && (
+              <div className="breadcrumb-row">
+                <button
+                  type="button"
+                  className="back-chip"
+                  onClick={() => {
+                    if (scope === 'subdistricts' && focusedDistrictCode) {
+                      focusDistrict(null);
+                    } else if (scope === 'districts') {
+                      enterAllDistricts('all');
+                    } else if (scope === 'subdistricts') {
+                      enterAllSubdistricts('all');
+                    } else {
+                      enterThailandOverview('all');
+                    }
+                  }}
+                >
+                  <ArrowLeft size={13} />
+                  <span>
+                    {scope === 'districts'
+                      ? t.backToAllDistricts
+                      : scope === 'subdistricts' && !focusedDistrictCode
+                        ? t.backToAllSubdistricts
+                        : t.backToCountry}
+                  </span>
+                </button>
+                <span className="crumb-label">
+                  {activeProvince?.meta.name[uiLang]}
+                  {activeDistrictName ? ` · ${activeDistrictName.name[uiLang]}` : ''}
+                </span>
+              </div>
+            )}
+
+            {country === 'LA' && focusedProvinceCode && (
+              <div className="breadcrumb-row">
+                <button
+                  type="button"
+                  className="back-chip"
+                  onClick={() => enterLaosOverview('all')}
+                >
+                  <ArrowLeft size={13} />
+                  <span>{t.backToCountry}</span>
+                </button>
+                <span className="crumb-label">
+                  {activeProvince?.meta.name[uiLang]}
+                </span>
+              </div>
+            )}
+
+            {showRegionTabs && (
+              <div className="region-tabs">
                 <button
                   type="button"
                   className={`region-tab ${regionFilter === 'all' ? 'active' : ''}`}
                   onClick={() => setRegionFilter('all')}
                 >
-                  {t.filterAll} ({allProvincesInCountry.length})
+                  {t.filterAll}
                 </button>
                 {regionsInCountry.map((r) => (
                   <button
@@ -893,452 +782,317 @@ export const ControlPanel: React.FC = () => {
                     className={`region-tab ${regionFilter === r.code ? 'active' : ''}`}
                     onClick={() => setRegionFilter(r.code as RegionFilter)}
                   >
-                    {shortLabels[r.code]?.[uiLang] ?? r.name[uiLang]} ({r.provinceCodes.length})
+                    {regionShortLookup[r.code]?.[uiLang] ?? r.name[uiLang]}
                   </button>
                 ))}
               </div>
-
-              {isProvinceLikeScope && (
-                <div className="admin-summary-line">{adminSummaryText}</div>
-              )}
-
-            {(effectiveScope === 'districts' || effectiveScope === 'subdistricts') &&
-              canDrillIntoProvince && (
-                <div className="select-wrap">
-                  <select
-                    className="clean-select"
-                    value=""
-                    onChange={(e) => {
-                      if (!e.target.value) return;
-                      if (effectiveScope === 'districts') {
-                        void enterProvince(e.target.value);
-                      } else {
-                        void enterProvince(e.target.value).then(() => {
-                          void useTerraStore.getState().setScope('subdistricts');
-                        });
-                      }
-                    }}
-                    aria-label="Filter to Specific Province"
-                  >
-                    <option value="">
-                      {country === 'LA'
-                        ? t.allLaosDistrictsLabel
-                        : effectiveScope === 'districts'
-                          ? t.allThailandDistrictsLabel
-                          : t.allThailandSubdistrictsLabel}
-                    </option>
-                    {allProvincesInCountry.map((p) => (
-                      <option key={p.code} value={p.code}>
-                        {uiLang === 'th'
-                          ? `${p.name.th} (${p.districtCount} ${p.districtType.th})`
-                          : `${p.name.en} (${p.districtCount})`}
-                      </option>
-                    ))}
-                  </select>
-                  <ChevronDown size={15} className="select-chevron" />
-              </div>
             )}
-          </div>
-        ))}
-
-        {focusedProvinceCode && effectiveScope === 'districts' && canDrillIntoProvince && (
-          <div className="subbar-stack">
-            <div className="subbar-actions-row">
-              <button
-                type="button"
-                className="back-chip"
-                onClick={() =>
-                  country === 'LA'
-                    ? enterLaosOverview('all')
-                    : enterThailandOverview('all')
-                }
-              >
-                <ArrowLeft size={13} />
-                <span>{t.backToCountry}</span>
-              </button>
-
-              <button
-                type="button"
-                className="back-chip secondary"
-                onClick={() =>
-                  country === 'LA'
-                    ? enterLaosDistricts(regionFilter)
-                    : enterAllDistricts(regionFilter)
-                }
-              >
-                <span>{t.backToAllDistricts}</span>
-              </button>
-            </div>
-
-            <div className="select-wrap">
-              <select
-                className="clean-select"
-                value={focusedProvinceCode}
-                onChange={(e) => {
-                  const val = e.target.value;
-                  if (val) {
-                    void enterProvince(val);
-                  } else if (country === 'LA') {
-                    enterLaosDistricts(regionFilter);
-                  } else {
-                    enterAllDistricts(regionFilter);
-                  }
-                }}
-                aria-label="Select Province"
-              >
-                <option value="">
-                  {country === 'LA'
-                    ? t.allLaosDistrictsLabel
-                    : t.allThailandDistrictsLabel}
-                </option>
-                {allProvincesInCountry.map((p) => (
-                  <option key={p.code} value={p.code}>
-                    {uiLang === 'th'
-                      ? `${p.name.th} (${p.districtCount} ${p.districtType.th})`
-                      : `${p.name.en} (${p.districtCount})`}
-                  </option>
-                ))}
-              </select>
-              <ChevronDown size={15} className="select-chevron" />
-            </div>
-          </div>
-        )}
-
-        {focusedProvinceCode && effectiveScope === 'subdistricts' && activeProvince && country === 'TH' && (
-          <div className="subbar-stack">
-            <div className="subbar-actions-row">
-              <button
-                type="button"
-                className="back-chip"
-                onClick={() => void focusDistrict(null)}
-              >
-                <ArrowLeft size={13} />
-                <span>{activeProvince.meta.name[uiLang]}</span>
-              </button>
-              <button
-                type="button"
-                className="back-chip secondary"
-                onClick={() => void enterAllSubdistricts(regionFilter)}
-              >
-                <span>{t.backToAllSubdistricts}</span>
-              </button>
-            </div>
-
-            <div className="select-wrap">
-              <select
-                className="clean-select"
-                value={focusedDistrictCode ?? ''}
-                onChange={(e) => {
-                  const val = e.target.value;
-                  void focusDistrict(val || null);
-                }}
-                aria-label="Select District"
-              >
-                <option value="">
-                  {t.allSubdistrictsLabel} ({activeProvince.meta.subdistrictCount})
-                </option>
-                {activeProvince.districts.map((d) => (
-                  <option key={d.code} value={d.code}>
-                    {uiLang === 'th'
-                      ? `${d.typeLabel.th}${d.name.th} (${d.subdistrictCount})`
-                      : `${d.name.en} (${d.subdistrictCount})`}
-                  </option>
-                ))}
-              </select>
-              <ChevronDown size={15} className="select-chevron" />
-            </div>
           </div>
         )}
       </div>
 
-      {/* Scrollable Body (No bottom drag-tip footer!) */}
-      <div className="panel-body">
-        {mode !== 'explore' && (
-          <div className="mode-progress-bar">
-            <div className="mode-progress-info">
-              <span className="mode-progress-label">
-                {mode === 'locate' ? t.progressLocateLabel : t.progressRecallLabel}
-              </span>
-              <strong className="mode-progress-fraction">
-                {quizDoneCount} / {totalTargetCount}
-              </strong>
-            </div>
-
-            <div className="mode-progress-right">
-              <span className="streak-pill">
-                <Flame size={13} />
-                {mode === 'recall' ? recallStreak : locateStreak}
-              </span>
+      {/* Quiz Answer Language */}
+      {mode !== 'explore' && (
+        <div className="quiz-lang-bar">
+          <span className="quiz-lang-label">{t.quizLangLabel}</span>
+          <div className="pill-group-mini">
+            {(['th', 'en', 'both'] as AnswerLanguage[]).map((opt) => (
               <button
+                key={opt}
                 type="button"
-                className="progress-link-btn"
-                onClick={() => setProgressOpen(true)}
+                className={`mini-pill ${quizLang === opt ? 'active' : ''}`}
+                onClick={() => setQuizLang(opt)}
               >
-                <BarChart3 size={14} />
-                <span>{t.progressBtnLabel}</span>
+                {opt === 'th' ? 'ไทย' : opt === 'en' ? 'EN' : t.quizLangBoth}
               </button>
-            </div>
+            ))}
           </div>
-        )}
+        </div>
+      )}
 
-        {/* MODE 1: EXPLORE */}
+      {/* Main Scrollable Content Area */}
+      <div className="panel-body">
+        {/* ==================== EXPLORE MODE ==================== */}
         {mode === 'explore' && (
-          <div className="explore-content">
-            {selectedComingSoon ? (
-              <div className="detail-section coming-soon-card">
-                <div className="detail-header">
-                  <div className="detail-title-col">
-                    <div className="detail-kicker-row">
-                      <span className="detail-type-italic">
-                        {selectedComingSoon.continent[uiLang]} · {selectedComingSoon.code}
-                      </span>
-                      <span className="coming-soon-tag">
-                        {t.comingSoonBadge}
-                      </span>
-                    </div>
-                    <h2 className="detail-title">
-                      {selectedComingSoon.name.th}
-                    </h2>
-                    <p className="detail-subtitle-italic">
-                      {selectedComingSoon.name.en}
-                    </p>
-                  </div>
-                  <div className="detail-head-actions">
-                    <button
-                      type="button"
-                      className="btn-ghost-sm"
-                      onClick={() => selectComingSoonCountry(selectedComingSoon, true)}
-                      title="Center"
-                    >
-                      <MapPin size={14} />
-                    </button>
-                    <button
-                      type="button"
-                      className="btn-ghost-sm"
-                      onClick={() => selectComingSoonCountry(null)}
-                      title={t.closeBtn}
-                    >
-                      <X size={14} />
-                    </button>
-                  </div>
+          <div className="explore-view">
+            {/* WORLD DETAIL CARD */}
+            {isWorld && selectedWorldItem ? (
+              <div className="detail-card coming-soon-card">
+                <div className="detail-head">
+                  <span
+                    className={`detail-code-badge ${
+                      selectedWorldItem.playableCode ? 'emerald' : ''
+                    }`}
+                  >
+                    {selectedWorldItem.playableCode
+                      ? t.playableBadge
+                      : t.comingSoonBadge}{' '}
+                    · {selectedWorldItem.continent[uiLang]}
+                  </span>
+                  <button
+                    type="button"
+                    className="icon-btn tiny"
+                    onClick={() => {
+                      selectComingSoonCountry(null);
+                      setSelectedId(null);
+                    }}
+                  >
+                    <X size={13} />
+                  </button>
                 </div>
-                <blockquote className="detail-motto">
-                  <span className="detail-motto-label">{t.comingSoonLong}</span>
-                  <p>
-                    {uiLang === 'th'
-                      ? `ข้อมูลระดับเขตการปกครองของประเทศ${selectedComingSoon.name.th} จะเปิดให้ฝึกในแพตช์ถัดไป เร็ว ๆ นี้`
-                      : `Regional divisions and quizzes for ${selectedComingSoon.name.en} are coming soon in a future update.`}
-                  </p>
-                </blockquote>
-              </div>
-            ) : selectedProvince ? (
-              <div className="detail-section">
-                <div className="detail-header">
-                  <div className="detail-title-col">
-                    <div className="detail-kicker-row">
-                      <span className="detail-type-italic">
-                        {selectedCapital
-                          ? `${t.capitalHeaderBadge} · ${selectedProvince.name[uiLang]} · ${selectedProvince.code}`
-                          : `${selectedProvince.regionName[uiLang]} · ${selectedProvince.code}`}
-                      </span>
-                      {selectedProvince.isSpecialAdmin && (
-                        <span className="special-admin-tag">
-                          {selectedProvince.typeLabel[uiLang]}
-                        </span>
-                      )}
-                    </div>
-                    <h2 className="detail-title">
-                      {selectedCapital
-                        ? `${selectedCapital.name.th}, ${selectedProvince.name.th}`
-                        : selectedProvince.name.th}
-                    </h2>
-                    <p className="detail-subtitle-italic">
-                      {selectedCapital
-                        ? `${selectedCapital.name.en}, ${selectedProvince.name.en}`
-                        : selectedProvince.name.en}
-                    </p>
-                  </div>
+                <h2 className="detail-name-th">{selectedWorldItem.name.th}</h2>
+                <p className="detail-name-en">{selectedWorldItem.name.en}</p>
 
-                  <div className="detail-head-actions">
-                    <button
-                      type="button"
-                      className="btn-ghost-sm"
-                      onClick={() => flyToEntity(selectedProvince.code)}
-                      title="Center"
-                    >
-                      <MapPin size={14} />
-                    </button>
-                    <button
-                      type="button"
-                      className="btn-ghost-sm mobile-clear-btn"
-                      onClick={() => setSelectedId(null)}
-                      title={t.closeBtn}
-                    >
-                      <X size={14} />
-                    </button>
+                {selectedWorldItem.capital && (
+                  <div className="capital-mini-pill">
+                    <MapPin size={13} />
+                    <span>
+                      {t.worldCapitalBadge}:{' '}
+                      <strong>
+                        {selectedWorldItem.capital.th} ({selectedWorldItem.capital.en})
+                      </strong>
+                    </span>
                   </div>
+                )}
+
+                {selectedWorldItem.playableCode ? (
+                  <button
+                    type="button"
+                    className="action-btn primary"
+                    onClick={() =>
+                      setCountry(selectedWorldItem.playableCode!, 'all', 'provinces')
+                    }
+                  >
+                    <span>{t.enterPlayableCountry}</span>
+                    <ArrowRight size={14} />
+                  </button>
+                ) : (
+                  <p className="explore-prompt-sub">{t.comingSoonLong}</p>
+                )}
+              </div>
+            ) : !isWorld && scope === 'capitals' && selectedCapital ? (
+              /* COUNTRY CAPITAL DETAIL CARD */
+              <div className="detail-card">
+                <div className="detail-head">
+                  <span className="detail-code-badge amber">
+                    <MapPin size={12} /> {t.capitalHeaderBadge}
+                  </span>
+                  <button
+                    type="button"
+                    className="icon-btn tiny"
+                    onClick={() => setSelectedId(null)}
+                  >
+                    <X size={13} />
+                  </button>
+                </div>
+                <h2 className="detail-name-th">{selectedCapital.name.th}</h2>
+                <p className="detail-name-en">{selectedCapital.name.en}</p>
+                {(() => {
+                  const parentProv = provinceLookup.get(selectedCapital.parentCode);
+                  if (!parentProv) return null;
+                  return (
+                    <>
+                      <div className="detail-metrics">
+                        <div className="metric-item">
+                          <span className="metric-label">
+                            {parentProv.typeLabel[uiLang]}
+                          </span>
+                          <strong>{parentProv.name[uiLang]}</strong>
+                        </div>
+                        <div className="metric-item">
+                          <span className="metric-label">
+                            {uiLang === 'th' ? 'ภูมิภาค' : 'Region'}
+                          </span>
+                          <strong>{parentProv.regionName[uiLang]}</strong>
+                        </div>
+                      </div>
+                      {parentProv.motto && (
+                        <div className="motto-block">
+                          <span className="motto-title">
+                            <Sparkles size={12} /> {t.mottoLabel}
+                          </span>
+                          <p className="motto-text">
+                            {typeof parentProv.motto === 'string'
+                              ? parentProv.motto
+                              : parentProv.motto[uiLang]}
+                          </p>
+                        </div>
+                      )}
+                    </>
+                  );
+                })()}
+              </div>
+            ) : !isWorld &&
+              (scope === 'provinces' || (country !== 'TH' && country !== 'LA')) &&
+              selectedProvince ? (
+              /* ADMIN-1 DIVISION DETAIL CARD */
+              <div className="detail-card">
+                <div className="detail-head">
+                  <span className="detail-code-badge">
+                    {selectedProvince.regionName[uiLang]} ·{' '}
+                    {selectedProvince.typeLabel[uiLang]}
+                  </span>
+                  <button
+                    type="button"
+                    className="icon-btn tiny"
+                    onClick={() => setSelectedId(null)}
+                  >
+                    <X size={13} />
+                  </button>
+                </div>
+                <h2 className="detail-name-th">{selectedProvince.name.th}</h2>
+                <p className="detail-name-en">{selectedProvince.name.en}</p>
+
+                {capitalByParentMap.has(selectedProvince.code) && (
+                  <div className="capital-mini-pill">
+                    <MapPin size={13} />
+                    <span>
+                      {t.capitalHeaderBadge}:{' '}
+                      <strong>
+                        {capitalByParentMap.get(selectedProvince.code)!.name[uiLang]}
+                      </strong>
+                    </span>
+                  </div>
+                )}
+
+                <div className="detail-metrics">
+                  <div className="metric-item">
+                    <span className="metric-label">{t.areaSqKm}</span>
+                    <strong>{selectedProvince.areaSqKm.toLocaleString()}</strong>
+                  </div>
+                  {(country === 'TH' || country === 'LA') && (
+                    <div className="metric-item">
+                      <span className="metric-label">
+                        {selectedProvince.districtType[uiLang]}
+                      </span>
+                      <strong>{selectedProvince.districtCount}</strong>
+                    </div>
+                  )}
                 </div>
 
                 {selectedProvince.motto && (
-                  <blockquote className="detail-motto">
-                    <span className="detail-motto-label">
-                      {country === 'TH'
-                        ? t.mottoLabel
-                        : uiLang === 'th'
-                          ? 'ข้อมูลเด่น'
-                          : 'Regional Highlight'}
+                  <div className="motto-block">
+                    <span className="motto-title">
+                      <Sparkles size={12} /> {t.mottoLabel}
                     </span>
-                    <p>
+                    <p className="motto-text">
                       {typeof selectedProvince.motto === 'string'
                         ? selectedProvince.motto
                         : selectedProvince.motto[uiLang]}
                     </p>
-                  </blockquote>
+                  </div>
                 )}
 
-                <div className="detail-metrics">
-                  <span>
-                    <strong>{selectedProvince.areaSqKm.toLocaleString()}</strong>{' '}
-                    {t.areaSqKm}
-                  </span>
-                  {selectedProvince.districtCount > 0 && (
-                    <span>
-                      <strong>{selectedProvince.districtCount}</strong>{' '}
-                      {selectedProvince.districtType[uiLang]}
-                    </span>
-                  )}
-                  {selectedProvince.subdistrictCount > 0 && (
-                    <span>
-                      <strong>{selectedProvince.subdistrictCount}</strong>{' '}
-                      {selectedProvince.subdistrictType[uiLang]}
-                    </span>
-                  )}
-                </div>
-
-                {country === 'LA' && districtsOfSelectedProvince.length > 0 && (
-                  <div className="sublist-inline">
-                    <span className="sublist-inline-title">
-                      {t.districtListHeader} ({districtsOfSelectedProvince.length})
-                    </span>
-                    <div className="sublist-inline-links">
-                      {districtsOfSelectedProvince.map((dist) => (
+                {districtsOfSelectedProvince.length > 0 && (
+                  <div className="inline-sublist">
+                    <div className="inline-sublist-head">
+                      <span>{t.districtListHeader}</span>
+                      <strong>{districtsOfSelectedProvince.length}</strong>
+                    </div>
+                    <div className="inline-chips-plain">
+                      {districtsOfSelectedProvince.map((d) => (
                         <button
-                          key={dist.code}
+                          key={d.code}
                           type="button"
-                          className="sublist-inline-link"
+                          className="inline-chip"
                           onClick={() => {
-                            void enterProvince(selectedProvince.code, 'explore').then(() => {
-                              setSelectedId(dist.code);
-                            });
+                            if (country === 'TH') focusDistrict(d.code, 'explore');
+                            else {
+                              enterLaosDistricts('all');
+                              setTimeout(() => {
+                                useTerraStore.getState().setSelectedId(d.code);
+                              }, 60);
+                            }
                           }}
                         >
-                          {uiLang === 'th' ? dist.name.th : dist.name.en}
+                          {d.name[uiLang]}
                         </button>
                       ))}
                     </div>
                   </div>
                 )}
 
-                {canDrillIntoProvince && (
-                  <div className="detail-actions-row">
+                {(country === 'TH' || country === 'LA') && (
+                  <div className="detail-actions-col">
+                    {country === 'TH' && (
+                      <button
+                        type="button"
+                        className="action-btn primary"
+                        onClick={() =>
+                          enterProvince(selectedProvince.code, 'explore')
+                        }
+                      >
+                        <Compass size={14} />
+                        <span>{t.zoomIntoProvince}</span>
+                      </button>
+                    )}
                     <button
                       type="button"
-                      className="btn-forge-primary compact-action-btn"
-                      onClick={() => void enterProvince(selectedProvince.code, 'explore')}
+                      className="action-btn accent-teal"
+                      onClick={() =>
+                        enterProvince(selectedProvince.code, 'locate')
+                      }
                     >
-                      <Sparkles size={14} />
-                      <span>{t.zoomIntoProvince}</span>
-                    </button>
-                    <button
-                      type="button"
-                      className="btn-secondary compact-action-btn"
-                      onClick={() => void enterProvince(selectedProvince.code, 'recall')}
-                    >
-                      <Keyboard size={14} />
+                      <MousePointerClick size={14} />
                       <span>{t.practiceThisProvince}</span>
                     </button>
                   </div>
                 )}
               </div>
-            ) : selectedDistrict ? (
-              <div className="detail-section">
-                <div className="detail-header">
-                  <div className="detail-title-col">
-                    <span className="detail-type-italic">
-                      {selectedDistrict.typeLabel[uiLang]}
-                      {selectedDistrict.provinceName
-                        ? ` · ${selectedDistrict.provinceName[uiLang]}`
-                        : ''}
-                    </span>
-                    <h2 className="detail-title">{selectedDistrict.name.th}</h2>
-                    <p className="detail-subtitle-italic">
-                      {selectedDistrict.name.en}
-                    </p>
-                  </div>
-                  <div className="detail-head-actions">
-                    <button
-                      type="button"
-                      className="btn-ghost-sm"
-                      onClick={() => flyToEntity(selectedDistrict.code)}
-                      title="Center"
-                    >
-                      <MapPin size={14} />
-                    </button>
-                    <button
-                      type="button"
-                      className="btn-ghost-sm mobile-clear-btn"
-                      onClick={() => setSelectedId(null)}
-                      title={t.closeBtn}
-                    >
-                      <X size={14} />
-                    </button>
-                  </div>
+            ) : !isWorld && scope === 'districts' && selectedDistrict ? (
+              /* DISTRICT DETAIL CARD (TH / LA) */
+              <div className="detail-card">
+                <div className="detail-head">
+                  <span className="detail-code-badge">
+                    {selectedDistrict.provinceName?.[uiLang] ??
+                      activeProvince?.meta.name[uiLang]}{' '}
+                    · {selectedDistrict.code}
+                  </span>
+                  <button
+                    type="button"
+                    className="icon-btn tiny"
+                    onClick={() => setSelectedId(null)}
+                  >
+                    <X size={13} />
+                  </button>
                 </div>
-
-                {selectedDistrictParentProvince?.motto && (
-                  <blockquote className="detail-motto">
-                    <span className="detail-motto-label">
-                      {selectedDistrictParentProvince.name[uiLang]} ·{' '}
-                      {country === 'TH' ? t.mottoLabel : uiLang === 'th' ? 'ข้อมูลเด่น' : 'Highlight'}
-                    </span>
-                    <p>
-                      {typeof selectedDistrictParentProvince.motto === 'string'
-                        ? selectedDistrictParentProvince.motto
-                        : selectedDistrictParentProvince.motto[uiLang]}
-                    </p>
-                  </blockquote>
-                )}
+                <h2 className="detail-name-th">{selectedDistrict.name.th}</h2>
+                <p className="detail-name-en">{selectedDistrict.name.en}</p>
 
                 <div className="detail-metrics">
-                  <span>
-                    <strong>{selectedDistrict.areaSqKm}</strong> {t.areaSqKm}
-                  </span>
-                  {selectedDistrict.subdistrictCount > 0 && (
-                    <span>
-                      <strong>{selectedDistrict.subdistrictCount}</strong>{' '}
-                      {t.subdistrictsCountLabel}
-                    </span>
+                  <div className="metric-item">
+                    <span className="metric-label">{t.areaSqKm}</span>
+                    <strong>{selectedDistrict.areaSqKm.toLocaleString()}</strong>
+                  </div>
+                  {country === 'TH' && (
+                    <div className="metric-item">
+                      <span className="metric-label">{t.subdistrictsCountLabel}</span>
+                      <strong>{selectedDistrict.subdistrictCount}</strong>
+                    </div>
                   )}
                 </div>
 
                 {subdistrictsOfSelectedDistrict.length > 0 && (
-                  <div className="sublist-inline">
-                    <span className="sublist-inline-title">
-                      {t.subdistrictListHeader} ({subdistrictsOfSelectedDistrict.length})
-                    </span>
-                    <div className="sublist-inline-links">
-                      {subdistrictsOfSelectedDistrict.map((sub) => (
+                  <div className="inline-sublist">
+                    <div className="inline-sublist-head">
+                      <span>{t.subdistrictListHeader}</span>
+                      <strong>{subdistrictsOfSelectedDistrict.length}</strong>
+                    </div>
+                    <div className="inline-chips-plain">
+                      {subdistrictsOfSelectedDistrict.map((s) => (
                         <button
-                          key={sub.code}
+                          key={s.code}
                           type="button"
-                          className="sublist-inline-link"
+                          className="inline-chip"
                           onClick={() => {
-                            void focusDistrict(selectedDistrict.code, 'explore').then(() => {
-                              setTimeout(() => setSelectedId(sub.shapeId), 60);
-                            });
+                            focusDistrict(selectedDistrict.code, 'explore');
+                            setTimeout(
+                              () => useTerraStore.getState().setSelectedId(s.shapeId),
+                              60,
+                            );
                           }}
                         >
-                          {uiLang === 'th' ? sub.name.th : sub.name.en}
+                          {s.name[uiLang]}
                         </button>
                       ))}
                     </div>
@@ -1346,364 +1100,365 @@ export const ControlPanel: React.FC = () => {
                 )}
 
                 {country === 'TH' && (
-                  <div className="detail-actions-row">
+                  <div className="detail-actions-col">
                     <button
                       type="button"
-                      className="btn-forge-primary compact-action-btn"
-                      onClick={() => void focusDistrict(selectedDistrict.code, 'explore')}
+                      className="action-btn primary"
+                      onClick={() =>
+                        focusDistrict(selectedDistrict.code, 'explore')
+                      }
                     >
-                      <Sparkles size={14} />
+                      <Compass size={14} />
                       <span>{t.zoomIntoSubdistricts}</span>
                     </button>
                     <button
                       type="button"
-                      className="btn-secondary compact-action-btn"
-                      onClick={() => void focusDistrict(selectedDistrict.code, 'recall')}
+                      className="action-btn accent-teal"
+                      onClick={() =>
+                        focusDistrict(selectedDistrict.code, 'locate')
+                      }
                     >
-                      <Keyboard size={14} />
+                      <MousePointerClick size={14} />
                       <span>{t.practiceThisDistrict}</span>
                     </button>
                   </div>
                 )}
               </div>
-            ) : selectedSubdistrictInfo ? (
-              <div className="detail-section">
-                <div className="detail-header">
-                  <div className="detail-title-col">
-                    <span className="detail-type-italic">
-                      {selectedSubdistrictInfo.nationalItem
-                        ? `${selectedSubdistrictInfo.nationalItem.districtName[uiLang]} · ${selectedSubdistrictInfo.nationalItem.provinceName[uiLang]}`
-                        : selectedSubdistrictInfo.parentDistrict
-                          ? uiLang === 'th'
-                            ? `${selectedSubdistrictInfo.parentDistrict.typeLabel.th}${selectedSubdistrictInfo.parentDistrict.name.th}`
-                            : selectedSubdistrictInfo.parentDistrict.name.en
-                          : ''}
-                    </span>
-                    <h2 className="detail-title">
-                      {selectedSubdistrictInfo.item.typeLabel.th}
-                      {selectedSubdistrictInfo.item.name.th}
-                    </h2>
-                    <p className="detail-subtitle-italic">
-                      {selectedSubdistrictInfo.item.name.en}{' '}
-                      {selectedSubdistrictInfo.item.postalCodes.length > 0
-                        ? `· ${selectedSubdistrictInfo.item.postalCodes.join(', ')}`
-                        : ''}
-                    </p>
-                  </div>
-                  <div className="detail-head-actions">
-                    <button
-                      type="button"
-                      className="btn-ghost-sm"
-                      onClick={() =>
-                        flyToEntity(selectedSubdistrictInfo.shape.shapeId)
-                      }
-                      title="Center"
-                    >
-                      <MapPin size={14} />
-                    </button>
-                    <button
-                      type="button"
-                      className="btn-ghost-sm mobile-clear-btn"
-                      onClick={() => setSelectedId(null)}
-                      title={t.closeBtn}
-                    >
-                      <X size={14} />
-                    </button>
-                  </div>
-                </div>
-
-                <div className="detail-metrics">
-                  <span>
-                    <strong>{selectedSubdistrictInfo.shape.areaSqKm}</strong>{' '}
-                    {t.areaSqKm}
+            ) : !isWorld &&
+              scope === 'subdistricts' &&
+              selectedSubdistricts.length > 0 ? (
+              /* SUBDISTRICT DETAIL CARD (TH) */
+              <div className="detail-card">
+                <div className="detail-head">
+                  <span className="detail-code-badge">
+                    {((selectedSubdistricts[0] as Partial<AllSubdistrictItem>)
+                      .provinceName?.[uiLang] ??
+                      activeProvince?.meta.name[uiLang]) ??
+                      ''}{' '}
+                    ·{' '}
+                    {districtNameLookup.get(selectedSubdistricts[0].districtCode)?.[
+                      uiLang
+                    ] ?? ''}
                   </span>
+                  <button
+                    type="button"
+                    className="icon-btn tiny"
+                    onClick={() => setSelectedId(null)}
+                  >
+                    <X size={13} />
+                  </button>
                 </div>
-
-                {selectedSubdistrictInfo.nationalItem && (
-                  <div className="detail-actions-row">
-                    <button
-                      type="button"
-                      className="btn-forge-primary compact-action-btn"
-                      onClick={() =>
-                        void focusSubdistrictFromNational(
-                          selectedSubdistrictInfo.nationalItem!,
-                        )
-                      }
-                    >
-                      <Sparkles size={14} />
-                      <span>
-                        {uiLang === 'th'
-                          ? `เจาะดู${selectedSubdistrictInfo.nationalItem.districtName.th}`
-                          : `Inspect ${selectedSubdistrictInfo.nationalItem.districtName.en}`}
-                      </span>
-                    </button>
-                  </div>
+                <h2 className="detail-name-th">{selectedSubdistricts[0].name.th}</h2>
+                <p className="detail-name-en">{selectedSubdistricts[0].name.en}</p>
+                {(() => {
+                  const sid = selectedSubdistricts[0].shapeId;
+                  const areaVal =
+                    activeProvince?.subdistrictShapes.find((sh) => sh.shapeId === sid)
+                      ?.areaSqKm ??
+                    allSubdistrictsData?.shapes.find((sh) => sh.shapeId === sid)
+                      ?.areaSqKm ??
+                    0;
+                  return (
+                    <div className="detail-metrics">
+                      <div className="metric-item">
+                        <span className="metric-label">{t.areaSqKm}</span>
+                        <strong>{areaVal.toLocaleString()}</strong>
+                      </div>
+                    </div>
+                  );
+                })()}
+                {focusedProvinceCode && (
+                  <button
+                    type="button"
+                    className="action-btn primary"
+                    onClick={() => enterAllSubdistricts('all')}
+                  >
+                    <ArrowLeft size={14} />
+                    <span>{t.backToAllSubdistricts}</span>
+                  </button>
                 )}
               </div>
             ) : (
-              <div className="empty-hint-flat">
-                <h3>{country === 'WORLD' ? t.worldPromptTitle : t.explorePromptTitle}</h3>
-                <p>{country === 'WORLD' ? t.worldPromptHint : t.explorePromptHint}</p>
+              <div className="explore-prompt">
+                <MapPin size={18} className="accent-teal-icon" />
+                <div className="explore-prompt-text">
+                  <strong>{isWorld ? t.worldPromptTitle : t.explorePromptTitle}</strong>
+                  <span>
+                    {isWorld
+                      ? scope === 'capitals'
+                        ? t.worldCapitalsPromptHint
+                        : t.worldPromptHint
+                      : t.explorePromptHint}
+                  </span>
+                </div>
               </div>
             )}
 
-            {/* Search + Clean Flat Directory List */}
-            <div className="directory-section">
-              <div className="search-box">
-                <Search size={15} className="search-icon" />
-                <input
-                  type="text"
-                  value={searchQuery}
-                  onChange={(e) => setSearchQuery(e.target.value)}
-                  placeholder={
-                    country === 'WORLD' ? t.worldSearchPlaceholder : t.searchPlaceholder
-                  }
-                  className="search-input"
-                />
-              </div>
+            {/* Search Input */}
+            <div className="search-box">
+              <Search size={14} className="search-icon" />
+              <input
+                type="text"
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+                placeholder={isWorld ? t.worldSearchPlaceholder : t.searchPlaceholder}
+              />
+              {searchQuery && (
+                <button
+                  type="button"
+                  className="icon-btn tiny"
+                  onClick={() => setSearchQuery('')}
+                >
+                  <X size={12} />
+                </button>
+              )}
+            </div>
 
-              <div className="area-list">
-                {country === 'WORLD' &&
-                  filteredWorldCountries.map((wc) => {
-                    const isPlayable = Boolean(wc.playableCode);
-                    const isSelectedSoon = selectedComingSoon?.code === wc.code;
-                    return (
-                      <button
-                        key={wc.code}
-                        type="button"
-                        className={`area-row ${isSelectedSoon ? 'selected' : ''} ${
-                          isPlayable ? 'world-playable-row' : 'world-soon-row'
+            {/* Directory List */}
+            <div className="entity-list">
+              {isWorld &&
+                filteredItems.map((raw) => {
+                  const wc = raw as (typeof worldData.countries)[number];
+                  const isCap = scope === 'capitals' && wc.capital;
+                  const isSel = selectedWorldItem?.code === wc.code;
+                  return (
+                    <button
+                      key={wc.code}
+                      type="button"
+                      className={`entity-row ${isSel ? 'selected' : ''}`}
+                      onClick={() => {
+                        if (scope === 'capitals') {
+                          selectComingSoonCountry(wc, autoFollow);
+                        } else if (wc.playableCode) {
+                          setCountry(wc.playableCode, 'all', 'provinces');
+                        } else {
+                          selectComingSoonCountry(wc, true);
+                        }
+                      }}
+                    >
+                      <div className="entity-row-main">
+                        <strong>{isCap ? wc.capital![uiLang] : wc.name[uiLang]}</strong>
+                        <span>
+                          {isCap
+                            ? `${wc.name[uiLang]} · ${wc.continent[uiLang]}`
+                            : `${wc.name[uiLang === 'th' ? 'en' : 'th']} · ${wc.continent[uiLang]}`}
+                        </span>
+                      </div>
+                      <span
+                        className={`world-mini-badge ${
+                          wc.playableCode ? 'playable' : 'soon'
                         }`}
-                        onClick={() => {
-                          if (wc.playableCode) {
-                            setCountry(wc.playableCode, 'all');
-                          } else {
-                            selectComingSoonCountry(wc, true);
-                          }
-                        }}
                       >
-                        <div className="area-row-names">
-                          <span className="area-name-main">
-                            {uiLang === 'th' ? wc.name.th : wc.name.en}
-                          </span>
-                          <span className="area-name-sub">
-                            {uiLang === 'th' ? wc.name.en : wc.name.th} ·{' '}
-                            {wc.continent[uiLang]}
-                          </span>
-                        </div>
-                        <span
-                          className={`world-status-badge ${
-                            isPlayable ? 'playable' : 'soon'
-                          }`}
-                        >
-                          {isPlayable ? t.playableBadge : t.comingSoonBadge}
-                        </span>
-                      </button>
-                    );
-                  })}
+                        {wc.playableCode ? t.playableBadge : t.comingSoonBadge}
+                      </span>
+                    </button>
+                  );
+                })}
 
-                {isProvinceLikeScope &&
-                  filteredProvinces.map((p) => {
-                    const cap = isUsCapitalsMode ? capitalByParentMap.get(p.code) : undefined;
-                    const mainLabel = cap
-                      ? uiLang === 'th'
-                        ? cap.name.th
-                        : cap.name.en
-                      : uiLang === 'th'
-                        ? p.name.th
-                        : p.name.en;
-                    const subLabel = cap
-                      ? `${uiLang === 'th' ? cap.name.en : cap.name.th} · ${p.name[uiLang]}`
-                      : `${uiLang === 'th' ? p.name.en : p.name.th} · ${p.regionName[uiLang]}`;
-                    return (
-                      <button
-                        key={p.code}
-                        type="button"
-                        className={`area-row ${selectedId === p.code ? 'selected' : ''}`}
-                        onClick={() => setSelectedId(p.code)}
-                      >
-                        <div className="area-row-names">
-                          <span className="area-name-main">{mainLabel}</span>
-                          <span className="area-name-sub">{subLabel}</span>
-                        </div>
-                        {p.districtCount > 0 && (
-                          <span className="area-count-num">{p.districtCount}</span>
-                        )}
-                      </button>
-                    );
-                  })}
-
-                {effectiveScope === 'districts' &&
-                  visibleDistrictRows.map((d) => (
+              {!isWorld &&
+                scope === 'capitals' &&
+                filteredItems.map((raw) => {
+                  const city = raw as CityItem;
+                  const parentProv = provinceLookup.get(city.parentCode);
+                  return (
                     <button
-                      key={d.code}
+                      key={city.id}
                       type="button"
-                      className={`area-row ${selectedId === d.code ? 'selected' : ''}`}
-                      onClick={() => setSelectedId(d.code)}
+                      className={`entity-row ${
+                        selectedId === city.parentCode ? 'selected' : ''
+                      }`}
+                      onClick={() => setSelectedId(city.parentCode)}
                     >
-                      <div className="area-row-names">
-                        <span className="area-name-main">
-                          {uiLang === 'th' ? d.name.th : d.name.en}
-                        </span>
-                        <span className="area-name-sub">
-                          {uiLang === 'th' ? d.name.en : d.name.th}
-                          {!focusedProvinceCode && d.provinceName
-                            ? ` · ${d.provinceName[uiLang]}`
-                            : ''}
+                      <div className="entity-row-main">
+                        <strong>{city.name[uiLang]}</strong>
+                        <span>
+                          {city.name[uiLang === 'th' ? 'en' : 'th']}
+                          {parentProv ? ` · ${parentProv.name[uiLang]}` : ''}
                         </span>
                       </div>
-                      {d.subdistrictCount > 0 && (
-                        <span className="area-count-num">
-                          {d.subdistrictCount}
-                        </span>
-                      )}
+                      <span className="entity-code">{city.parentCode}</span>
                     </button>
-                  ))}
+                  );
+                })}
 
-                {effectiveScope === 'subdistricts' &&
-                  visibleSubdistrictRows.map((s) => (
+              {!isWorld &&
+                (scope === 'provinces' || (country !== 'TH' && country !== 'LA')) &&
+                scope !== 'capitals' &&
+                filteredItems.map((raw) => {
+                  const prov = raw as (typeof allProvincesInCountry)[number];
+                  const cap = capitalByParentMap.get(prov.code);
+                  return (
                     <button
-                      key={s.code}
+                      key={prov.code}
                       type="button"
-                      className={`area-row ${selectedId === s.shapeId ? 'selected' : ''}`}
-                      onClick={() => setSelectedId(s.shapeId)}
+                      className={`entity-row ${selectedId === prov.code ? 'selected' : ''}`}
+                      onClick={() => setSelectedId(prov.code)}
                     >
-                      <div className="area-row-names">
-                        <span className="area-name-main">
-                          {uiLang === 'th' ? s.name.th : s.name.en}
-                        </span>
-                        <span className="area-name-sub">
-                          {uiLang === 'th' ? s.name.en : s.name.th}
-                          {'provinceName' in s && s.provinceName
-                            ? ` · ${s.provinceName[uiLang]}`
-                            : ''}
+                      <div className="entity-row-main">
+                        <strong>{prov.name[uiLang]}</strong>
+                        <span>
+                          {prov.name[uiLang === 'th' ? 'en' : 'th']}
+                          {cap ? ` · ${cap.name[uiLang]}` : ''}
                         </span>
                       </div>
-                      {s.postalCodes[0] && (
-                        <span className="area-count-num">{s.postalCodes[0]}</span>
-                      )}
+                      <span className="entity-code">{prov.code}</span>
                     </button>
-                  ))}
+                  );
+                })}
 
-                {!focusedProvinceCode &&
-                  ((effectiveScope === 'districts' && filteredDistricts.length > 140) ||
-                    (effectiveScope === 'subdistricts' && filteredSubdistricts.length > 120)) && (
-                    <div className="list-truncate-note">
-                      {uiLang === 'th'
-                        ? `พิมพ์คำค้นเพื่อกรองจากทั้งหมด ${(effectiveScope === 'districts'
-                            ? filteredDistricts.length
-                            : filteredSubdistricts.length
-                          ).toLocaleString()} รายการ`
-                        : `Type to filter across all ${(effectiveScope === 'districts'
-                            ? filteredDistricts.length
-                            : filteredSubdistricts.length
-                          ).toLocaleString()} items`}
-                    </div>
-                  )}
-              </div>
+              {!isWorld &&
+                (country === 'TH' || country === 'LA') &&
+                scope === 'districts' &&
+                filteredItems.map((raw) => {
+                  const dist = raw as (typeof activeDistricts)[number];
+                  return (
+                    <button
+                      key={dist.code}
+                      type="button"
+                      className={`entity-row ${selectedId === dist.code ? 'selected' : ''}`}
+                      onClick={() => {
+                        setSelectedId(dist.code);
+                        flyToEntity(dist.code);
+                      }}
+                    >
+                      <div className="entity-row-main">
+                        <strong>{dist.name[uiLang]}</strong>
+                        <span>
+                          {dist.provinceName?.[uiLang] ??
+                            activeProvince?.meta.name[uiLang] ??
+                            provinceLookup.get(dist.parentId)?.regionName[uiLang] ??
+                            ''}
+                        </span>
+                      </div>
+                      <span className="entity-code">{dist.code}</span>
+                    </button>
+                  );
+                })}
+
+              {!isWorld &&
+                country === 'TH' &&
+                scope === 'subdistricts' &&
+                filteredItems.map((raw) => {
+                  const sub = raw as AllSubdistrictItem;
+                  return (
+                    <button
+                      key={sub.code}
+                      type="button"
+                      className={`entity-row ${
+                        selectedId === sub.shapeId ? 'selected' : ''
+                      }`}
+                      onClick={() => {
+                        if (!focusedProvinceCode && sub.provinceCode) {
+                          focusSubdistrictFromNational(sub);
+                        } else {
+                          setSelectedId(sub.shapeId);
+                          flyToEntity(sub.shapeId);
+                        }
+                      }}
+                    >
+                      <div className="entity-row-main">
+                        <strong>{sub.name[uiLang]}</strong>
+                        <span>
+                          {sub.provinceName ? `${sub.provinceName[uiLang]} · ` : ''}
+                          {districtNameLookup.get(sub.districtCode)?.[uiLang] ?? ''}
+                        </span>
+                      </div>
+                      <span className="entity-code">{sub.code}</span>
+                    </button>
+                  );
+                })}
             </div>
           </div>
         )}
 
-        {/* MODE 2: LOCATE */}
+        {/* ==================== LOCATE MODE ==================== */}
         {mode === 'locate' && (
-          <div className="quiz-content">
-            {renderQuizLangPills()}
+          <div className="quiz-view">
+            <div className="quiz-stats-row">
+              <span className="stat-pill">
+                <CheckCircle2 size={13} /> {locateCorrectIds.length} / {quizPoolCount}
+              </span>
+              <span className="stat-pill streak">
+                <Flame size={13} /> {locateStreak}
+              </span>
+            </div>
 
-            {locateTarget ? (
-              <div className="quiz-card">
-                <div className="quiz-progress-row">
-                  <span>
-                    {locateIndex + 1} / {locateQueue.length}
-                  </span>
-                  <span className="quiz-correct-count">
-                    <CheckCircle2 size={14} /> {locateCorrectIds.length}
-                  </span>
-                </div>
+            {locateTargetMeta ? (
+              <div className="locate-prompt-card">
+                <span className="locate-label">
+                  {locateTargetMeta.isWorldTarget
+                    ? locateTargetMeta.isCapitalTarget
+                      ? t.locateWorldCapitalPrompt
+                      : t.locateWorldCountryPrompt
+                    : locateTargetMeta.isCapitalTarget
+                      ? t.locateCapitalPrompt
+                      : t.locatePrompt}
+                </span>
 
-                <div className="progress-bar-track">
-                  <div
-                    className="progress-bar-fill"
-                    style={{
-                      width: `${(locateIndex / Math.max(1, locateQueue.length)) * 100}%`,
-                    }}
-                  />
-                </div>
+                {(quizLang === 'th' || quizLang === 'both') && (
+                  <h2 className="locate-target-th">{locateTargetMeta.th}</h2>
+                )}
+                {(quizLang === 'en' || quizLang === 'both') && (
+                  <p className="locate-target-en">{locateTargetMeta.en}</p>
+                )}
 
-                <p className="quiz-kicker">
-                  {isUsCapitalsMode ? t.locateCapitalPrompt : t.locatePrompt}
-                </p>
-                <div className="quiz-target-box">
-                  {(quizLang === 'th' || quizLang === 'both') && (
-                    <h2 className="quiz-target-main">{locateTarget.th}</h2>
-                  )}
-                  {(quizLang === 'en' || quizLang === 'both') && (
-                    <p
-                      className={
-                        quizLang === 'en'
-                          ? 'quiz-target-main'
-                          : 'quiz-target-sub-italic'
-                      }
-                    >
-                      {locateTarget.en}
-                    </p>
-                  )}
-                </div>
-                <p className="quiz-instruction">
-                  {isUsCapitalsMode ? t.locateCapitalSubPrompt : t.locateSubPrompt}
-                </p>
+                <span className="locate-subhint">
+                  {locateTargetMeta.isCapitalTarget
+                    ? t.locateCapitalSubPrompt
+                    : locateTargetMeta.isWorldTarget
+                      ? t.locateWorldCountrySubPrompt
+                      : t.locateSubPrompt}
+                </span>
 
-                {locateHintActive && locateTarget.hintZone && (
-                  <div className="hint-banner">
-                    <span>
-                      <strong>{t.locateHintPrefix}</strong>{' '}
-                      {locateTarget.hintZone}
-                    </span>
+                {locateHintActive && locateTargetMeta.hint && (
+                  <div className="locate-hint-banner">
+                    {t.locateHintPrefix} <strong>{locateTargetMeta.hint}</strong>
                   </div>
                 )}
 
-                {locateLastStatus === 'correct' && (
-                  <div className="feedback-pill success">✓ Correct!</div>
-                )}
-                {locateLastStatus === 'wrong' && (
-                  <div className="feedback-pill error">✕ Try again</div>
-                )}
-                {locateLastStatus === 'skipped' && (
-                  <div className="feedback-pill muted">{t.locateSkipped}</div>
+                {locateLastStatus !== 'none' && (
+                  <div className={`feedback-pill ${locateLastStatus}`}>
+                    {locateLastStatus === 'correct'
+                      ? uiLang === 'th'
+                        ? 'ถูกต้อง!'
+                        : 'Correct!'
+                      : locateLastStatus === 'wrong'
+                        ? uiLang === 'th'
+                          ? 'ยังไม่ตรงจุด ลองอีกครั้ง'
+                          : 'Not this one — try again'
+                        : t.locateSkipped}
+                  </div>
                 )}
 
-                <div className="quiz-actions">
+                <div className="quiz-actions-row">
                   <button
                     type="button"
-                    className="btn-secondary"
+                    className="btn-secondary-mini"
                     onClick={activateLocateHint}
                   >
-                    <HelpCircle size={15} />
+                    <HelpCircle size={13} />
                     <span>{t.hintBtn}</span>
                   </button>
                   <button
                     type="button"
-                    className="btn-secondary"
+                    className="btn-secondary-mini"
                     onClick={skipLocateQuestion}
                   >
-                    <SkipForward size={15} />
+                    <SkipForward size={13} />
                     <span>{t.skipBtn}</span>
                   </button>
                 </div>
               </div>
             ) : (
               <div className="quiz-complete-card">
-                <CheckCircle2 size={36} className="accent-emerald-icon" />
-                <h3>{t.locateCompleted}</h3>
-                <p>
-                  {locateCorrectIds.length} / {locateQueue.length}
-                </p>
+                <CheckCircle2 size={28} className="accent-emerald-icon" />
+                <p>{t.locateCompleted}</p>
                 <button
                   type="button"
                   className="btn-forge-primary"
                   onClick={startLocateSession}
                 >
-                  <RotateCcw size={15} />
+                  <RotateCcw size={14} />
                   <span>{t.locateRestart}</span>
                 </button>
               </div>
@@ -1711,157 +1466,97 @@ export const ControlPanel: React.FC = () => {
           </div>
         )}
 
-        {/* MODE 3: RECALL */}
+        {/* ==================== RECALL MODE ==================== */}
         {mode === 'recall' && (
-          <div className="quiz-content">
-            <div className="quiz-card">
-              <div className="quiz-progress-row">
-                <span>
-                  {t.recallFoundCount}:{' '}
-                  <strong>
-                    {recallFoundIds.length} / {totalTargetCount}
-                  </strong>
-                </span>
-                {focusedDistrictObj && (
-                  <span className="focused-badge">
-                    {uiLang === 'th'
-                      ? focusedDistrictObj.name.th
-                      : focusedDistrictObj.name.en}
-                  </span>
-                )}
-              </div>
-
-              <div className="progress-bar-track">
-                <div
-                  className="progress-bar-fill emerald"
-                  style={{
-                    width: `${(recallFoundIds.length / Math.max(1, totalTargetCount)) * 100}%`,
-                  }}
-                />
-              </div>
-
-              <form onSubmit={handleRecallSubmit} className="recall-form">
-                <input
-                  type="text"
-                  value={recallInput}
-                  onChange={(e) => setRecallInput(e.target.value)}
-                  placeholder={
-                    isUsCapitalsMode
-                      ? t.recallPlaceholderCapital
-                      : country === 'US'
-                        ? t.recallPlaceholderState
-                        : country === 'JP'
-                          ? t.recallPlaceholderPrefecture
-                          : country === 'MM'
-                            ? t.recallPlaceholderMyanmar
-                            : country === 'CN'
-                              ? t.recallPlaceholderChina
-                              : country === 'BR'
-                                ? t.recallPlaceholderBrazil
-                                : country === 'GB'
-                                  ? t.recallPlaceholderUk
-                                  : country === 'FR'
-                                    ? t.recallPlaceholderFrance
-                                    : country === 'ES'
-                                      ? t.recallPlaceholderSpain
-                                      : country === 'RU'
-                                        ? t.recallPlaceholderRussia
-                                        : country === 'CA'
-                                          ? t.recallPlaceholderCanada
-                                          : country === 'AU'
-                                            ? t.recallPlaceholderAustralia
-                                            : effectiveScope === 'provinces'
-                                              ? t.recallPlaceholderProvince
-                                              : effectiveScope === 'districts'
-                                                ? t.recallPlaceholderDistrict
-                                                : t.recallPlaceholderSubdistrict
-                  }
-                  className="recall-input"
-                  autoComplete="off"
-                  autoCorrect="off"
-                  spellCheck={false}
-                  enterKeyHint="send"
-                />
-                <button type="submit" className="btn-forge-submit">
-                  {t.recallSubmit}
-                </button>
-              </form>
-
-              {recallFeedback.type === 'correct' && (
-                <div className="feedback-pill success">
-                  ✓ {recallFeedback.label}
-                </div>
-              )}
-              {recallFeedback.type === 'already' && (
-                <div className="feedback-pill muted">
-                  • {t.recallAlreadyFound}: {recallFeedback.label}
-                </div>
-              )}
-              {recallFeedback.type === 'wrong' && (
-                <div className="feedback-pill error">{t.recallNotMatched}</div>
-              )}
-
-              {recallFoundIds.length === totalTargetCount &&
-                totalTargetCount > 0 && (
-                  <div className="feedback-pill success">
-                    ★ {t.recallCompleted}
-                  </div>
-                )}
-
-              <div className="quiz-actions">
-                <button
-                  type="button"
-                  className="btn-secondary"
-                  onClick={revealRemainingRecall}
-                >
-                  <Eye size={15} />
-                  <span>{t.recallRevealAll}</span>
-                </button>
-                <button
-                  type="button"
-                  className="btn-secondary"
-                  onClick={resetRecallSession}
-                >
-                  <RotateCcw size={15} />
-                  <span>{t.recallReset}</span>
-                </button>
-              </div>
+          <div className="quiz-view">
+            <div className="quiz-stats-row">
+              <span className="stat-pill">
+                <CheckCircle2 size={13} /> {t.recallFoundCount} {recallFoundIds.length} /{' '}
+                {recallTotal}
+              </span>
+              <span className="stat-pill streak">
+                <Flame size={13} /> {recallStreak}
+              </span>
             </div>
 
-            <div className="recall-chips">
-              {(isProvinceLikeScope
-                ? activeProvinces
-                : effectiveScope === 'districts'
-                  ? activeDistricts
-                  : activeSubdistricts
-              )
-                .filter(
-                  (item) =>
-                    recallFoundIds.includes(item.code) ||
-                    recallRevealedIds.includes(item.code),
-                )
-                .slice(0, 200)
-                .map((item) => {
-                  const isFound = recallFoundIds.includes(item.code);
-                  const cap = isUsCapitalsMode ? capitalByParentMap.get(item.code) : undefined;
-                  const chipText = cap
-                    ? `${uiLang === 'th' ? cap.name.th : cap.name.en}, ${uiLang === 'th' ? item.name.th : item.name.en}`
-                    : uiLang === 'th'
-                      ? item.name.th
-                      : item.name.en;
-                  return (
-                    <span
-                      key={item.code}
-                      className={`recall-chip ${isFound ? 'found' : 'revealed'}`}
-                    >
-                      {chipText}
-                    </span>
-                  );
-                })}
+            <form className="recall-form" onSubmit={handleRecallSubmit}>
+              <input
+                type="text"
+                value={recallInput}
+                onChange={(e) => setRecallInput(e.target.value)}
+                placeholder={recallPlaceholder}
+                autoFocus
+              />
+              <button type="submit" className="btn-forge-primary">
+                {t.recallSubmit}
+              </button>
+            </form>
+
+            {recallFeedback.type !== 'idle' && (
+              <div className={`feedback-pill ${recallFeedback.type}`}>
+                {recallFeedback.type === 'correct' && recallFeedback.label}
+                {recallFeedback.type === 'already' &&
+                  `${t.recallAlreadyFound}: ${recallFeedback.label}`}
+                {recallFeedback.type === 'wrong' && t.recallNotMatched}
+              </div>
+            )}
+
+            <div className="quiz-actions-row">
+              <button
+                type="button"
+                className="btn-secondary-mini"
+                onClick={revealRemainingRecall}
+              >
+                <Eye size={13} />
+                <span>{t.recallRevealAll}</span>
+              </button>
+              <button
+                type="button"
+                className="btn-secondary-mini"
+                onClick={resetRecallSession}
+              >
+                <RotateCcw size={13} />
+                <span>{t.recallReset}</span>
+              </button>
+            </div>
+
+            {recallTotal > 0 && recallFoundIds.length >= recallTotal && (
+              <div className="feedback-pill correct">{t.recallCompleted}</div>
+            )}
+
+            <div className="recall-chip-grid">
+              {recallItems.map((it) => {
+                const isFound = recallFoundSet.has(it.id);
+                const isRev = recallRevealedSet.has(it.id);
+                if (!isFound && !isRev) return null;
+                return (
+                  <div
+                    key={it.id}
+                    className={`recall-chip ${isFound ? 'found' : 'revealed'}`}
+                  >
+                    <strong>{uiLang === 'th' ? it.th : it.en}</strong>
+                    <span>{it.sub}</span>
+                  </div>
+                );
+              })}
             </div>
           </div>
         )}
       </div>
-    </section>
+
+      {/* Saved Progress Summary Bar (opens ProgressModal) */}
+      <div className="panel-footer">
+        <button
+          type="button"
+          className="progress-summary-btn"
+          onClick={() => setProgressOpen(true)}
+        >
+          <BarChart3 size={14} />
+          <span>
+            {t.progressBtnLabel}: {mode === 'locate' ? modeRecord.locateDone.length : modeRecord.recallDone.length} / {quizPoolCount}
+          </span>
+        </button>
+      </div>
+    </aside>
   );
 };

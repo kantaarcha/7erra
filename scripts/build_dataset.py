@@ -37,6 +37,33 @@ from patch09_meta import (
     AUSTRALIA_STATES_META,
     RUSSIA_SUBJECTS_META,
 )
+from world_capitals_meta import WORLD_CAPITALS_META
+from patch10_meta import (
+    ARGENTINA_META,
+    MALAYSIA_META,
+    CAMBODIA_META,
+    INDONESIA_META,
+    ITALY_META,
+    MEXICO_META,
+    TAIWAN_META,
+    VIETNAM_META,
+    PHILIPPINES_META,
+    GERMANY_META,
+    INDIA_META,
+)
+from admin_capitals_meta import (
+    LA_CAPITALS,
+    MM_CAPITALS,
+    CN_CAPITALS,
+    BR_CAPITALS,
+    JP_CAPITALS,
+    GB_CAPITALS,
+    FR_CAPITALS,
+    ES_CAPITALS,
+    CA_CAPITALS,
+    AU_CAPITALS,
+    RU_CAPITALS,
+)
 
 GEO_DIR = os.environ.get(
     "GEO_SRC_DIR",
@@ -930,6 +957,35 @@ def geom_bbox(geom):
     return [round(minx, 3), round(miny, 3), round(maxx, 3), round(maxy, 3)]
 
 
+def _load_ne_places():
+    src = os.path.join(GEO_DIR, "ne_10m_places.geojson")
+    if not os.path.exists(src):
+        return []
+    with open(src, encoding="utf-8") as f:
+        return [ft["properties"] for ft in json.load(f)["features"]]
+
+
+def _pt_in_ring(x, y, ring):
+    inside = False
+    j = len(ring) - 1
+    for i in range(len(ring)):
+        xi, yi = ring[i][0], ring[i][1]
+        xj, yj = ring[j][0], ring[j][1]
+        if ((yi > y) != (yj > y)) and (x < (xj - xi) * (y - yi) / ((yj - yi) or 1e-12) + xi):
+            inside = not inside
+        j = i
+    return inside
+
+
+def _pt_in_geom(x, y, geom):
+    polys = [geom["coordinates"]] if geom["type"] == "Polygon" else geom["coordinates"]
+    for poly in polys:
+        if poly and _pt_in_ring(x, y, poly[0]):
+            if not any(_pt_in_ring(x, y, h) for h in poly[1:]):
+                return True
+    return False
+
+
 def build_world():
     src_110 = os.path.join(GEO_DIR, "world_countries_110m.geojson")
     src_50 = os.path.join(GEO_DIR, "world_countries_50m.geojson")
@@ -938,25 +994,48 @@ def build_world():
     with open(src_50, encoding="utf-8") as f:
         raw_50 = json.load(f)
 
-    features = [ft for ft in raw_110["features"] if ft["properties"].get("ADM0_A3") != "ATA"]
-    # Append Singapore from 50m so ASEAN neighbors are complete
+    places = _load_ne_places()
+    ne_cap_by_a3 = {}
+    for pr in places:
+        if pr.get("adm0cap") == 1 or pr.get("featurecla") in ("Admin-0 capital", "Admin-0 capital alt"):
+            a3 = pr.get("adm0_a3")
+            if a3 not in ne_cap_by_a3 or (pr.get("featurecla") == "Admin-0 capital" and pr.get("pop_max", 0) > 0):
+                ne_cap_by_a3[a3] = [round(pr["longitude"], 4), round(pr["latitude"], 4)]
+
+    ft_50_by_a3 = {}
     for ft in raw_50["features"]:
-        if ft["properties"].get("ADM0_A3") == "SGP":
-            features.append(ft)
-            break
+        a3 = (ft["properties"].get("ADM0_A3") or "").strip()
+        if a3 and a3 not in ft_50_by_a3:
+            ft_50_by_a3[a3] = ft
+
+    features_110 = [ft for ft in raw_110["features"] if ft["properties"].get("ADM0_A3") != "ATA"]
+    target_a3s = [(ft["properties"].get("ADM0_A3") or "").strip() for ft in features_110]
+    if "SGP" not in target_a3s:
+        target_a3s.append("SGP")
+    fallback_110_by_a3 = {(ft["properties"].get("ADM0_A3") or "").strip(): ft for ft in features_110}
 
     countries_out = []
-    for ft in features:
-        a3 = (ft["properties"].get("ADM0_A3") or "").strip()
+    for a3 in target_a3s:
         if a3 not in WORLD_COUNTRIES_TH:
             raise RuntimeError(f"Missing Thai name in WORLD_COUNTRIES_TH for {a3}")
+        ft = ft_50_by_a3.get(a3) or fallback_110_by_a3[a3]
         th_name, en_name = WORLD_COUNTRIES_TH[a3]
         cont_en = (ft["properties"].get("CONTINENT") or "Other").strip()
         cont_th = CONTINENT_TH.get(cont_en, cont_en)
-        geom = simplify_geom(ft["geometry"], 0.04 if a3 != "SGP" else 0.005)
+
+        small_nations = {"SGP", "LUX", "CYP", "CYN", "LBN", "ISR", "PSX", "QAT", "KWT", "BHS", "JAM", "TTO", "BRN", "FJI", "VUT", "TWN", "SLV", "BLZ", "PRI", "FLK"}
+        tol = 0.008 if a3 in small_nations else 0.028
+        raw_geom = _prune_small_polygons(ft["geometry"], 0.004 if a3 not in small_nations else 0.0005)
+        geom = simplify_geom(raw_geom, tol)
         centroid, area = geom_metrics(geom)
         bbox = geom_bbox(geom)
         playable_code = WORLD_PLAYABLE_MAP.get(a3)
+
+        cap_entry = WORLD_CAPITALS_META.get(a3)
+        if not cap_entry:
+            raise RuntimeError(f"Missing capital metadata in WORLD_CAPITALS_META for {a3}")
+        cap_th, cap_en, cap_aliases, cap_override = cap_entry
+        cap_lonlat = cap_override or ne_cap_by_a3.get(a3) or centroid
 
         countries_out.append({
             "id": a3,
@@ -967,17 +1046,23 @@ def build_world():
             "centroid": centroid,
             "bbox": bbox,
             "areaSqKm": area,
+            "capital": {
+                "th": cap_th,
+                "en": cap_en,
+                "lonLat": cap_lonlat,
+                "aliases": build_aliases(cap_th, cap_en, [], []) + cap_aliases,
+            },
             "geometry": geom,
         })
 
     countries_out.sort(key=lambda c: (0 if c["playableCode"] else 1, c["name"]["en"]))
     bundle = {
         "meta": {
-            "version": "NaturalEarth-110m-World-177",
+            "version": "NaturalEarth-50m-World-177",
             "totalCount": len(countries_out),
             "playableCount": sum(1 for c in countries_out if c["playableCode"]),
             "comingSoonCount": sum(1 for c in countries_out if not c["playableCode"]),
-            "attribution": "Natural Earth 110m/50m Admin-0 Countries",
+            "attribution": "Natural Earth 50m/10m Admin-0 Countries & Capitals",
         },
         "countries": countries_out,
     }
@@ -1050,6 +1135,7 @@ def _emit_adm1_bundle(
         raw = json.load(f)
 
     provinces_out = []
+    cities_out = []
     region_map = {}
 
     for ft in raw["features"]:
@@ -1059,7 +1145,13 @@ def _emit_adm1_bundle(
         if k not in meta_map:
             continue
         row = meta_map[k]
-        if len(row) == 10:
+        cap_th = cap_en = cap_lonlat = None
+        if len(row) == 13:
+            code, th_name, en_name, rcode, r_th, r_en, t_th, t_en, motto, extra_aliases, cap_th, cap_en, cap_lonlat = row
+        elif len(row) == 12:
+            code = k
+            th_name, en_name, rcode, r_th, r_en, t_th, t_en, motto, extra_aliases, cap_th, cap_en, cap_lonlat = row
+        elif len(row) == 10:
             code, th_name, en_name, rcode, r_th, r_en, t_th, t_en, motto, extra_aliases = row
         else:
             code = k
@@ -1110,7 +1202,7 @@ def _emit_adm1_bundle(
             "subdistrictType": {"th": "", "en": ""},
             "name": {"th": th_name, "en": en_name},
             "motto": motto,
-            "isSpecialAdmin": t_en in ("Federal City", "Territory", "Autonomous City", "Country"),
+            "isSpecialAdmin": t_en in ("Federal City", "Territory", "Autonomous City", "Country", "City State", "Capital City", "Capital Region", "Union Territory", "Federal Territory", "Special District", "Special Region", "Special Municipality", "Federal District"),
             "aliases": build_aliases(th_name, en_name, alias_th_prefixes, alias_en_prefixes) + extra_aliases,
             "centroid": centroid,
             "areaSqKm": area,
@@ -1118,10 +1210,26 @@ def _emit_adm1_bundle(
             "subdistrictCount": 0,
             "geometry": geom,
         })
+        if cap_th and cap_en:
+            clonlat = cap_lonlat if cap_lonlat else centroid
+            cities_out.append({
+                "id": f"cap-{code}",
+                "countryCode": country_code,
+                "parentCode": code,
+                "regionCode": rcode,
+                "name": {"th": cap_th, "en": cap_en},
+                "lonLat": [round(float(clonlat[0]), 4), round(float(clonlat[1]), 4)],
+                "isCapital": True,
+                "aliases": build_aliases(cap_th, cap_en, [], []) + [
+                    f"{cap_en.lower()}, {en_name.lower()}",
+                    f"{cap_th}, {th_name}",
+                ],
+            })
         region_map.setdefault(rcode, {"code": rcode, "name": {"th": r_th, "en": r_en}, "provinceCodes": []})
         region_map[rcode]["provinceCodes"].append(code)
 
     provinces_out.sort(key=lambda p: p["code"])
+    cities_out.sort(key=lambda c: c["parentCode"])
     for r in region_map.values():
         r["provinceCodes"].sort()
     regions_out = [region_map[k] for k in sorted(region_map.keys())]
@@ -1136,7 +1244,7 @@ def _emit_adm1_bundle(
         },
         "regions": regions_out,
         "provinces": provinces_out,
-        "cities": [],
+        "cities": cities_out,
     }
     out_path = os.path.join(DATA_DIR, out_filename)
     with open(out_path, "w", encoding="utf-8") as f:
@@ -1268,6 +1376,305 @@ def build_russia():
         district_type_en="Districts",
         geom_tx_fn=tx_rus_geom,
     )
+
+
+def build_argentina():
+    _emit_adm1_bundle(
+        src_filename="arg_adm1.geojson",
+        out_filename="argentina.json",
+        country_code="AR",
+        country_th="ประเทศอาร์เจนตินา",
+        country_en="Argentina",
+        version="NaturalEarth-ARG-24",
+        attribution="Natural Earth 10m Admin-1 Argentina",
+        key_fn=lambda ft: str(ft["properties"].get("iso_3166_2") or "").strip(),
+        meta_map=ARGENTINA_META,
+        tol=0.018,
+        alias_th_prefixes=["มณฑล", "นคร"],
+        alias_en_prefixes=["province", "provincia"],
+        district_type_th="เขต",
+        district_type_en="Departments",
+    )
+
+
+def build_malaysia():
+    _emit_adm1_bundle(
+        src_filename="mys_adm1.geojson",
+        out_filename="malaysia.json",
+        country_code="MY",
+        country_th="ประเทศมาเลเซีย",
+        country_en="Malaysia",
+        version="NaturalEarth-MYS-16",
+        attribution="Natural Earth 10m Admin-1 Malaysia",
+        key_fn=lambda ft: str(ft["properties"].get("iso_3166_2") or "").strip(),
+        meta_map=MALAYSIA_META,
+        tol=0.012,
+        alias_th_prefixes=["รัฐ", "ดินแดนสหพันธ์"],
+        alias_en_prefixes=["state", "federal territory"],
+        district_type_th="อำเภอ",
+        district_type_en="Districts",
+    )
+
+
+def build_cambodia():
+    _emit_adm1_bundle(
+        src_filename="khm_adm1.geojson",
+        out_filename="cambodia.json",
+        country_code="KH",
+        country_th="ประเทศกัมพูชา",
+        country_en="Cambodia",
+        version="NaturalEarth-KHM-24",
+        attribution="Natural Earth 10m Admin-1 Cambodia",
+        key_fn=lambda ft: str(ft["properties"].get("iso_3166_2") or "").strip(),
+        meta_map=CAMBODIA_META,
+        tol=0.01,
+        alias_th_prefixes=["จังหวัด"],
+        alias_en_prefixes=["province"],
+        district_type_th="อำเภอ",
+        district_type_en="Districts",
+    )
+
+
+def build_indonesia():
+    _emit_adm1_bundle(
+        src_filename="idn_adm1.geojson",
+        out_filename="indonesia.json",
+        country_code="ID",
+        country_th="ประเทศอินโดนีเซีย",
+        country_en="Indonesia",
+        version="NaturalEarth-IDN-33",
+        attribution="Natural Earth 10m Admin-1 Indonesia",
+        key_fn=lambda ft: str(ft["properties"].get("iso_3166_2") or "").strip(),
+        meta_map=INDONESIA_META,
+        tol=0.02,
+        alias_th_prefixes=["จังหวัด", "เขตพิเศษ"],
+        alias_en_prefixes=["province"],
+        district_type_th="อำเภอ/เมือง",
+        district_type_en="Regencies",
+    )
+
+
+def build_italy():
+    _emit_adm1_bundle(
+        src_filename="ita_regions.geojson",
+        out_filename="italy.json",
+        country_code="IT",
+        country_th="ประเทศอิตาลี",
+        country_en="Italy",
+        version="Openpolis-ITA-20Regions",
+        attribution="openpolis / ISTAT Italy 20 Regions GeoJSON",
+        key_fn=lambda ft: str(ft["properties"].get("reg_iso_3166_2") or "").strip(),
+        meta_map=ITALY_META,
+        tol=0.012,
+        alias_th_prefixes=["แคว้น"],
+        alias_en_prefixes=["region"],
+        district_type_th="จังหวัด",
+        district_type_en="Provinces",
+    )
+
+
+def build_mexico():
+    _emit_adm1_bundle(
+        src_filename="mex_adm1.geojson",
+        out_filename="mexico.json",
+        country_code="MX",
+        country_th="ประเทศเม็กซิโก",
+        country_en="Mexico",
+        version="NaturalEarth-MEX-32",
+        attribution="Natural Earth 10m Admin-1 Mexico",
+        key_fn=lambda ft: str(ft["properties"].get("iso_3166_2") or "").strip(),
+        meta_map=MEXICO_META,
+        tol=0.016,
+        alias_th_prefixes=["รัฐ"],
+        alias_en_prefixes=["state", "estado"],
+        district_type_th="เทศบาล",
+        district_type_en="Municipalities",
+    )
+
+
+def build_taiwan():
+    _emit_adm1_bundle(
+        src_filename="twn_adm1.geojson",
+        out_filename="taiwan.json",
+        country_code="TW",
+        country_th="ไต้หวัน",
+        country_en="Taiwan",
+        version="NaturalEarth-TWN-21",
+        attribution="Natural Earth 10m Admin-1 Taiwan",
+        key_fn=lambda ft: str(ft["properties"].get("iso_3166_2") or "").strip(),
+        meta_map=TAIWAN_META,
+        tol=0.006,
+        alias_th_prefixes=["นคร", "เทศมณฑล"],
+        alias_en_prefixes=["city", "county"],
+        district_type_th="เขต/ตำบล",
+        district_type_en="Districts",
+    )
+
+
+def build_vietnam():
+    _emit_adm1_bundle(
+        src_filename="vnm_adm1.geojson",
+        out_filename="vietnam.json",
+        country_code="VN",
+        country_th="ประเทศเวียดนาม",
+        country_en="Vietnam",
+        version="NaturalEarth-VNM-63",
+        attribution="Natural Earth 10m Admin-1 Vietnam",
+        key_fn=lambda ft: str(ft["properties"].get("iso_3166_2") or "").strip(),
+        meta_map=VIETNAM_META,
+        tol=0.01,
+        alias_th_prefixes=["จังหวัด", "นคร"],
+        alias_en_prefixes=["province", "city"],
+        district_type_th="อำเภอ/เขต",
+        district_type_en="Districts",
+    )
+
+
+def build_philippines():
+    _emit_adm1_bundle(
+        src_filename="phl_regions.geojson",
+        out_filename="philippines.json",
+        country_code="PH",
+        country_th="ประเทศฟิลิปปินส์",
+        country_en="Philippines",
+        version="GeoJSONPH-PHL-17Regions",
+        attribution="faeldon / Philippines 17 Regions GeoJSON",
+        key_fn=lambda ft: str(ft["properties"].get("REGION") or "").strip(),
+        meta_map=PHILIPPINES_META,
+        tol=0.015,
+        alias_th_prefixes=["ภูมิภาค", "เขต"],
+        alias_en_prefixes=["region"],
+        district_type_th="จังหวัด",
+        district_type_en="Provinces",
+    )
+
+
+def build_germany():
+    _emit_adm1_bundle(
+        src_filename="deu_adm1.geojson",
+        out_filename="germany.json",
+        country_code="DE",
+        country_th="ประเทศเยอรมนี",
+        country_en="Germany",
+        version="NaturalEarth-DEU-16",
+        attribution="Natural Earth 10m Admin-1 Germany",
+        key_fn=lambda ft: str(ft["properties"].get("iso_3166_2") or "").strip(),
+        meta_map=GERMANY_META,
+        tol=0.012,
+        alias_th_prefixes=["รัฐ", "นครรัฐ"],
+        alias_en_prefixes=["state", "land"],
+        district_type_th="เขต",
+        district_type_en="Districts",
+    )
+
+
+def build_india():
+    _emit_adm1_bundle(
+        src_filename="ind_adm1.geojson",
+        out_filename="india.json",
+        country_code="IN",
+        country_th="ประเทศอินเดีย",
+        country_en="India",
+        version="NaturalEarth-IND-36",
+        attribution="Natural Earth 10m Admin-1 India",
+        key_fn=lambda ft: str(ft["properties"].get("iso_3166_2") or "").strip(),
+        meta_map=INDIA_META,
+        tol=0.018,
+        alias_th_prefixes=["รัฐ", "ดินแดนสหภาพ"],
+        alias_en_prefixes=["state", "union territory"],
+        district_type_th="เขต",
+        district_type_en="Districts",
+    )
+
+
+def enrich_existing_capitals():
+    places = _load_ne_places()
+
+    def build_city_list(country_code, provs, cap_dict):
+        cities = []
+        for p in provs:
+            code = p["code"]
+            if cap_dict is None:
+                # Thailand: Bangkok = กรุงเทพมหานคร / Bangkok; others use provincial seat name
+                cap_th = "กรุงเทพมหานคร" if code == "10" else f"เมือง{p['name']['th']}"
+                cap_en = "Bangkok" if code == "10" else p["name"]["en"]
+                extra = [p["name"]["th"], p["name"]["en"]]
+                override = None
+                if code == "10":
+                    override = [100.5018, 13.7563]
+                else:
+                    hits = [pr for pr in places if pr.get("adm0_a3") == "THA" and pr.get("featurecla") in ("Admin-1 capital", "Admin-0 capital") and _pt_in_geom(pr["longitude"], pr["latitude"], p["geometry"])]
+                    if hits:
+                        override = [round(hits[0]["longitude"], 4), round(hits[0]["latitude"], 4)]
+                lonlat = override or p["centroid"]
+            elif country_code == "RU":
+                entry = cap_dict[code]
+                cap_th, cap_en, override = entry
+                extra = []
+                if override:
+                    lonlat = override
+                else:
+                    hits = [pr for pr in places if pr.get("adm0_a3") == "RUS" and pr.get("featurecla") in ("Admin-1 capital", "Admin-0 capital", "Admin-1 region capital") and _pt_in_geom(pr["longitude"], pr["latitude"], p["geometry"])]
+                    if not hits:
+                        hits = sorted([pr for pr in places if pr.get("adm0_a3") == "RUS" and _pt_in_geom(pr["longitude"], pr["latitude"], p["geometry"])], key=lambda x: -x.get("pop_max", 0))
+                    lonlat = [round(hits[0]["longitude"], 4), round(hits[0]["latitude"], 4)] if hits else p["centroid"]
+            else:
+                entry = cap_dict[code]
+                cap_th, cap_en, lonlat, extra = entry
+            cities.append({
+                "id": f"cap-{code}",
+                "countryCode": country_code,
+                "parentCode": code,
+                "regionCode": p["regionCode"],
+                "name": {"th": cap_th, "en": cap_en},
+                "lonLat": [round(float(lonlat[0]), 4), round(float(lonlat[1]), 4)],
+                "isCapital": True,
+                "aliases": build_aliases(cap_th, cap_en, [], []) + extra + [
+                    f"{cap_en.lower()}, {p['name']['en'].lower()}",
+                    f"{cap_th}, {p['name']['th']}",
+                ],
+            })
+        cities.sort(key=lambda c: c["parentCode"])
+        return cities
+
+    targets = [
+        ("th-provinces.json", "TH", None),
+        ("laos.json", "LA", LA_CAPITALS),
+        ("myanmar.json", "MM", MM_CAPITALS),
+        ("china.json", "CN", CN_CAPITALS),
+        ("brazil.json", "BR", BR_CAPITALS),
+        ("japan.json", "JP", JP_CAPITALS),
+        ("uk.json", "GB", GB_CAPITALS),
+        ("france.json", "FR", FR_CAPITALS),
+        ("spain.json", "ES", ES_CAPITALS),
+        ("canada.json", "CA", CA_CAPITALS),
+        ("australia.json", "AU", AU_CAPITALS),
+        ("russia.json", "RU", RU_CAPITALS),
+    ]
+    for fn, cc, cdict in targets:
+        path = os.path.join(DATA_DIR, fn)
+        with open(path, encoding="utf-8") as f:
+            data = json.load(f)
+        data["cities"] = build_city_list(cc, data["provinces"], cdict)
+        with open(path, "w", encoding="utf-8") as f:
+            json.dump(data, f, ensure_ascii=False, separators=(",", ":"))
+        print(f"Enriched {fn}: {len(data['cities'])} capitals")
+
+
+def build_patch10():
+    build_argentina()
+    build_malaysia()
+    build_cambodia()
+    build_indonesia()
+    build_italy()
+    build_mexico()
+    build_taiwan()
+    build_vietnam()
+    build_philippines()
+    build_germany()
+    build_india()
+    enrich_existing_capitals()
+    build_world()
 
 
 def main():
@@ -1595,7 +2002,7 @@ def main():
     build_canada()
     build_australia()
     build_russia()
-    build_world()
+    build_patch10()
 
 
 if __name__ == "__main__":

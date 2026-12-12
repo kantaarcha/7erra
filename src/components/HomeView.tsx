@@ -1,510 +1,398 @@
-import React from 'react';
+import React, { useEffect, useState } from 'react';
 import {
   ArrowRight,
-  BarChart3,
-  ChevronDown,
   Compass,
   Globe,
   History,
-  Landmark,
   Layers,
+  Map as MapIcon,
   MapPin,
-  Navigation,
-  Settings,
+  Moon,
   Sparkles,
+  Sun,
   User,
 } from 'lucide-react';
 import { useTerraStore } from '../store/useTerraStore';
 import { translations } from '../i18n/translations';
+import { COUNTRY_CATALOG, COUNTRY_ZONES, type CountryZoneId } from '../data/countryCatalog';
+import type { CountryCode, LaosDataset, ThailandProvincesDataset } from '../types/geo';
 import logoImg from '../assets/logo.png';
+
+type HomeZoneTab = 'all' | CountryZoneId | 'deep';
 
 export const HomeView: React.FC = () => {
   const {
     showHome,
     uiLang,
+    theme,
     username,
-    thailandData,
-    laosData,
+    countryCache,
+    ensureCountryLoaded,
     setUsername,
+    setCountry,
     enterWorldOverview,
-    enterThailandOverview,
+    enterWorldCapitals,
     enterAllDistricts,
-    enterLaosOverview,
-    enterMyanmarOverview,
-    enterChinaOverview,
-    enterBrazilOverview,
-    enterUsaOverview,
-    enterUsaCapitals,
-    enterJapanOverview,
-    enterUkOverview,
-    enterFranceOverview,
-    enterSpainOverview,
-    enterRussiaOverview,
-    enterCanadaOverview,
-    enterAustraliaOverview,
     enterProvince,
-    setSettingsOpen,
-    setProgressOpen,
-    openChangelog,
+    enterLaosOverview,
     setUiLang,
+    toggleTheme,
+    setAboutOpen,
+    setAboutTab,
   } = useTerraStore();
+
+  const [activeTab, setActiveTab] = useState<HomeZoneTab>('asean');
+  const [pickedCountry, setPickedCountry] = useState<'TH' | 'LA'>('TH');
+  const [pickedProv, setPickedProv] = useState<string>('');
+
+  // Load TH & LA metadata on demand only when opening the deep-drill tab
+  useEffect(() => {
+    if (showHome && activeTab === 'deep') {
+      void ensureCountryLoaded('TH');
+      void ensureCountryLoaded('LA');
+    }
+  }, [showHome, activeTab, ensureCountryLoaded]);
 
   if (!showHome) return null;
 
   const t = translations[uiLang];
-  const displayUser = username.trim() || 'คุณภูมิศาสตร์';
+  const displayName = username.trim() || 'คุณภูมิศาสตร์';
+
+  const thData = countryCache.TH as ThailandProvincesDataset | undefined;
+  const laData = countryCache.LA as LaosDataset | undefined;
+
+  const provOptions =
+    pickedCountry === 'TH'
+      ? (thData?.provinces ?? []).map((p) => ({
+          code: p.code,
+          name: `${p.name.th} — ${p.name.en}`,
+        }))
+      : (laData?.provinces ?? []).map((p) => ({
+          code: p.code,
+          name: `${p.name.th} — ${p.name.en}`,
+        }));
+
+  const handleOpenDeepPick = () => {
+    if (!pickedProv) {
+      if (pickedCountry === 'TH') enterAllDistricts('all');
+      else enterLaosOverview('all');
+      return;
+    }
+    if (pickedCountry === 'TH') {
+      enterProvince(pickedProv);
+    } else {
+      enterLaosOverview('all');
+      setTimeout(() => {
+        useTerraStore.getState().setSelectedId(pickedProv);
+      }, 80);
+    }
+  };
+
+  const zoneCountries =
+    activeTab === 'all'
+      ? COUNTRY_CATALOG
+      : activeTab === 'deep'
+        ? []
+        : COUNTRY_CATALOG.filter((c) => c.zone === activeTab);
 
   return (
     <div className="home-overlay">
-      {/* Animated Cartographic Motion Flow Layer */}
-      <div className="home-motion-layer" aria-hidden="true">
-        <div className="flow-orb orb-1" />
-        <div className="flow-orb orb-2" />
-        <div className="flow-orb orb-3" />
-        <div className="float-icon fi-1">
-          <Compass size={34} />
-        </div>
-        <div className="float-icon fi-2">
-          <MapPin size={28} />
-        </div>
-        <div className="float-icon fi-3">
-          <Globe size={38} />
-        </div>
-        <div className="float-icon fi-4">
-          <Navigation size={26} />
-        </div>
-        <div className="float-icon fi-5">
-          <Layers size={30} />
-        </div>
-        <div className="float-icon fi-6">
-          <Sparkles size={24} />
-        </div>
-      </div>
-
       <div className="home-card">
+        {/* Top Row: Brand & Compact Utilities */}
         <div className="home-top-row">
           <div className="home-brand">
-            <img src={logoImg} alt="7erra Logo" className="home-logo" />
+            <img src={logoImg} alt="7erra logo" className="home-logo" />
             <div>
               <div className="brand-title-row">
                 <h1 className="home-title">{t.brandName}</h1>
-                <button
-                  type="button"
-                  className="patch-tag clickable"
-                  onClick={openChangelog}
-                >
-                  {t.patchLabel}
-                </button>
+                <span className="patch-tag">{t.patchLabel}</span>
               </div>
               <p className="home-tagline">{t.brandTagline}</p>
             </div>
           </div>
 
           <div className="home-top-actions">
-            <div className="lang-switch">
+            <button
+              type="button"
+              className="changelog-link-btn"
+              onClick={() => {
+                setAboutTab('changelog');
+                setAboutOpen(true);
+              }}
+            >
+              <History size={14} />
+              <span>{t.changelogBtnLabel}</span>
+            </button>
+            <div className="pill-group-mini">
               <button
                 type="button"
-                className={`lang-btn ${uiLang === 'th' ? 'active' : ''}`}
+                className={`mini-pill ${uiLang === 'th' ? 'active' : ''}`}
                 onClick={() => setUiLang('th')}
               >
                 ไทย
               </button>
               <button
                 type="button"
-                className={`lang-btn ${uiLang === 'en' ? 'active' : ''}`}
+                className={`mini-pill ${uiLang === 'en' ? 'active' : ''}`}
                 onClick={() => setUiLang('en')}
               >
                 EN
               </button>
             </div>
-
             <button
               type="button"
               className="icon-btn"
-              onClick={openChangelog}
-              title={t.changelogBtnLabel}
-              aria-label={t.changelogBtnLabel}
+              onClick={toggleTheme}
+              aria-label={t.settingThemeLabel}
             >
-              <History size={16} />
-            </button>
-
-            <button
-              type="button"
-              className="icon-btn"
-              onClick={() => setProgressOpen(true)}
-              title={t.progressTitle}
-              aria-label={t.progressTitle}
-            >
-              <BarChart3 size={16} />
-            </button>
-
-            <button
-              type="button"
-              className="icon-btn"
-              onClick={() => setSettingsOpen(true)}
-              title={t.settingsTitle}
-              aria-label={t.settingsTitle}
-            >
-              <Settings size={16} />
+              {theme === 'dark' ? <Sun size={15} /> : <Moon size={15} />}
             </button>
           </div>
         </div>
 
-        <p className="home-subtitle">{t.homeSubtitle}</p>
-
-        {/* Username Profile Bar */}
-        <div className="username-box">
-          <div className="username-greeting">
-            <User size={16} className="accent-teal-icon" />
-            <span>
-              {t.welcomePrefix} <strong>{displayUser}</strong>
-            </span>
+        {/* Welcome & Inline Username */}
+        <div className="home-welcome-strip">
+          <div className="welcome-greeting">
+            <Sparkles size={15} className="accent-forge-icon" />
+            <span>{t.welcomePrefix}</span>
+            <strong>{displayName}</strong>
           </div>
-          <div className="username-input-wrap">
-            <label htmlFor="home-username-input" className="sr-only">
-              {t.usernameLabel}
-            </label>
+          <div className="username-inline">
+            <User size={13} />
             <input
-              id="home-username-input"
               type="text"
               value={username}
               maxLength={24}
               onChange={(e) => setUsername(e.target.value)}
               placeholder={t.usernamePlaceholder}
-              className="username-input"
+              aria-label={t.usernameLabel}
             />
           </div>
         </div>
 
-        {/* Country Launch Grid */}
-        <div className="home-grid-2col">
+        <p className="home-subtitle">{t.homeSubtitle}</p>
+
+        {/* Hero Launchers: 3D Globe, Flat World Map, World Capitals */}
+        <div className="home-hero-grid">
           <button
             type="button"
-            className="launch-card full-span world-hero-card"
-            onClick={enterWorldOverview}
+            className="home-hero-card tone-teal"
+            onClick={() => enterWorldOverview('globe', 'provinces')}
           >
-            <div className="launch-icon teal">
-              <Globe size={19} />
+            <div className="hero-card-icon">
+              <Globe size={20} />
             </div>
-            <div className="launch-body">
-              <h3>{t.launchWorldTitle}</h3>
-              <p>{t.launchWorldDesc}</p>
+            <div className="hero-card-text">
+              <strong>{t.launchGlobeTitle}</strong>
+              <span>{t.launchGlobeDesc}</span>
             </div>
-            <ArrowRight size={15} className="launch-arrow" />
+            <ArrowRight size={16} className="hero-arrow" />
           </button>
 
           <button
             type="button"
-            className="launch-card"
-            onClick={() => enterThailandOverview('all')}
+            className="home-hero-card tone-emerald"
+            onClick={() => enterWorldOverview('flat', 'provinces')}
           >
-            <div className="launch-icon teal">
-              <Globe size={18} />
+            <div className="hero-card-icon">
+              <MapIcon size={20} />
             </div>
-            <div className="launch-body">
-              <h3>{t.launchThailandTitle}</h3>
-              <p>{t.launchThailandDesc}</p>
+            <div className="hero-card-text">
+              <strong>{t.launchFlatWorldTitle}</strong>
+              <span>{t.launchFlatWorldDesc}</span>
             </div>
-            <ArrowRight size={15} className="launch-arrow" />
+            <ArrowRight size={16} className="hero-arrow" />
           </button>
 
           <button
             type="button"
-            className="launch-card"
-            onClick={() => enterAllDistricts('all')}
+            className="home-hero-card tone-forge"
+            onClick={() => enterWorldCapitals('all')}
           >
-            <div className="launch-icon forge">
-              <Compass size={18} />
+            <div className="hero-card-icon">
+              <MapPin size={20} />
             </div>
-            <div className="launch-body">
-              <h3>{t.launchAllDistrictsTitle}</h3>
-              <p>{t.launchAllDistrictsDesc}</p>
+            <div className="hero-card-text">
+              <strong>{t.launchWorldCapitalsTitle}</strong>
+              <span>{t.launchWorldCapitalsDesc}</span>
             </div>
-            <ArrowRight size={15} className="launch-arrow" />
+            <ArrowRight size={16} className="hero-arrow" />
           </button>
+        </div>
 
+        {/* Zone Navigation Tabs */}
+        <div className="home-zone-tabs" role="tablist">
+          {COUNTRY_ZONES.map((z) => (
+            <button
+              key={z.id}
+              type="button"
+              role="tab"
+              aria-selected={activeTab === z.id}
+              className={`home-zone-tab ${activeTab === z.id ? 'active' : ''}`}
+              onClick={() => setActiveTab(z.id)}
+            >
+              {z.id === 'asean'
+                ? t.zoneAsean
+                : z.id === 'asia'
+                  ? t.zoneAsia
+                  : z.id === 'europe'
+                    ? t.zoneEurope
+                    : z.id === 'americas'
+                      ? t.zoneAmericas
+                      : t.zoneOceania}
+            </button>
+          ))}
           <button
             type="button"
-            className="launch-card"
-            onClick={() => enterLaosOverview('all')}
+            role="tab"
+            aria-selected={activeTab === 'all'}
+            className={`home-zone-tab ${activeTab === 'all' ? 'active' : ''}`}
+            onClick={() => setActiveTab('all')}
           >
-            <div className="launch-icon cyan">
-              <Globe size={18} />
-            </div>
-            <div className="launch-body">
-              <h3>{t.launchLaosTitle}</h3>
-              <p>{t.launchLaosDesc}</p>
-            </div>
-            <ArrowRight size={15} className="launch-arrow" />
+            {t.zoneAll}
           </button>
-
           <button
             type="button"
-            className="launch-card"
-            onClick={() => enterMyanmarOverview('all')}
+            role="tab"
+            aria-selected={activeTab === 'deep'}
+            className={`home-zone-tab ${activeTab === 'deep' ? 'active' : ''}`}
+            onClick={() => setActiveTab('deep')}
           >
-            <div className="launch-icon emerald">
-              <Globe size={18} />
-            </div>
-            <div className="launch-body">
-              <h3>{t.launchMyanmarTitle}</h3>
-              <p>{t.launchMyanmarDesc}</p>
-            </div>
-            <ArrowRight size={15} className="launch-arrow" />
+            {t.zoneDeepThLa}
           </button>
+        </div>
 
-          <button
-            type="button"
-            className="launch-card"
-            onClick={() => enterChinaOverview('all')}
-          >
-            <div className="launch-icon forge">
-              <Globe size={18} />
-            </div>
-            <div className="launch-body">
-              <h3>{t.launchChinaTitle}</h3>
-              <p>{t.launchChinaDesc}</p>
-            </div>
-            <ArrowRight size={15} className="launch-arrow" />
-          </button>
-
-          <button
-            type="button"
-            className="launch-card"
-            onClick={() => enterBrazilOverview('all')}
-          >
-            <div className="launch-icon emerald">
-              <Globe size={18} />
-            </div>
-            <div className="launch-body">
-              <h3>{t.launchBrazilTitle}</h3>
-              <p>{t.launchBrazilDesc}</p>
-            </div>
-            <ArrowRight size={15} className="launch-arrow" />
-          </button>
-
-          <button
-            type="button"
-            className="launch-card"
-            onClick={() => enterUsaOverview('all')}
-          >
-            <div className="launch-icon cyan">
-              <Globe size={18} />
-            </div>
-            <div className="launch-body">
-              <h3>{t.launchUsaTitle}</h3>
-              <p>{t.launchUsaDesc}</p>
-            </div>
-            <ArrowRight size={15} className="launch-arrow" />
-          </button>
-
-          <button
-            type="button"
-            className="launch-card"
-            onClick={() => enterUsaCapitals('all')}
-          >
-            <div className="launch-icon teal">
-              <Landmark size={18} />
-            </div>
-            <div className="launch-body">
-              <h3>{t.launchUsaCapitalsTitle}</h3>
-              <p>{t.launchUsaCapitalsDesc}</p>
-            </div>
-            <ArrowRight size={15} className="launch-arrow" />
-          </button>
-
-          <button
-            type="button"
-            className="launch-card"
-            onClick={() => enterJapanOverview('all')}
-          >
-            <div className="launch-icon forge">
-              <Globe size={18} />
-            </div>
-            <div className="launch-body">
-              <h3>{t.launchJapanTitle}</h3>
-              <p>{t.launchJapanDesc}</p>
-            </div>
-            <ArrowRight size={15} className="launch-arrow" />
-          </button>
-
-          <button
-            type="button"
-            className="launch-card"
-            onClick={() => enterUkOverview('all')}
-          >
-            <div className="launch-icon emerald">
-              <Globe size={18} />
-            </div>
-            <div className="launch-body">
-              <h3>{t.launchUkTitle}</h3>
-              <p>{t.launchUkDesc}</p>
-            </div>
-            <ArrowRight size={15} className="launch-arrow" />
-          </button>
-
-          <button
-            type="button"
-            className="launch-card"
-            onClick={() => enterFranceOverview('all')}
-          >
-            <div className="launch-icon teal">
-              <Globe size={18} />
-            </div>
-            <div className="launch-body">
-              <h3>{t.launchFranceTitle}</h3>
-              <p>{t.launchFranceDesc}</p>
-            </div>
-            <ArrowRight size={15} className="launch-arrow" />
-          </button>
-
-          <button
-            type="button"
-            className="launch-card"
-            onClick={() => enterSpainOverview('all')}
-          >
-            <div className="launch-icon cyan">
-              <Globe size={18} />
-            </div>
-            <div className="launch-body">
-              <h3>{t.launchSpainTitle}</h3>
-              <p>{t.launchSpainDesc}</p>
-            </div>
-            <ArrowRight size={15} className="launch-arrow" />
-          </button>
-
-          <button
-            type="button"
-            className="launch-card"
-            onClick={() => enterCanadaOverview('all')}
-          >
-            <div className="launch-icon emerald">
-              <Globe size={18} />
-            </div>
-            <div className="launch-body">
-              <h3>{t.launchCanadaTitle}</h3>
-              <p>{t.launchCanadaDesc}</p>
-            </div>
-            <ArrowRight size={15} className="launch-arrow" />
-          </button>
-
-          <button
-            type="button"
-            className="launch-card"
-            onClick={() => enterAustraliaOverview('all')}
-          >
-            <div className="launch-icon forge">
-              <Globe size={18} />
-            </div>
-            <div className="launch-body">
-              <h3>{t.launchAustraliaTitle}</h3>
-              <p>{t.launchAustraliaDesc}</p>
-            </div>
-            <ArrowRight size={15} className="launch-arrow" />
-          </button>
-
-          <button
-            type="button"
-            className="launch-card full-span"
-            onClick={() => enterRussiaOverview('all')}
-          >
-            <div className="launch-icon teal">
-              <Globe size={18} />
-            </div>
-            <div className="launch-body">
-              <h3>{t.launchRussiaTitle}</h3>
-              <p>{t.launchRussiaDesc}</p>
-            </div>
-            <ArrowRight size={15} className="launch-arrow" />
-          </button>
-
-          <div className="launch-card province-picker-card full-span">
-            <div className="launch-icon emerald">
-              <MapPin size={18} />
-            </div>
-            <div className="launch-body">
-              <h3>{t.launchProvinceTitle}</h3>
-              <p>{t.launchProvinceDesc}</p>
-              <div className="quick-prov-row">
-                <button
-                  type="button"
-                  className="quick-prov-btn"
-                  onClick={() => void enterProvince('10')}
-                >
-                  {uiLang === 'th' ? 'กรุงเทพฯ (50 เขต)' : 'Bangkok (50)'}
-                </button>
-                <button
-                  type="button"
-                  className="quick-prov-btn"
-                  onClick={() => void enterProvince('11')}
-                >
-                  {uiLang === 'th' ? 'สมุทรปราการ (6 อำเภอ)' : 'Samut Prakan (6)'}
-                </button>
-                <button
-                  type="button"
-                  className="quick-prov-btn"
-                  onClick={() => void enterProvince('LA-VT')}
-                >
-                  {uiLang === 'th' ? 'นครหลวงเวียงจันทน์ (9 เมือง)' : 'Vientiane Pref. (9)'}
-                </button>
+        {/* Active Zone Content */}
+        {activeTab === 'deep' ? (
+          <div className="home-deep-grid">
+            <button
+              type="button"
+              className="launch-card tone-amber"
+              onClick={() => enterAllDistricts('all')}
+            >
+              <div className="launch-icon">
+                <Layers size={18} />
               </div>
-              <div className="select-wrap home-select-wrap">
+              <div className="launch-text">
+                <strong>{t.launchAllDistrictsTitle}</strong>
+                <span>{t.launchAllDistrictsDesc}</span>
+              </div>
+              <ArrowRight size={15} className="launch-arrow" />
+            </button>
+
+            <div className="launch-card launch-picker tone-cyan">
+              <div className="launch-picker-head">
+                <div className="launch-icon">
+                  <Compass size={18} />
+                </div>
+                <div className="launch-text">
+                  <strong>{t.launchProvinceTitle}</strong>
+                  <span>{t.launchProvinceDesc}</span>
+                </div>
+              </div>
+              <div className="launch-picker-controls">
+                <div className="pill-group-mini">
+                  <button
+                    type="button"
+                    className={`mini-pill ${pickedCountry === 'TH' ? 'active' : ''}`}
+                    onClick={() => {
+                      setPickedCountry('TH');
+                      setPickedProv('');
+                    }}
+                  >
+                    {uiLang === 'th' ? 'ไทย (77)' : 'Thailand'}
+                  </button>
+                  <button
+                    type="button"
+                    className={`mini-pill ${pickedCountry === 'LA' ? 'active' : ''}`}
+                    onClick={() => {
+                      setPickedCountry('LA');
+                      setPickedProv('');
+                    }}
+                  >
+                    {uiLang === 'th' ? 'ลาว (18)' : 'Laos'}
+                  </button>
+                </div>
+
                 <select
-                  className="clean-select home-prov-select"
-                  defaultValue=""
-                  onChange={(e) => {
-                    if (e.target.value) {
-                      void enterProvince(e.target.value);
-                    }
-                  }}
-                  aria-label="Choose any province or division"
+                  className="home-select"
+                  value={pickedProv}
+                  onChange={(e) => setPickedProv(e.target.value)}
                 >
-                  <option value="" disabled>
-                    {uiLang === 'th'
-                      ? 'เลือกจาก 77 ไทย / 18 ลาว...'
-                      : 'Pick from 77 TH / 18 LA...'}
+                  <option value="">
+                    {pickedCountry === 'TH'
+                      ? uiLang === 'th'
+                        ? '-- เลือกจังหวัดในไทย (หรือกดเริ่ม) --'
+                        : '-- Pick Thai Province --'
+                      : uiLang === 'th'
+                        ? '-- เลือกแขวงในลาว (หรือกดเริ่ม) --'
+                        : '-- Pick Laos Province --'}
                   </option>
-                  <optgroup label={t.thAdminSummary}>
-                    {thailandData.provinces.map((p) => (
-                      <option key={p.code} value={p.code}>
-                        {uiLang === 'th'
-                          ? `${p.name.th} (${p.districtCount})`
-                          : `${p.name.en} (${p.districtCount})`}
-                      </option>
-                    ))}
-                  </optgroup>
-                  <optgroup label={t.laAdminSummary}>
-                    {laosData.provinces.map((p) => (
-                      <option key={p.code} value={p.code}>
-                        {uiLang === 'th'
-                          ? `${p.name.th} (${p.districtCount})`
-                          : `${p.name.en} (${p.districtCount})`}
-                      </option>
-                    ))}
-                  </optgroup>
+                  {provOptions.map((o) => (
+                    <option key={o.code} value={o.code}>
+                      {o.name}
+                    </option>
+                  ))}
                 </select>
-                <ChevronDown size={15} className="select-chevron" />
+
+                <button
+                  type="button"
+                  className="btn-forge-primary"
+                  onClick={handleOpenDeepPick}
+                >
+                  <ArrowRight size={15} />
+                </button>
               </div>
             </div>
           </div>
-        </div>
+        ) : (
+          <div className="home-country-grid">
+            {zoneCountries.map((entry) => (
+              <div key={entry.code} className={`country-zone-card tone-${entry.tone}`}>
+                <button
+                  type="button"
+                  className="country-zone-main"
+                  onClick={() => setCountry(entry.code as CountryCode, 'all', 'provinces')}
+                >
+                  <div className="country-card-top">
+                    <span className="country-code-pill">{entry.code}</span>
+                    <span className="country-unit-pill">{entry.adminScope[uiLang]}</span>
+                  </div>
+                  <strong className="country-card-title">{entry.name[uiLang]}</strong>
+                  <span className="country-card-sub">{entry.cardDesc[uiLang]}</span>
+                </button>
+                <div className="country-zone-actions">
+                  <button
+                    type="button"
+                    className="country-mini-action"
+                    onClick={() =>
+                      setCountry(entry.code as CountryCode, 'all', 'provinces')
+                    }
+                  >
+                    {uiLang === 'th' ? 'พื้นที่' : 'Map'}
+                  </button>
+                  <button
+                    type="button"
+                    className="country-mini-action capital"
+                    onClick={() =>
+                      setCountry(entry.code as CountryCode, 'all', 'capitals')
+                    }
+                  >
+                    <MapPin size={11} />
+                    <span>{uiLang === 'th' ? 'เมืองหลวง' : 'Capitals'}</span>
+                  </button>
+                </div>
+              </div>
+            ))}
+          </div>
+        )}
 
-        <div className="home-footer">
-          <span className="home-stat-line">
-            {t.countryThailand} · {t.countryLaos} · {t.countryMyanmar} ·{' '}
-            {t.countryChina} · {t.countryBrazil} · {t.countryUsa} ·{' '}
-            {t.countryJapan} · {t.countryUk} · {t.countryFrance} ·{' '}
-            {t.countrySpain} · {t.countryRussia} · {t.countryCanada} ·{' '}
-            {t.countryAustralia} (+164 {t.comingSoonBadge})
+        <div className="home-footer-note">
+          <span>
+            {uiLang === 'th'
+              ? 'กดที่โลโก้ 7erra มุมซ้ายบนได้ทุกเมื่อเพื่อกลับมาหน้าหลัก · พร้อมฝึก 24 ประเทศ + 153 ประเทศเร็ว ๆ นี้'
+              : 'Click the top-left 7erra logo anytime to return Home · 24 playable nations + 153 Coming Soon'}
           </span>
-          <button
-            type="button"
-            className="changelog-link-btn"
-            onClick={openChangelog}
-          >
-            <History size={13} />
-            <span>{t.changelogBtnLabel}</span>
-          </button>
         </div>
       </div>
     </div>

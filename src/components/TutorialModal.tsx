@@ -52,27 +52,27 @@ export const TutorialModal: React.FC = () => {
               <div className="tutorial-item-head">
                 <MousePointerClick size={16} className="accent-teal-icon" />
                 <strong>
-                  {isTh ? 'การควบคุมบนคอมพิวเตอร์ (Mouse)' : 'Desktop Mouse Controls'}
+                  {isTh ? 'ลูกโลก 3D vs แผนที่แบน (Mouse)' : '3D Globe vs Flat Map Controls'}
                 </strong>
               </div>
               <ul className="modal-list">
                 <li>
-                  <strong>{isTh ? 'ลากคลิกซ้าย:' : 'Left-drag:'}</strong>{' '}
-                  {isTh ? 'เลื่อนแผนที่ (Pan)' : 'Pan across the 3D map'}
-                </li>
-                <li>
-                  <strong>{isTh ? 'ลากคลิกขวา:' : 'Right-drag:'}</strong>{' '}
-                  {isTh ? 'หมุนมุมกล้อง 3 มิติ (Rotate)' : 'Orbit & rotate camera angle'}
-                </li>
-                <li>
-                  <strong>{isTh ? 'สโครลเมาส์:' : 'Scroll wheel:'}</strong>{' '}
-                  {isTh ? 'ซูมเข้า / ซูมออก' : 'Zoom in and out'}
-                </li>
-                <li>
-                  <strong>{isTh ? 'คลิกที่พื้นที่:' : 'Click territory:'}</strong>{' '}
+                  <strong>{isTh ? 'บนลูกโลก 3D:' : 'In 3D Globe view:'}</strong>{' '}
                   {isTh
-                    ? 'ดูข้อมูล คำขวัญ หรือส่งคำตอบ (เปิดหมุดเฉพาะตอนเล่นเมืองหลวงสหรัฐฯ)'
-                    : 'Inspect details, mottos, or submit answers (pins appear only in US Capitals mode)'}
+                    ? 'ลากคลิกซ้ายเพื่อหมุนลูกโลกอิสระ (Spin) และสโครลเมาส์เพื่อซูม'
+                    : 'Left-drag to freely spin the Earth globe and scroll to zoom'}
+                </li>
+                <li>
+                  <strong>{isTh ? 'บนแผนที่แบน:' : 'In Flat Map / Country view:'}</strong>{' '}
+                  {isTh
+                    ? 'ลากคลิกซ้าย = เลื่อน (Pan) · ลากคลิกขวา = หมุนมุมเอียง 3 มิติ'
+                    : 'Left-drag = Pan · Right-drag = Orbit 3D tilt angle'}
+                </li>
+                <li>
+                  <strong>{isTh ? 'เส้นขอบอัจฉริยะ (LOD):' : 'Border LOD:'}</strong>{' '}
+                  {isTh
+                    ? 'ซูมออกจะลดรายละเอียดเส้นขอบลงอัตโนมัติเพื่อให้ลื่นไหลไม่แล็ค'
+                    : 'Borders simplify automatically when zoomed out to prevent lag'}
                 </li>
               </ul>
             </div>
@@ -87,11 +87,11 @@ export const TutorialModal: React.FC = () => {
               <ul className="modal-list">
                 <li>
                   <strong>{isTh ? 'ลาก 1 นิ้ว:' : '1-finger drag:'}</strong>{' '}
-                  {isTh ? 'เลื่อนแผนที่ไปรอบ ๆ' : 'Pan across the map smoothly'}
+                  {isTh ? 'หมุนลูกโลก 3D หรือเลื่อนแผนที่ประเทศ' : 'Spin 3D Globe or pan flat maps'}
                 </li>
                 <li>
-                  <strong>{isTh ? 'จีบ / หมุน 2 นิ้ว:' : '2-finger pinch & twist:'}</strong>{' '}
-                  {isTh ? 'ซูมเข้า / ออก และหมุนมุมกล้อง' : 'Zoom and rotate camera simultaneously'}
+                  <strong>{isTh ? 'จีบ 2 นิ้ว:' : '2-finger pinch:'}</strong>{' '}
+                  {isTh ? 'ซูมเข้า / ซูมออกอย่างนุ่มนวล' : 'Smoothly zoom in and out'}
                 </li>
                 <li>
                   <strong>{isTh ? 'แตะพื้นที่:' : 'Tap territory:'}</strong>{' '}
@@ -105,26 +105,27 @@ export const TutorialModal: React.FC = () => {
             <div className="tutorial-item">
               <div className="tutorial-item-head">
                 <Keyboard size={16} className="accent-emerald-icon" />
-                <strong>{isTh ? '3 โหมดฝึกท่องจำ' : '3 Study & Quiz Modes'}</strong>
+                <strong>{isTh ? '3 โหมดฝึก & โหมดเมืองหลวง' : 'Quiz Modes & Capitals Everywhere'}</strong>
               </div>
               <ul className="modal-list">
                 <li>
                   <strong>{t.modeExplore}:</strong>{' '}
                   {isTh
-                    ? 'กดดูข้อมูลพื้นที่และคำขวัญบนแผนที่โล่งสะอาดตา (ไม่นับติ๊กถูก)'
-                    : 'Browse clean 3D boundaries and mottos without checkmarks'}
+                    ? 'สำรวจพื้นที่ คำขวัญ และเมืองหลวงโดยไม่นับติ๊กถูก'
+                    : 'Browse regions, mottos, and capitals without adding checkmarks'}
                 </li>
                 <li>
-                  <strong>{t.modeLocate}:</strong>{' '}
+                  <strong>{t.modeLocate} / {t.modeRecall}:</strong>{' '}
                   {isTh
-                    ? 'อ่านชื่อเป้าหมายแล้วคลิกลงบนแผนที่ 3 มิติให้ถูกต้อง'
-                    : 'Find and tap the prompted territory directly on the 3D map'}
+                    ? 'ใช้ได้ทั้งบนแผนที่โลก 177 ประเทศ และในทุกประเทศ (รองรับทั้งไทย / อังกฤษ)'
+                    : 'Active across all 177 World Nations and inside all 24 countries (TH & EN)'}
                 </li>
                 <li>
-                  <strong>{t.modeRecall}:</strong>{' '}
+                  <MapPin size={12} style={{ display: 'inline', verticalAlign: 'middle' }} />{' '}
+                  <strong>{isTh ? 'โหมดเมืองหลวง:' : 'Capitals mode:'}</strong>{' '}
                   {isTh
-                    ? 'พิมพ์ชื่อจังหวัด รัฐ หรือเมืองหลวง (เช่น sacramento, california) รองรับไทย / อังกฤษ'
-                    : 'Type names from memory (e.g. sacramento, california — supports TH & EN)'}
+                    ? 'สลับแท็บด้านบนเป็น "เมืองหลวงโลก (177)" หรือ "เมืองหลวง" ในแต่ละประเทศเพื่อฝึกทายและพิมพ์'
+                    : 'Switch the TopBar pill to "World Capitals (177)" or any country’s Capitals scope'}
                 </li>
               </ul>
             </div>
@@ -133,23 +134,22 @@ export const TutorialModal: React.FC = () => {
               <div className="tutorial-item-head">
                 <Globe size={16} className="accent-teal-icon" />
                 <strong>
-                  {isTh ? 'แผนที่โลก · 13 ประเทศพร้อมฝึก · เร็ว ๆ นี้' : 'World Atlas, 13 Nations & Coming Soon'}
+                  {isTh ? 'โซนโลก · 24 ประเทศพร้อมฝึก · 153 เร็ว ๆ นี้' : 'Zones, 24 Playable Nations & Coming Soon'}
                 </strong>
               </div>
               <ul className="modal-list">
                 <li>
                   <Compass size={12} style={{ display: 'inline', verticalAlign: 'middle' }} />{' '}
-                  <strong>{isTh ? 'แผนที่โลก (World):' : 'Global Layout:'}</strong>{' '}
+                  <strong>{isTh ? 'กรองตามโซนทวีป:' : 'Continent Zone Filters:'}</strong>{' '}
                   {isTh
-                    ? 'กดปุ่ม "แผนที่โลก" เพื่อชมทุกประเทศบนพิกัดจริง หรือคลิกประเทศสีเขียวทั้ง 13 ประเทศบนแผนที่เพื่อเข้าฝึกทันที'
-                    : 'Click "World" to browse the full globe, or tap any emerald-green playable nation (13 countries) on the map to study'}
+                    ? 'เลือกโซน เอเชีย ยุโรป อเมริกา แอฟริกา โอเชียเนีย เพื่อโฟกัสฝึกเป็นกลุ่มได้ทันที'
+                    : 'Filter World Locate & Recall by Asia, Europe, Americas, Africa, or Oceania'}
                 </li>
                 <li>
-                  <MapPin size={12} style={{ display: 'inline', verticalAlign: 'middle' }} />{' '}
-                  <strong>{isTh ? 'เร็ว ๆ นี้ & เมืองหลวงสหรัฐฯ:' : 'Coming Soon & US Capitals:'}</strong>{' '}
+                  <strong>{isTh ? '24 ประเทศพร้อมฝึก + 153 เร็ว ๆ นี้:' : '24 Playable + 153 Coming Soon:'}</strong>{' '}
                   {isTh
-                    ? 'ประเทศอื่น ๆ อีก 164 แห่งแสดงเป็น "เร็ว ๆ นี้" เมื่อชี้/คลิก ส่วนโหมดเมืองหลวงสหรัฐฯ มีหมุดคริสตัล 3 มิติ (ตั้งค่าเสียงกดได้ใน Settings)'
-                    : '164 other countries show "Coming Soon" on hover/click; US Capitals mode features 7erra 3D crystal beacons (toggle audio in Settings)'}
+                    ? 'ประเทศสีเขียวคลิกเจาะลึกได้ทันที ส่วนประเทศสีเทาฝึกจำชื่อและเมืองหลวงบนแผนที่โลกได้เลย'
+                    : 'Green countries drill deep inside; gray nations can still be quizzed by name & capital worldwide'}
                 </li>
               </ul>
             </div>

@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useRef } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { Canvas, useFrame, useThree, type ThreeEvent } from '@react-three/fiber';
@@ -6,19 +6,29 @@ import { Html, OrbitControls } from '@react-three/drei';
 import type { OrbitControls as OrbitControlsImpl } from 'three-stdlib';
 import {
   getActiveCityList,
+  getActiveCountryDataset,
   getActiveDistrictList,
   getActiveProvinceList,
   getActiveSubdistrictList,
+  getActiveWorldCountryList,
   useTerraStore,
 } from '../store/useTerraStore';
-import { buildExtrudedGeo, projectLonLat, projectToWorld } from '../utils/geoTo3d';
+import {
+  buildExtrudedGeo,
+  buildLowBorderFromExtruded,
+  getCartoTexture,
+  projectLonLat,
+  projectToWorld,
+} from '../utils/geoTo3d';
 import { translations } from '../i18n/translations';
+import { GlobeLayer } from './GlobeLayer';
 import type {
   CityItem,
   CountryCode,
   GeoPolygonGeometry,
   RegionFilter,
   WorldCountryItem,
+  WorldZoneFilter,
 } from '../types/geo';
 
 interface BlockVisualProps {
@@ -57,10 +67,8 @@ const MapBlock: React.FC<BlockVisualProps> = React.memo(
     onSelect,
     onHover,
   }) => {
-    const groupRef = useRef<THREE.Group>(null);
-    const matRef = useRef<THREE.MeshStandardMaterial>(null);
     const downPos = useRef<[number, number] | null>(null);
-    const currentHeight = useRef(targetHeight * 0.7);
+    const cartoTex = useMemo(() => getCartoTexture(), []);
 
     const { extrudeGeometry, borderGeometry } = useMemo(
       () => buildExtrudedGeo(geometry, country),
@@ -73,23 +81,6 @@ const MapBlock: React.FC<BlockVisualProps> = React.memo(
         borderGeometry.dispose();
       };
     }, [extrudeGeometry, borderGeometry]);
-
-    const colorObj = useMemo(() => new THREE.Color(targetColor), [targetColor]);
-
-    useFrame((_, delta) => {
-      const speed = Math.min(1, delta * 10);
-      currentHeight.current = THREE.MathUtils.lerp(
-        currentHeight.current,
-        targetHeight,
-        speed,
-      );
-      if (groupRef.current) {
-        groupRef.current.scale.set(1, 1, currentHeight.current);
-      }
-      if (matRef.current) {
-        matRef.current.color.lerp(colorObj, speed);
-      }
-    });
 
     const handlePointerDown = (e: ThreeEvent<PointerEvent>) => {
       e.stopPropagation();
@@ -128,34 +119,31 @@ const MapBlock: React.FC<BlockVisualProps> = React.memo(
 
     return (
       <group>
-        <group
-          ref={groupRef}
-          rotation={[-Math.PI / 2, 0, 0]}
-          scale={[1, 1, targetHeight]}
-        >
+        <group rotation={[-Math.PI / 2, 0, 0]} scale={[1, 1, targetHeight]}>
           <mesh
             geometry={extrudeGeometry}
-            castShadow
-            receiveShadow
             onPointerDown={handlePointerDown}
             onClick={handleClick}
             onPointerOver={handlePointerOver}
             onPointerOut={handlePointerOut}
           >
             <meshStandardMaterial
-              ref={matRef}
               color={targetColor}
-              roughness={0.5}
-              metalness={0.08}
+              map={cartoTex ?? undefined}
+              roughness={0.52}
+              metalness={0.07}
               transparent={dimmed}
-              opacity={dimmed ? 0.25 : 1}
+              opacity={dimmed ? 0.28 : 1}
+              polygonOffset
+              polygonOffsetFactor={1}
+              polygonOffsetUnits={1}
             />
           </mesh>
           <lineSegments geometry={borderGeometry}>
             <lineBasicMaterial
               color={borderColor}
               transparent
-              opacity={dimmed ? 0.15 : 0.72}
+              opacity={dimmed ? 0.16 : 0.78}
             />
           </lineSegments>
         </group>
@@ -192,11 +180,14 @@ export interface MergedLayerItem {
 
 interface MergedMapLayerProps {
   items: MergedLayerItem[];
+  country?: CountryCode;
   unitH: number;
+  baseSpan: number;
   regionFilter: RegionFilter;
   regionColors: Record<string, string>;
   dimColor: string;
   borderColor: string;
+  customColorsById?: Record<string, string>;
   onSelect: (id: string) => void;
   onHover: (id: string | null) => void;
 }
@@ -204,84 +195,123 @@ interface MergedMapLayerProps {
 const MergedMapLayer: React.FC<MergedMapLayerProps> = React.memo(
   ({
     items,
+    country = 'TH',
     unitH,
+    baseSpan,
     regionFilter,
     regionColors,
     dimColor,
     borderColor,
+    customColorsById,
     onSelect,
     onHover,
   }) => {
     const downPos = useRef<[number, number] | null>(null);
+    const { camera, invalidate } = useThree();
+    const cartoTex = useMemo(() => getCartoTexture(), []);
+    const [zoomedOut, setZoomedOut] = useState(false);
 
-    const { mergedMeshGeo, mergedBorderGeo, triRanges, vertMeta } = useMemo(() => {
-      const meshParts: THREE.BufferGeometry[] = [];
-      const borderParts: THREE.BufferGeometry[] = [];
-      const ranges: { start: number; end: number; id: string }[] = [];
-      const vMeta: {
-        start: number;
-        end: number;
-        regionCode: string;
-        alt: boolean;
-      }[] = [];
-
-      let triCursor = 0;
-      let vertCursor = 0;
-
-      for (let i = 0; i < items.length; i++) {
-        const item = items[i];
-        const { extrudeGeometry, borderGeometry } = buildExtrudedGeo(item.geometry);
-        const h = unitH * (0.85 + (i % 3) * 0.06);
-        extrudeGeometry.scale(1, 1, h);
-        borderGeometry.scale(1, 1, h);
-
-        const vertCount = extrudeGeometry.getAttribute('position').count;
-        const triCount = vertCount / 3;
-
-        meshParts.push(extrudeGeometry);
-        borderParts.push(borderGeometry);
-        ranges.push({ start: triCursor, end: triCursor + triCount, id: item.id });
-        vMeta.push({
-          start: vertCursor,
-          end: vertCursor + vertCount,
-          regionCode: item.regionCode ?? '2',
-          alt: i % 2 === 0,
-        });
-
-        triCursor += triCount;
-        vertCursor += vertCount;
+    useFrame(() => {
+      const dist = camera.position.length();
+      const isFar = dist > Math.max(baseSpan * 1.12, 85);
+      if (isFar !== zoomedOut) {
+        setZoomedOut(isFar);
+        invalidate();
       }
+    });
 
-      const mergedM =
-        meshParts.length > 0 ? mergeGeometries(meshParts, false) : new THREE.BufferGeometry();
-      const mergedB =
-        borderParts.length > 0 ? mergeGeometries(borderParts, false) : new THREE.BufferGeometry();
+    const { mergedMeshGeo, mergedBorderHigh, mergedBorderLow, triRanges, vertMeta } =
+      useMemo(() => {
+        const meshParts: THREE.BufferGeometry[] = [];
+        const bHighParts: THREE.BufferGeometry[] = [];
+        const bLowParts: THREE.BufferGeometry[] = [];
+        const ranges: { start: number; end: number; id: string }[] = [];
+        const vMeta: {
+          start: number;
+          end: number;
+          id: string;
+          regionCode: string;
+          alt: boolean;
+        }[] = [];
 
-      for (const g of meshParts) g.dispose();
-      for (const g of borderParts) g.dispose();
+        let triCursor = 0;
+        let vertCursor = 0;
 
-      if (mergedM && mergedM.getAttribute('position')) {
-        const totalVerts = mergedM.getAttribute('position').count;
-        mergedM.setAttribute(
-          'color',
-          new THREE.BufferAttribute(new Float32Array(totalVerts * 3), 3),
-        );
-      }
+        for (let i = 0; i < items.length; i++) {
+          const item = items[i];
+          const { extrudeGeometry, borderGeometry } = buildExtrudedGeo(
+            item.geometry,
+            country,
+          );
+          const lowGeo = buildLowBorderFromExtruded(borderGeometry);
+          const h = unitH * (0.88 + (i % 3) * 0.06);
+          extrudeGeometry.scale(1, 1, h);
+          borderGeometry.scale(1, 1, h);
+          lowGeo.scale(1, 1, h);
 
-      return {
-        mergedMeshGeo: mergedM,
-        mergedBorderGeo: mergedB,
-        triRanges: ranges,
-        vertMeta: vMeta,
-      };
-    }, [items, unitH]);
+          const vertCount = extrudeGeometry.getAttribute('position').count;
+          const triCount = vertCount / 3;
+
+          meshParts.push(extrudeGeometry);
+          if (borderGeometry.getAttribute('position')?.count) {
+            bHighParts.push(borderGeometry);
+          } else {
+            borderGeometry.dispose();
+          }
+          if (lowGeo.getAttribute('position')?.count) {
+            bLowParts.push(lowGeo);
+          } else {
+            lowGeo.dispose();
+          }
+
+          ranges.push({ start: triCursor, end: triCursor + triCount, id: item.id });
+          vMeta.push({
+            start: vertCursor,
+            end: vertCursor + vertCount,
+            id: item.id,
+            regionCode: item.regionCode ?? '2',
+            alt: i % 2 === 0,
+          });
+
+          triCursor += triCount;
+          vertCursor += vertCount;
+        }
+
+        const mergedM =
+          meshParts.length > 0 ? mergeGeometries(meshParts, false) : new THREE.BufferGeometry();
+        const mergedBH =
+          bHighParts.length > 0 ? mergeGeometries(bHighParts, false) : new THREE.BufferGeometry();
+        const mergedBL =
+          bLowParts.length > 0 ? mergeGeometries(bLowParts, false) : new THREE.BufferGeometry();
+
+        for (const g of meshParts) g.dispose();
+        for (const g of bHighParts) g.dispose();
+        for (const g of bLowParts) g.dispose();
+
+        if (mergedM && mergedM.getAttribute('position')) {
+          const totalVerts = mergedM.getAttribute('position').count;
+          mergedM.setAttribute(
+            'color',
+            new THREE.BufferAttribute(new Float32Array(totalVerts * 3), 3),
+          );
+        }
+
+        return {
+          mergedMeshGeo: mergedM,
+          mergedBorderHigh: mergedBH,
+          mergedBorderLow: mergedBL,
+          triRanges: ranges,
+          vertMeta: vMeta,
+        };
+      }, [items, country, unitH]);
 
     useEffect(() => {
       return () => {
         mergedMeshGeo?.dispose();
-        mergedBorderGeo?.dispose();
+        mergedBorderHigh?.dispose();
+        mergedBorderLow?.dispose();
       };
-    }, [mergedMeshGeo, mergedBorderGeo]);
+    }, [mergedMeshGeo, mergedBorderHigh, mergedBorderLow]);
 
     useEffect(() => {
       if (!mergedMeshGeo) return;
@@ -299,13 +329,18 @@ const MergedMapLayer: React.FC<MergedMapLayerProps> = React.memo(
       }
 
       for (const vm of vertMeta) {
-        const inFilter = regionFilter === 'all' || vm.regionCode === regionFilter;
-        const base = regionObjMap[vm.regionCode] ?? dimC;
-        if (inFilter) {
-          tmp.copy(base);
-          if (vm.alt) tmp.offsetHSL(0, 0, 0.025);
+        const overrideHex = customColorsById?.[vm.id];
+        if (overrideHex) {
+          tmp.set(overrideHex);
         } else {
-          tmp.copy(dimC);
+          const inFilter = regionFilter === 'all' || vm.regionCode === regionFilter;
+          const base = regionObjMap[vm.regionCode] ?? dimC;
+          if (inFilter) {
+            tmp.copy(base);
+            if (vm.alt) tmp.offsetHSL(0, 0, 0.025);
+          } else {
+            tmp.copy(dimC);
+          }
         }
         for (let v = vm.start; v < vm.end; v++) {
           const baseIdx = v * 3;
@@ -315,7 +350,16 @@ const MergedMapLayer: React.FC<MergedMapLayerProps> = React.memo(
         }
       }
       colorAttr.needsUpdate = true;
-    }, [mergedMeshGeo, vertMeta, regionFilter, regionColors, dimColor]);
+      invalidate();
+    }, [
+      mergedMeshGeo,
+      vertMeta,
+      regionFilter,
+      regionColors,
+      dimColor,
+      customColorsById,
+      invalidate,
+    ]);
 
     const findIdFromFace = (faceIndex: number | null | undefined): string | null => {
       if (faceIndex === undefined || faceIndex === null || faceIndex < 0) return null;
@@ -331,7 +375,12 @@ const MergedMapLayer: React.FC<MergedMapLayerProps> = React.memo(
       return null;
     };
 
-    if (!mergedMeshGeo || !mergedBorderGeo) return null;
+    if (!mergedMeshGeo || !mergedBorderHigh) return null;
+
+    const activeBorder =
+      zoomedOut && mergedBorderLow?.getAttribute('position')?.count
+        ? mergedBorderLow
+        : mergedBorderHigh;
 
     return (
       <group rotation={[-Math.PI / 2, 0, 0]}>
@@ -366,10 +415,22 @@ const MergedMapLayer: React.FC<MergedMapLayerProps> = React.memo(
             onHover(null);
           }}
         >
-          <meshStandardMaterial vertexColors roughness={0.54} metalness={0.08} />
+          <meshStandardMaterial
+            vertexColors
+            map={cartoTex ?? undefined}
+            roughness={0.54}
+            metalness={0.07}
+            polygonOffset
+            polygonOffsetFactor={1}
+            polygonOffsetUnits={1}
+          />
         </mesh>
-        <lineSegments geometry={mergedBorderGeo}>
-          <lineBasicMaterial color={borderColor} transparent opacity={0.45} />
+        <lineSegments geometry={activeBorder}>
+          <lineBasicMaterial
+            color={borderColor}
+            transparent
+            opacity={zoomedOut ? 0.36 : 0.62}
+          />
         </lineSegments>
       </group>
     );
@@ -378,155 +439,28 @@ const MergedMapLayer: React.FC<MergedMapLayerProps> = React.memo(
 
 MergedMapLayer.displayName = 'MergedMapLayer';
 
-interface WorldPlayableBlockProps {
-  item: WorldCountryItem;
-  isWorldMode: boolean;
-  isHovered: boolean;
-  showWorldLabel: boolean;
-  unitH: number;
-  theme: 'dark' | 'light';
-  uiLang: 'th' | 'en';
-  onHover: (code: CountryCode | null) => void;
-  onActivate: (code: Exclude<CountryCode, 'WORLD'>) => void;
-}
-
-const WorldPlayableBlock: React.FC<WorldPlayableBlockProps> = React.memo(
-  ({
-    item,
-    isWorldMode,
-    isHovered,
-    showWorldLabel,
-    unitH,
-    theme,
-    uiLang,
-    onHover,
-    onActivate,
-  }) => {
-    const downPos = useRef<[number, number] | null>(null);
-    const { extrudeGeometry, borderGeometry } = useMemo(
-      () => buildExtrudedGeo(item.geometry, 'WORLD'),
-      [item.geometry],
-    );
-
-    useEffect(() => {
-      return () => {
-        extrudeGeometry.dispose();
-        borderGeometry.dispose();
-      };
-    }, [extrudeGeometry, borderGeometry]);
-
-    const pCode = item.playableCode;
-    if (!pCode) return null;
-
-    const h = isWorldMode
-      ? unitH * (isHovered ? 0.92 : 0.62)
-      : unitH * (isHovered ? 0.72 : 0.42);
-
-    const fillHex = isWorldMode
-      ? theme === 'dark'
-        ? isHovered
-          ? '#34D399'
-          : '#10B981'
-        : isHovered
-          ? '#059669'
-          : '#34D399'
-      : theme === 'dark'
-        ? isHovered
-          ? '#1F5A4A'
-          : '#14332C'
-        : isHovered
-          ? '#6EE7B7'
-          : '#B7E2D2';
-
-    const labelPos = projectToWorld(
-      item.centroid[0],
-      item.centroid[1],
-      h + unitH * 0.65,
-      'WORLD',
-    );
-
-    return (
-      <group>
-        <group rotation={[-Math.PI / 2, 0, 0]} scale={[1, 1, h]}>
-          <mesh
-            geometry={extrudeGeometry}
-            onPointerDown={(e) => {
-              e.stopPropagation();
-              downPos.current = [e.clientX, e.clientY];
-            }}
-            onClick={(e) => {
-              e.stopPropagation();
-              if (e.button !== 0) return;
-              if (downPos.current) {
-                const dist = Math.hypot(
-                  e.clientX - downPos.current[0],
-                  e.clientY - downPos.current[1],
-                );
-                if (dist > 7) return;
-              }
-              onActivate(pCode);
-            }}
-            onPointerOver={(e) => {
-              e.stopPropagation();
-              document.body.style.cursor = 'pointer';
-              onHover(pCode);
-            }}
-            onPointerOut={(e) => {
-              e.stopPropagation();
-              document.body.style.cursor = 'auto';
-              onHover(null);
-            }}
-          >
-            <meshStandardMaterial
-              color={fillHex}
-              roughness={0.5}
-              metalness={0.08}
-              transparent={!isWorldMode}
-              opacity={isWorldMode ? 1 : isHovered ? 0.86 : 0.62}
-            />
-          </mesh>
-          <lineSegments geometry={borderGeometry}>
-            <lineBasicMaterial
-              color={isHovered ? '#FFF7ED' : theme === 'dark' ? '#64748B' : '#475569'}
-              transparent
-              opacity={isWorldMode ? 0.82 : isHovered ? 0.7 : 0.4}
-            />
-          </lineSegments>
-        </group>
-
-        {(isHovered || (isWorldMode && showWorldLabel)) && (
-          <Html
-            position={labelPos}
-            center
-            zIndexRange={[9, 0]}
-            style={{ pointerEvents: 'none' }}
-          >
-            <div className={`map-3d-label ${theme} ${isHovered ? 'highlighted' : ''}`}>
-              <span className="map-3d-label-main">{item.name[uiLang]}</span>
-              <span className="map-3d-label-sub">
-                {uiLang === 'th' ? 'คลิกเพื่อเข้าฝึก' : 'Click to Study'}
-              </span>
-            </div>
-          </Html>
-        )}
-      </group>
-    );
-  },
-);
-
-WorldPlayableBlock.displayName = 'WorldPlayableBlock';
-
 interface WorldHighlightOverlayProps {
   item: WorldCountryItem;
   unitH: number;
   isWorldMode: boolean;
   theme: 'dark' | 'light';
   uiLang: 'th' | 'en';
-  comingSoonLabel: string;
+  labelSubtext: string;
+  fillColor: string;
+  borderColor: string;
 }
 
 const WorldHighlightOverlay: React.FC<WorldHighlightOverlayProps> = React.memo(
-  ({ item, unitH, isWorldMode, theme, uiLang, comingSoonLabel }) => {
+  ({
+    item,
+    unitH,
+    isWorldMode,
+    theme,
+    uiLang,
+    labelSubtext,
+    fillColor,
+    borderColor,
+  }) => {
     const { extrudeGeometry, borderGeometry } = useMemo(
       () => buildExtrudedGeo(item.geometry, 'WORLD'),
       [item.geometry],
@@ -539,11 +473,11 @@ const WorldHighlightOverlay: React.FC<WorldHighlightOverlayProps> = React.memo(
       };
     }, [extrudeGeometry, borderGeometry]);
 
-    const h = unitH * (isWorldMode ? 0.56 : 0.4);
+    const h = unitH * (isWorldMode ? 0.72 : 0.48);
     const labelPos = projectToWorld(
       item.centroid[0],
       item.centroid[1],
-      h + unitH * 0.75,
+      h + unitH * 0.72,
       'WORLD',
     );
 
@@ -552,14 +486,15 @@ const WorldHighlightOverlay: React.FC<WorldHighlightOverlayProps> = React.memo(
         <group rotation={[-Math.PI / 2, 0, 0]} scale={[1, 1, h]}>
           <mesh geometry={extrudeGeometry}>
             <meshStandardMaterial
-              color={theme === 'dark' ? '#3B4D63' : '#94A3B8'}
-              emissive="#F59E0B"
-              emissiveIntensity={0.18}
-              roughness={0.55}
+              color={fillColor}
+              roughness={0.48}
+              polygonOffset
+              polygonOffsetFactor={1}
+              polygonOffsetUnits={1}
             />
           </mesh>
           <lineSegments geometry={borderGeometry}>
-            <lineBasicMaterial color="#FBBF24" transparent opacity={0.9} />
+            <lineBasicMaterial color={borderColor} transparent opacity={0.92} />
           </lineSegments>
         </group>
         <Html
@@ -572,7 +507,7 @@ const WorldHighlightOverlay: React.FC<WorldHighlightOverlayProps> = React.memo(
             <span className="map-3d-label-main">
               {item.name[uiLang]} ({uiLang === 'th' ? item.name.en : item.name.th})
             </span>
-            <span className="map-3d-label-sub">{comingSoonLabel}</span>
+            <span className="map-3d-label-sub">{labelSubtext}</span>
           </div>
         </Html>
       </group>
@@ -587,16 +522,29 @@ interface WorldAtlasLayerProps {
   activeCountry: CountryCode;
   showHome: boolean;
   showLabels: boolean;
+  showMastery: boolean;
+  mode: 'explore' | 'locate' | 'recall';
+  worldFilter: 'all' | 'playable' | 'soon';
+  worldZoneFilter: WorldZoneFilter;
   unitH: number;
   theme: 'dark' | 'light';
   uiLang: 'th' | 'en';
+  selectedId: string | null;
+  hoveredId: string | null;
   neighborHovered: CountryCode | null;
   hoveredComingSoon: WorldCountryItem | null;
   selectedComingSoon: WorldCountryItem | null;
+  locateCorrectIds: string[];
+  locateWrongFlashId: string | null;
+  hintCode: string | null;
+  recallFoundIds: string[];
+  recallRevealedIds: string[];
+  locateDoneSet: Set<string>;
+  recallDoneSet: Set<string>;
   onHoverPlayable: (code: CountryCode | null) => void;
   onActivatePlayable: (code: Exclude<CountryCode, 'WORLD'>) => void;
-  onHoverComingSoon: (item: WorldCountryItem | null) => void;
-  onSelectComingSoon: (item: WorldCountryItem | null) => void;
+  onHoverWorldCountry: (item: WorldCountryItem | null) => void;
+  onSelectWorldCountry: (item: WorldCountryItem) => void;
 }
 
 const WorldAtlasLayer: React.FC<WorldAtlasLayerProps> = React.memo(
@@ -605,62 +553,264 @@ const WorldAtlasLayer: React.FC<WorldAtlasLayerProps> = React.memo(
     activeCountry,
     showHome,
     showLabels,
+    showMastery,
+    mode,
+    worldFilter,
+    worldZoneFilter,
     unitH,
     theme,
     uiLang,
+    selectedId,
+    hoveredId,
     neighborHovered,
     hoveredComingSoon,
     selectedComingSoon,
+    locateCorrectIds,
+    locateWrongFlashId,
+    hintCode,
+    recallFoundIds,
+    recallRevealedIds,
+    locateDoneSet,
+    recallDoneSet,
     onHoverPlayable,
     onActivatePlayable,
-    onHoverComingSoon,
-    onSelectComingSoon,
+    onHoverWorldCountry,
+    onSelectWorldCountry,
   }) => {
     const downPos = useRef<[number, number] | null>(null);
+    const { camera, invalidate } = useThree();
     const isWorldMode = activeCountry === 'WORLD';
+    const cartoTex = useMemo(() => getCartoTexture(), []);
+    const [zoomedOut, setZoomedOut] = useState(false);
 
-    const playableCountries = useMemo(
+    useFrame(() => {
+      const dist = camera.position.length();
+      const isFar = dist > 1850;
+      if (isFar !== zoomedOut) {
+        setZoomedOut(isFar);
+        invalidate();
+      }
+    });
+
+    const visibleWorldItems = useMemo(
       () =>
         countries.filter(
-          (c) => c.playableCode && (isWorldMode || c.playableCode !== activeCountry),
+          (c) => isWorldMode || c.playableCode !== activeCountry,
         ),
       [countries, isWorldMode, activeCountry],
     );
 
-    const comingSoonCountries = useMemo(
-      () => countries.filter((c) => !c.playableCode),
-      [countries],
-    );
+    const { mergedAtlasMesh, mergedBorderHigh, mergedBorderLow, triMeta } =
+      useMemo(() => {
+        const meshes: THREE.BufferGeometry[] = [];
+        const bHighs: THREE.BufferGeometry[] = [];
+        const bLows: THREE.BufferGeometry[] = [];
+        const meta: {
+          startTri: number;
+          endTri: number;
+          startVert: number;
+          endVert: number;
+          item: WorldCountryItem;
+        }[] = [];
 
-    const { mergedSoonMesh, mergedSoonBorder, triRanges } = useMemo(() => {
-      const meshes: THREE.BufferGeometry[] = [];
-      const borders: THREE.BufferGeometry[] = [];
-      const ranges: { start: number; end: number; item: WorldCountryItem }[] = [];
-      let triCursor = 0;
+        let triCursor = 0;
+        let vertCursor = 0;
 
-      for (const c of comingSoonCountries) {
-        const { extrudeGeometry, borderGeometry } = buildExtrudedGeo(c.geometry, 'WORLD');
-        const vertCount = extrudeGeometry.getAttribute('position').count;
-        const triCount = vertCount / 3;
-        meshes.push(extrudeGeometry);
-        borders.push(borderGeometry);
-        ranges.push({ start: triCursor, end: triCursor + triCount, item: c });
-        triCursor += triCount;
-      }
+        for (const c of visibleWorldItems) {
+          const { extrudeGeometry, borderGeometry } = buildExtrudedGeo(
+            c.geometry,
+            'WORLD',
+          );
+          const lowGeo = buildLowBorderFromExtruded(borderGeometry);
+          const hScale = c.playableCode ? 1.85 : 1.0;
+          extrudeGeometry.scale(1, 1, hScale);
+          borderGeometry.scale(1, 1, hScale);
+          lowGeo.scale(1, 1, hScale);
 
-      const m = meshes.length > 0 ? mergeGeometries(meshes, false) : null;
-      const b = borders.length > 0 ? mergeGeometries(borders, false) : null;
-      for (const g of meshes) g.dispose();
-      for (const g of borders) g.dispose();
-      return { mergedSoonMesh: m, mergedSoonBorder: b, triRanges: ranges };
-    }, [comingSoonCountries]);
+          const vertCount = extrudeGeometry.getAttribute('position').count;
+          const triCount = vertCount / 3;
+          meshes.push(extrudeGeometry);
+          if (borderGeometry.getAttribute('position')?.count) bHighs.push(borderGeometry);
+          else borderGeometry.dispose();
+          if (lowGeo.getAttribute('position')?.count) bLows.push(lowGeo);
+          else lowGeo.dispose();
+
+          meta.push({
+            startTri: triCursor,
+            endTri: triCursor + triCount,
+            startVert: vertCursor,
+            endVert: vertCursor + vertCount,
+            item: c,
+          });
+          triCursor += triCount;
+          vertCursor += vertCount;
+        }
+
+        const m = meshes.length > 0 ? mergeGeometries(meshes, false) : null;
+        const bh = bHighs.length > 0 ? mergeGeometries(bHighs, false) : null;
+        const bl = bLows.length > 0 ? mergeGeometries(bLows, false) : null;
+        for (const g of meshes) g.dispose();
+        for (const g of bHighs) g.dispose();
+        for (const g of bLows) g.dispose();
+
+        if (m && m.getAttribute('position')) {
+          const count = m.getAttribute('position').count;
+          m.setAttribute(
+            'color',
+            new THREE.BufferAttribute(new Float32Array(count * 3), 3),
+          );
+        }
+
+        return {
+          mergedAtlasMesh: m,
+          mergedBorderHigh: bh,
+          mergedBorderLow: bl,
+          triMeta: meta,
+        };
+      }, [visibleWorldItems]);
 
     useEffect(() => {
       return () => {
-        mergedSoonMesh?.dispose();
-        mergedSoonBorder?.dispose();
+        mergedAtlasMesh?.dispose();
+        mergedBorderHigh?.dispose();
+        mergedBorderLow?.dispose();
       };
-    }, [mergedSoonMesh, mergedSoonBorder]);
+    }, [mergedAtlasMesh, mergedBorderHigh, mergedBorderLow]);
+
+    useEffect(() => {
+      if (!mergedAtlasMesh) return;
+      const colorAttr = mergedAtlasMesh.getAttribute('color') as
+        | THREE.BufferAttribute
+        | undefined;
+      if (!colorAttr) return;
+
+      const arr = colorAttr.array as Float32Array;
+      const tmp = new THREE.Color();
+
+      const cPlayable = new THREE.Color(
+        isWorldMode
+          ? theme === 'dark'
+            ? '#10B981'
+            : '#34D399'
+          : theme === 'dark'
+            ? '#15392F'
+            : '#B7E2D2',
+      );
+      const cPlayableHover = new THREE.Color(
+        isWorldMode
+          ? theme === 'dark'
+            ? '#34D399'
+            : '#059669'
+          : theme === 'dark'
+            ? '#1F5A4A'
+            : '#6EE7B7',
+      );
+      const cSoon = new THREE.Color(theme === 'dark' ? '#152232' : '#CBD5E1');
+      const cSoonHover = new THREE.Color(theme === 'dark' ? '#3B4D63' : '#94A3B8');
+      const cDim = new THREE.Color(theme === 'dark' ? '#0E1927' : '#E2E8F0');
+      const cSelected = new THREE.Color(theme === 'dark' ? '#F97316' : '#EA580C');
+      const cCorrect = new THREE.Color(theme === 'dark' ? '#10B981' : '#059669');
+      const cRevealed = new THREE.Color(theme === 'dark' ? '#F59E0B' : '#D97706');
+      const cWrong = new THREE.Color(theme === 'dark' ? '#EF4444' : '#DC2626');
+      const cHint = new THREE.Color(theme === 'dark' ? '#FB923C' : '#F97316');
+      const cTeal = new THREE.Color(theme === 'dark' ? '#14B8A6' : '#0D9488');
+
+      const correctSet = new Set(locateCorrectIds);
+      const foundSet = new Set(recallFoundIds);
+      const revSet = new Set(recallRevealedIds);
+
+      for (const tm of triMeta) {
+        const c = tm.item;
+        const isPlayable = Boolean(c.playableCode);
+        const inZone =
+          !isWorldMode ||
+          worldZoneFilter === 'all' ||
+          c.continent.en === worldZoneFilter;
+        const inPlayFilter =
+          !isWorldMode ||
+          worldFilter === 'all' ||
+          (worldFilter === 'playable' && isPlayable) ||
+          (worldFilter === 'soon' && !isPlayable);
+        const inFilter = inZone && inPlayFilter;
+
+        const isHov =
+          !showHome &&
+          ((isPlayable && neighborHovered === c.playableCode) ||
+            hoveredComingSoon?.code === c.code ||
+            hoveredId === c.code);
+        const isSel =
+          !showHome &&
+          (selectedComingSoon?.code === c.code || selectedId === c.code);
+
+        if (!inFilter && !showHome) {
+          tmp.copy(cDim);
+        } else if (!isWorldMode || showHome || mode === 'explore') {
+          if (showMastery && isWorldMode && mode === 'explore' && !showHome) {
+            if (locateDoneSet.has(c.code) && recallDoneSet.has(c.code)) {
+              tmp.copy(cCorrect);
+            } else if (locateDoneSet.has(c.code) || recallDoneSet.has(c.code)) {
+              tmp.copy(cTeal);
+            } else {
+              tmp.copy(isPlayable ? cPlayable : cSoon);
+            }
+          } else {
+            tmp.copy(isPlayable ? cPlayable : cSoon);
+          }
+          if (isSel) tmp.copy(cSelected);
+          else if (isHov) tmp.copy(isPlayable ? cPlayableHover : cSoonHover);
+        } else {
+          const isSolved =
+            (mode === 'locate' && correctSet.has(c.code)) ||
+            (mode === 'recall' && foundSet.has(c.code));
+          const isRev = mode === 'recall' && revSet.has(c.code);
+          const isHint = mode === 'locate' && hintCode === c.code;
+          const isWrong = locateWrongFlashId === c.code;
+
+          if (isPlayable) {
+            tmp.set(theme === 'dark' ? '#173732' : '#B9E6D3');
+          } else {
+            tmp.copy(cSoon);
+          }
+          if (isSolved) tmp.copy(cCorrect);
+          else if (isRev) tmp.copy(cRevealed);
+          if (isHint) tmp.copy(cHint);
+          if (isHov && !isSolved) tmp.copy(cTeal);
+          if (isWrong) tmp.copy(cWrong);
+        }
+
+        for (let v = tm.startVert; v < tm.endVert; v++) {
+          const baseIdx = v * 3;
+          arr[baseIdx] = tmp.r;
+          arr[baseIdx + 1] = tmp.g;
+          arr[baseIdx + 2] = tmp.b;
+        }
+      }
+      colorAttr.needsUpdate = true;
+      invalidate();
+    }, [
+      mergedAtlasMesh,
+      triMeta,
+      isWorldMode,
+      theme,
+      showHome,
+      showMastery,
+      mode,
+      worldFilter,
+      worldZoneFilter,
+      selectedId,
+      hoveredId,
+      neighborHovered,
+      hoveredComingSoon,
+      selectedComingSoon,
+      locateCorrectIds,
+      locateWrongFlashId,
+      hintCode,
+      recallFoundIds,
+      recallRevealedIds,
+      locateDoneSet,
+      recallDoneSet,
+      invalidate,
+    ]);
 
     const graticuleGeo = useMemo(() => {
       const pts: number[] = [];
@@ -679,31 +829,42 @@ const WorldAtlasLayer: React.FC<WorldAtlasLayerProps> = React.memo(
       return g;
     }, []);
 
-    useEffect(() => {
-      return () => graticuleGeo.dispose();
-    }, [graticuleGeo]);
+    useEffect(() => () => graticuleGeo.dispose(), [graticuleGeo]);
 
     const findCountryFromFace = (
       faceIndex: number | null | undefined,
     ): WorldCountryItem | null => {
       if (faceIndex === undefined || faceIndex === null || faceIndex < 0) return null;
       let lo = 0;
-      let hi = triRanges.length - 1;
+      let hi = triMeta.length - 1;
       while (lo <= hi) {
         const mid = (lo + hi) >> 1;
-        const r = triRanges[mid];
-        if (faceIndex < r.start) hi = mid - 1;
-        else if (faceIndex >= r.end) lo = mid + 1;
-        else return r.item;
+        const m = triMeta[mid];
+        if (faceIndex < m.startTri) hi = mid - 1;
+        else if (faceIndex >= m.endTri) lo = mid + 1;
+        else return m.item;
       }
       return null;
     };
 
-    const soonH = unitH * (isWorldMode ? 0.3 : 0.24);
-    const soonFill = theme === 'dark' ? '#152232' : '#CBD5E1';
-    const soonBorder = theme === 'dark' ? '#334155' : '#94A3B8';
-    const activeSoon = !showHome ? (hoveredComingSoon ?? selectedComingSoon) : null;
+    const atlasH = unitH * (isWorldMode ? 0.34 : 0.24);
+    const soonBorder = theme === 'dark' ? '#334155' : '#64748B';
     const t = translations[uiLang];
+
+    const activeOverlay = !showHome
+      ? hoveredComingSoon ??
+        selectedComingSoon ??
+        (neighborHovered
+          ? visibleWorldItems.find((c) => c.playableCode === neighborHovered) ?? null
+          : selectedId && isWorldMode
+            ? visibleWorldItems.find((c) => c.code === selectedId) ?? null
+            : null)
+      : null;
+
+    const activeBorder =
+      zoomedOut && mergedBorderLow?.getAttribute('position')?.count
+        ? mergedBorderLow
+        : mergedBorderHigh;
 
     return (
       <group>
@@ -716,11 +877,11 @@ const WorldAtlasLayer: React.FC<WorldAtlasLayerProps> = React.memo(
           />
         </lineSegments>
 
-        {/* All 170 Coming Soon Countries (Single Batched Draw Call + Exact Raycast) */}
-        {mergedSoonMesh && mergedSoonBorder && (
-          <group rotation={[-Math.PI / 2, 0, 0]} scale={[1, 1, soonH]}>
+        {/* Unified 177-Country Batched World Layer */}
+        {mergedAtlasMesh && activeBorder && (
+          <group rotation={[-Math.PI / 2, 0, 0]} scale={[1, 1, atlasH]}>
             <mesh
-              geometry={mergedSoonMesh}
+              geometry={mergedAtlasMesh}
               onPointerDown={(e) => {
                 if (showHome) return;
                 e.stopPropagation();
@@ -738,67 +899,110 @@ const WorldAtlasLayer: React.FC<WorldAtlasLayerProps> = React.memo(
                   if (dist > 7) return;
                 }
                 const hit = findCountryFromFace(e.faceIndex);
-                if (hit) onSelectComingSoon(hit);
+                if (!hit) return;
+                if (!isWorldMode) {
+                  if (hit.playableCode) onActivatePlayable(hit.playableCode);
+                  else onSelectWorldCountry(hit);
+                } else {
+                  onSelectWorldCountry(hit);
+                }
               }}
               onPointerMove={(e) => {
                 if (showHome) return;
                 e.stopPropagation();
                 const hit = findCountryFromFace(e.faceIndex);
                 document.body.style.cursor = hit ? 'pointer' : 'auto';
-                onHoverComingSoon(hit);
+                if (!isWorldMode) {
+                  onHoverPlayable(hit?.playableCode ?? null);
+                  onHoverWorldCountry(hit && !hit.playableCode ? hit : null);
+                } else {
+                  onHoverPlayable(hit?.playableCode ?? null);
+                  onHoverWorldCountry(hit);
+                }
               }}
               onPointerOut={(e) => {
                 if (showHome) return;
                 e.stopPropagation();
                 document.body.style.cursor = 'auto';
-                onHoverComingSoon(null);
+                onHoverPlayable(null);
+                onHoverWorldCountry(null);
               }}
             >
               <meshStandardMaterial
-                color={soonFill}
-                roughness={0.85}
-                metalness={0.04}
+                vertexColors
+                map={cartoTex ?? undefined}
+                roughness={0.62}
+                metalness={0.05}
                 transparent={!isWorldMode && !showHome}
-                opacity={isWorldMode || showHome ? 0.92 : 0.52}
+                opacity={isWorldMode || showHome ? 1 : 0.65}
+                polygonOffset
+                polygonOffsetFactor={1}
+                polygonOffsetUnits={1}
               />
             </mesh>
-            <lineSegments geometry={mergedSoonBorder}>
+            <lineSegments geometry={activeBorder}>
               <lineBasicMaterial
                 color={soonBorder}
                 transparent
-                opacity={isWorldMode || showHome ? 0.55 : 0.28}
+                opacity={zoomedOut ? 0.36 : 0.66}
               />
             </lineSegments>
           </group>
         )}
 
-        {/* Active Hover / Selected Coming Soon Country Highlight */}
-        {activeSoon && (
+        {/* Active Hover / Selected Highlight */}
+        {activeOverlay && mode === 'explore' && (
           <WorldHighlightOverlay
-            item={activeSoon}
+            item={activeOverlay}
             unitH={unitH}
             isWorldMode={isWorldMode}
             theme={theme}
             uiLang={uiLang}
-            comingSoonLabel={t.comingSoonLong}
+            fillColor={
+              activeOverlay.playableCode
+                ? theme === 'dark'
+                  ? '#34D399'
+                  : '#059669'
+                : theme === 'dark'
+                  ? '#3B4D63'
+                  : '#94A3B8'
+            }
+            borderColor={activeOverlay.playableCode ? '#FFF7ED' : '#FBBF24'}
+            labelSubtext={
+              activeOverlay.playableCode
+                ? uiLang === 'th'
+                  ? 'คลิกเพื่อเข้าฝึก'
+                  : 'Click to Study'
+                : t.comingSoonLong
+            }
           />
         )}
 
-        {/* Playable Countries (Interactive World Jump Targets) */}
-        {playableCountries.map((c) => (
-          <WorldPlayableBlock
-            key={c.code}
-            item={c}
-            isWorldMode={isWorldMode}
-            isHovered={!showHome && neighborHovered === c.playableCode}
-            showWorldLabel={!showHome && showLabels}
-            unitH={unitH}
-            theme={theme}
-            uiLang={uiLang}
-            onHover={onHoverPlayable}
-            onActivate={onActivatePlayable}
-          />
-        ))}
+        {/* World Labels when Show Labels toggle is ON */}
+        {isWorldMode &&
+          !showHome &&
+          showLabels &&
+          mode === 'explore' &&
+          visibleWorldItems
+            .filter((c) => c.playableCode && c !== activeOverlay)
+            .map((c) => (
+              <Html
+                key={`wl-${c.code}`}
+                position={projectToWorld(
+                  c.centroid[0],
+                  c.centroid[1],
+                  atlasH * 1.9 + unitH * 0.4,
+                  'WORLD',
+                )}
+                center
+                zIndexRange={[8, 0]}
+                style={{ pointerEvents: 'none' }}
+              >
+                <div className={`map-3d-label ${theme}`}>
+                  <span className="map-3d-label-main">{c.name[uiLang]}</span>
+                </div>
+              </Html>
+            ))}
       </group>
     );
   },
@@ -849,11 +1053,10 @@ const CityBeacon: React.FC<CityBeaconProps> = React.memo(
     onSelectCityParent,
   }) => {
     const downPos = useRef<[number, number] | null>(null);
-    const crystalGroupRef = useRef<THREE.Group>(null);
 
     const active = isHovered || (mode === 'explore' && isParentSelected);
-    const scaleUnit = unitH * (isHovered ? 0.68 : active ? 0.6 : 0.48);
-    const spireHeight = unitH * (active ? 1.45 : 1.05);
+    const scaleUnit = unitH * (isHovered ? 0.68 : active ? 0.6 : 0.46);
+    const spireHeight = unitH * (active ? 1.42 : 1.02);
     const baseHeight = unitH * 1.42;
     const beaconHeight = baseHeight + spireHeight + scaleUnit * 0.72;
 
@@ -907,13 +1110,6 @@ const CityBeacon: React.FC<CityBeaconProps> = React.memo(
         ? '#94A3B8'
         : '#475569';
 
-    useFrame((state, delta) => {
-      if (!crystalGroupRef.current) return;
-      crystalGroupRef.current.rotation.y += delta * (active ? 1.85 : 0.75);
-      const bob = Math.sin(state.clock.elapsedTime * 2.2 + city.lonLat[0]) * (unitH * 0.08);
-      crystalGroupRef.current.position.y = beaconPos[1] + bob;
-    });
-
     const displayLabel =
       mode === 'explore'
         ? isHovered || (showLabels && !isParentSelected && !isParentHovered)
@@ -952,8 +1148,8 @@ const CityBeacon: React.FC<CityBeaconProps> = React.memo(
           />
         </mesh>
 
-        {/* Rotating faceted octahedron crystal + hexagonal halo */}
-        <group ref={crystalGroupRef} position={beaconPos}>
+        {/* Faceted octahedron crystal + hexagonal halo */}
+        <group position={beaconPos}>
           <mesh
             geometry={diamondGeo}
             scale={[scaleUnit * 0.85, scaleUnit * 1.18, scaleUnit * 0.85]}
@@ -1112,9 +1308,9 @@ const CityMarkersLayer: React.FC<CityMarkersLayerProps> = React.memo(
 
 CityMarkersLayer.displayName = 'CityMarkersLayer';
 
-const CameraRig: React.FC = () => {
+const CameraRig: React.FC<{ isGlobeView: boolean }> = ({ isGlobeView }) => {
   const controlsRef = useRef<OrbitControlsImpl>(null);
-  const { camera, size } = useThree();
+  const { camera, size, invalidate } = useThree();
   const cameraPreset = useTerraStore((s) => s.cameraPreset);
   const showHome = useTerraStore((s) => s.showHome);
 
@@ -1133,13 +1329,24 @@ const CameraRig: React.FC = () => {
       cam.setViewOffset(size.width, size.height, 0, 14, size.width, size.height);
     }
     cam.updateProjectionMatrix();
-  }, [camera, size.width, size.height, showHome]);
+    invalidate();
+  }, [camera, size.width, size.height, showHome, invalidate]);
 
   useEffect(() => {
     goalPos.current.set(...cameraPreset.position);
     goalTarget.current.set(...cameraPreset.target);
     isFlying.current = true;
-  }, [cameraPreset]);
+    invalidate();
+  }, [cameraPreset, invalidate]);
+
+  // Subtle slow globe idle spin on Home screen without keeping heavy GPU loop on map screens
+  useEffect(() => {
+    if (!showHome) return;
+    const id = window.setInterval(() => {
+      invalidate();
+    }, 50);
+    return () => window.clearInterval(id);
+  }, [showHome, invalidate]);
 
   useFrame((_, delta) => {
     if (!controlsRef.current) return;
@@ -1148,12 +1355,13 @@ const CameraRig: React.FC = () => {
       return;
     }
     if (!isFlying.current) return;
-    const alpha = Math.min(1, delta * 5.8);
+    const alpha = Math.min(1, delta * 6.5);
     camera.position.lerp(goalPos.current, alpha);
     controlsRef.current.target.lerp(goalTarget.current, alpha);
     controlsRef.current.update();
+    invalidate();
 
-    const convergeEps = Math.max(0.05, cameraPreset.span * 0.002);
+    const convergeEps = Math.max(0.05, cameraPreset.span * 0.0025);
     if (
       camera.position.distanceTo(goalPos.current) < convergeEps &&
       controlsRef.current.target.distanceTo(goalTarget.current) < convergeEps
@@ -1167,51 +1375,58 @@ const CameraRig: React.FC = () => {
       ref={controlsRef}
       makeDefault
       enableDamping
-      dampingFactor={0.08}
+      dampingFactor={0.09}
+      enablePan={!isGlobeView}
       screenSpacePanning={false}
       autoRotate={showHome}
-      autoRotateSpeed={0.5}
-      minDistance={0.35}
-      maxDistance={7200}
-      minPolarAngle={0.1}
-      maxPolarAngle={Math.PI / 2.22}
-      rotateSpeed={0.75}
+      autoRotateSpeed={0.35}
+      minDistance={isGlobeView ? 270 : 0.35}
+      maxDistance={isGlobeView ? 1050 : 7200}
+      minPolarAngle={0.08}
+      maxPolarAngle={isGlobeView ? Math.PI - 0.08 : Math.PI / 2.22}
+      rotateSpeed={isGlobeView ? 0.65 : 0.75}
       zoomSpeed={1.0}
       panSpeed={0.95}
       onStart={() => {
         isFlying.current = false;
       }}
-      mouseButtons={{
-        LEFT: THREE.MOUSE.PAN,
-        MIDDLE: THREE.MOUSE.DOLLY,
-        RIGHT: THREE.MOUSE.ROTATE,
+      onChange={() => {
+        invalidate();
       }}
-      touches={{
-        ONE: THREE.TOUCH.PAN,
-        TWO: THREE.TOUCH.DOLLY_ROTATE,
-      }}
+      mouseButtons={
+        isGlobeView
+          ? {
+              LEFT: THREE.MOUSE.ROTATE,
+              MIDDLE: THREE.MOUSE.DOLLY,
+              RIGHT: THREE.MOUSE.ROTATE,
+            }
+          : {
+              LEFT: THREE.MOUSE.PAN,
+              MIDDLE: THREE.MOUSE.DOLLY,
+              RIGHT: THREE.MOUSE.ROTATE,
+            }
+      }
+      touches={
+        isGlobeView
+          ? {
+              ONE: THREE.TOUCH.ROTATE,
+              TWO: THREE.TOUCH.DOLLY_ROTATE,
+            }
+          : {
+              ONE: THREE.TOUCH.PAN,
+              TWO: THREE.TOUCH.DOLLY_ROTATE,
+            }
+      }
     />
   );
 };
 
 const SceneContent: React.FC = () => {
   const country = useTerraStore((s) => s.country);
-  const thailandData = useTerraStore((s) => s.thailandData);
+  const worldData = useTerraStore((s) => s.worldData);
+  const countryCache = useTerraStore((s) => s.countryCache);
   const allDistrictsData = useTerraStore((s) => s.allDistrictsData);
   const allSubdistrictsData = useTerraStore((s) => s.allSubdistrictsData);
-  const laosData = useTerraStore((s) => s.laosData);
-  const myanmarData = useTerraStore((s) => s.myanmarData);
-  const chinaData = useTerraStore((s) => s.chinaData);
-  const brazilData = useTerraStore((s) => s.brazilData);
-  const usaData = useTerraStore((s) => s.usaData);
-  const japanData = useTerraStore((s) => s.japanData);
-  const ukData = useTerraStore((s) => s.ukData);
-  const franceData = useTerraStore((s) => s.franceData);
-  const spainData = useTerraStore((s) => s.spainData);
-  const canadaData = useTerraStore((s) => s.canadaData);
-  const australiaData = useTerraStore((s) => s.australiaData);
-  const russiaData = useTerraStore((s) => s.russiaData);
-  const worldData = useTerraStore((s) => s.worldData);
   const activeProvince = useTerraStore((s) => s.activeProvince);
   const theme = useTerraStore((s) => s.theme);
   const uiLang = useTerraStore((s) => s.uiLang);
@@ -1220,6 +1435,9 @@ const SceneContent: React.FC = () => {
   const mode = useTerraStore((s) => s.mode);
   const scope = useTerraStore((s) => s.scope);
   const regionFilter = useTerraStore((s) => s.regionFilter);
+  const worldProjection = useTerraStore((s) => s.worldProjection);
+  const worldFilter = useTerraStore((s) => s.worldFilter);
+  const worldZoneFilter = useTerraStore((s) => s.worldZoneFilter);
   const focusedProvinceCode = useTerraStore((s) => s.focusedProvinceCode);
   const focusedDistrictCode = useTerraStore((s) => s.focusedDistrictCode);
   const selectedId = useTerraStore((s) => s.selectedId);
@@ -1248,29 +1466,49 @@ const SceneContent: React.FC = () => {
   const submitLocateClick = useTerraStore((s) => s.submitLocateClick);
   const getCurrentProgressKey = useTerraStore((s) => s.getCurrentProgressKey);
 
+  const { invalidate } = useThree();
+
+  const isGlobeView = showHome || (country === 'WORLD' && worldProjection === 'globe');
+
   const effectiveScope =
-    country === 'US'
+    country === 'WORLD'
       ? scope === 'capitals'
         ? 'capitals'
         : 'provinces'
-      : country === 'JP' ||
-          country === 'MM' ||
-          country === 'CN' ||
-          country === 'BR' ||
-          country === 'GB' ||
-          country === 'FR' ||
-          country === 'ES' ||
-          country === 'RU' ||
-          country === 'CA' ||
-          country === 'AU' ||
-          country === 'WORLD'
-        ? 'provinces'
+      : country !== 'TH' && country !== 'LA'
+        ? scope === 'capitals'
+          ? 'capitals'
+          : 'provinces'
         : scope;
+
   const isProvinceLikeScope =
     country !== 'WORLD' &&
     (effectiveScope === 'provinces' || effectiveScope === 'capitals');
-  const isUsCapitalsMode = country === 'US' && effectiveScope === 'capitals';
+  const isCapitalsMode = effectiveScope === 'capitals';
   const unitH = Math.max(0.035, cameraPreset.span * 0.022);
+
+  useEffect(() => {
+    invalidate();
+  }, [
+    country,
+    effectiveScope,
+    worldProjection,
+    worldFilter,
+    worldZoneFilter,
+    regionFilter,
+    selectedId,
+    hoveredId,
+    hoveredCityId,
+    showLabels,
+    showMastery,
+    theme,
+    mode,
+    locateCorrectIds,
+    locateWrongFlashId,
+    recallFoundIds,
+    recallRevealedIds,
+    invalidate,
+  ]);
 
   const subdistrictMap = useMemo(() => {
     const map = new Map<string, { th: string; en: string }>();
@@ -1293,7 +1531,7 @@ const SceneContent: React.FC = () => {
 
   const hintMatchId = useMemo(() => {
     if (!locateHintActive || !currentTargetCode) return null;
-    if (isProvinceLikeScope || effectiveScope === 'districts') {
+    if (country === 'WORLD' || isProvinceLikeScope || effectiveScope === 'districts') {
       return currentTargetCode;
     }
     if (focusedProvinceCode && activeProvince) {
@@ -1312,6 +1550,7 @@ const SceneContent: React.FC = () => {
   }, [
     locateHintActive,
     currentTargetCode,
+    country,
     isProvinceLikeScope,
     effectiveScope,
     focusedProvinceCode,
@@ -1342,7 +1581,27 @@ const SceneContent: React.FC = () => {
     if (mode === 'locate') {
       submitLocateClick(parentCode);
     } else if (mode === 'explore') {
-      setSelectedId(parentCode === selectedId ? null : parentCode);
+      if (country === 'WORLD') {
+        const wc = worldData.countries.find((x) => x.code === parentCode);
+        if (wc) {
+          selectComingSoonCountry(wc, false);
+        }
+      } else {
+        setSelectedId(parentCode === selectedId ? null : parentCode);
+      }
+    }
+  };
+
+  const handleWorldCountrySelect = (wc: WorldCountryItem) => {
+    if (mode === 'locate') {
+      submitLocateClick(wc.code);
+      return;
+    }
+    if (mode === 'recall') return;
+    if (wc.playableCode) {
+      void setCountry(wc.playableCode, 'all');
+    } else {
+      selectComingSoonCountry(wc, false);
     }
   };
 
@@ -1401,50 +1660,20 @@ const SceneContent: React.FC = () => {
   );
 
   const provinceList = useMemo(
-    () =>
-      getActiveProvinceList({
-        country,
-        thailandData,
-        laosData,
-        myanmarData,
-        chinaData,
-        brazilData,
-        usaData,
-        japanData,
-        ukData,
-        franceData,
-        spainData,
-        canadaData,
-        australiaData,
-        russiaData,
-      }),
-    [
-      country,
-      thailandData,
-      laosData,
-      myanmarData,
-      chinaData,
-      brazilData,
-      usaData,
-      japanData,
-      ukData,
-      franceData,
-      spainData,
-      canadaData,
-      australiaData,
-      russiaData,
-    ],
+    () => getActiveProvinceList({ country, countryCache }),
+    [country, countryCache],
   );
 
   const capitalByParentMap = useMemo(() => {
     const map = new Map<string, CityItem>();
-    if (isUsCapitalsMode) {
-      for (const c of usaData.cities) {
+    const activeDs = getActiveCountryDataset({ country, countryCache });
+    if (isCapitalsMode && activeDs) {
+      for (const c of activeDs.cities) {
         map.set(c.parentCode, c);
       }
     }
     return map;
-  }, [isUsCapitalsMode, usaData.cities]);
+  }, [country, countryCache, isCapitalsMode]);
 
   const solvedParentIds = useMemo(() => {
     if (mode === 'locate') return new Set(locateCorrectIds);
@@ -1458,9 +1687,16 @@ const SceneContent: React.FC = () => {
   );
 
   const visibleCities = useMemo(() => {
-    if (showHome || !isUsCapitalsMode) return [];
-    const raw = getActiveCityList({ country, scope, usaData });
-    if (regionFilter !== 'all') {
+    if (showHome || !isCapitalsMode) return [];
+    const raw = getActiveCityList({
+      country,
+      scope,
+      countryCache,
+      worldData,
+      worldFilter,
+      worldZoneFilter,
+    });
+    if (country !== 'WORLD' && regionFilter !== 'all') {
       const allowedParents = new Set(
         provinceList
           .filter((p) => p.regionCode === regionFilter)
@@ -1469,9 +1705,111 @@ const SceneContent: React.FC = () => {
       return raw.filter((c) => allowedParents.has(c.parentCode));
     }
     return raw;
-  }, [showHome, isUsCapitalsMode, country, scope, usaData, regionFilter, provinceList]);
+  }, [
+    showHome,
+    isCapitalsMode,
+    country,
+    scope,
+    countryCache,
+    worldData,
+    worldFilter,
+    worldZoneFilter,
+    regionFilter,
+    provinceList,
+  ]);
 
-  // Full country district list (respecting regionFilter when not focused on 1 province)
+  // Batched Admin-1 Items + Dynamic Color Map + Lightweight Highlight Overlays
+  const mergedProvinceItems: MergedLayerItem[] = useMemo(
+    () =>
+      provinceList.map((p) => ({
+        id: p.code,
+        regionCode: p.regionCode,
+        geometry: p.geometry,
+      })),
+    [provinceList],
+  );
+
+  const provinceCustomColors = useMemo(() => {
+    if (!isProvinceLikeScope || provinceList.length === 0) return undefined;
+    const map: Record<string, string> = {};
+    const correctSet = new Set(locateCorrectIds);
+    const foundSet = new Set(recallFoundIds);
+    const revSet = new Set(recallRevealedIds);
+
+    for (const prov of provinceList) {
+      const inFilter =
+        regionFilter === 'all' || prov.regionCode === regionFilter;
+      if (!inFilter) {
+        map[prov.code] = palette.dim;
+        continue;
+      }
+      if (showMastery && mode === 'explore') {
+        if (locateDoneSet.has(prov.code) && recallDoneSet.has(prov.code)) {
+          map[prov.code] = palette.correct;
+        } else if (locateDoneSet.has(prov.code) || recallDoneSet.has(prov.code)) {
+          map[prov.code] = palette.hover;
+        }
+      }
+      if (
+        (mode === 'locate' && correctSet.has(prov.code)) ||
+        (mode === 'recall' && foundSet.has(prov.code))
+      ) {
+        map[prov.code] = palette.correct;
+      } else if (mode === 'recall' && revSet.has(prov.code)) {
+        map[prov.code] = palette.revealed;
+      }
+    }
+    return map;
+  }, [
+    isProvinceLikeScope,
+    provinceList,
+    regionFilter,
+    palette,
+    showMastery,
+    mode,
+    locateDoneSet,
+    recallDoneSet,
+    locateCorrectIds,
+    recallFoundIds,
+    recallRevealedIds,
+  ]);
+
+  const highlightedProvinceOverlays = useMemo(() => {
+    if (!isProvinceLikeScope) return [];
+    const correctSet = new Set(locateCorrectIds);
+    const foundSet = new Set(recallFoundIds);
+    const revSet = new Set(recallRevealedIds);
+    return provinceList.filter((prov) => {
+      const inFilter = regionFilter === 'all' || prov.regionCode === regionFilter;
+      if (!inFilter) return false;
+      const isSolved =
+        (mode === 'locate' && correctSet.has(prov.code)) ||
+        (mode === 'recall' && foundSet.has(prov.code));
+      const isRev = mode === 'recall' && revSet.has(prov.code);
+      return (
+        prov.code === selectedId ||
+        prov.code === hoveredId ||
+        prov.code === locateWrongFlashId ||
+        (mode === 'locate' && hintMatchId === prov.code) ||
+        isSolved ||
+        isRev
+      );
+    });
+  }, [
+    isProvinceLikeScope,
+    provinceList,
+    regionFilter,
+    mode,
+    selectedId,
+    hoveredId,
+    locateWrongFlashId,
+    hintMatchId,
+    locateCorrectIds,
+    recallFoundIds,
+    recallRevealedIds,
+  ]);
+
+  // Districts & Subdistricts
   const districtList = useMemo(
     () =>
       getActiveDistrictList({
@@ -1480,19 +1818,21 @@ const SceneContent: React.FC = () => {
         activeProvince,
         regionFilter: 'all',
         allDistrictsData,
-        laosData,
+        countryCache,
       }),
-    [country, focusedProvinceCode, activeProvince, allDistrictsData, laosData],
+    [country, focusedProvinceCode, activeProvince, allDistrictsData, countryCache],
   );
 
   const mergedDistrictItems: MergedLayerItem[] = useMemo(
     () =>
-      allDistrictsData.districts.map((d) => ({
-        id: d.code,
-        regionCode: d.regionCode,
-        geometry: d.geometry,
-      })),
-    [allDistrictsData.districts],
+      allDistrictsData
+        ? allDistrictsData.districts.map((d) => ({
+            id: d.code,
+            regionCode: d.regionCode,
+            geometry: d.geometry,
+          }))
+        : [],
+    [allDistrictsData],
   );
 
   const mergedSubdistrictItems: MergedLayerItem[] = useMemo(() => {
@@ -1504,27 +1844,33 @@ const SceneContent: React.FC = () => {
     }));
   }, [allSubdistrictsData]);
 
-  // Highlighted overlay items for national merged layers (districts / subdistricts)
   const nationalDistrictOverlays = useMemo(() => {
-    if (scope !== 'districts' || focusedProvinceCode || country !== 'TH') return [];
+    if (
+      scope !== 'districts' ||
+      focusedProvinceCode ||
+      country !== 'TH' ||
+      !allDistrictsData
+    ) {
+      return [];
+    }
     const correctSet = new Set(locateCorrectIds);
     const foundSet = new Set(recallFoundIds);
     const revSet = new Set(recallRevealedIds);
 
     return allDistrictsData.districts.filter((d) => {
-      const isActive =
+      return (
         d.code === selectedId ||
         d.code === hoveredId ||
         d.code === locateWrongFlashId ||
         (mode === 'locate' && (correctSet.has(d.code) || hintMatchId === d.code)) ||
-        (mode === 'recall' && (foundSet.has(d.code) || revSet.has(d.code)));
-      return isActive;
+        (mode === 'recall' && (foundSet.has(d.code) || revSet.has(d.code)))
+      );
     });
   }, [
     scope,
     focusedProvinceCode,
     country,
-    allDistrictsData.districts,
+    allDistrictsData,
     selectedId,
     hoveredId,
     locateWrongFlashId,
@@ -1594,208 +1940,209 @@ const SceneContent: React.FC = () => {
     ],
   );
 
-  // Render full 3D World Atlas across Earth unless focused deeply into one province/district
   const showWorldAtlas = showHome || (!focusedProvinceCode && !focusedDistrictCode);
+
+  const worldCapitalsList = useMemo(() => {
+    if (!showHome && country === 'WORLD' && isCapitalsMode) {
+      return visibleCities;
+    }
+    return [];
+  }, [showHome, country, isCapitalsMode, visibleCities]);
+
+  // Clean filtered World countries for active labels
+  void getActiveWorldCountryList;
 
   return (
     <>
       <color attach="background" args={[palette.floor]} />
 
-      <ambientLight intensity={theme === 'dark' ? 0.68 : 0.88} />
+      <ambientLight intensity={theme === 'dark' ? 0.72 : 0.92} />
       <directionalLight
-        position={[180, 320, 160]}
-        intensity={theme === 'dark' ? 1.2 : 1.0}
+        position={[240, 320, 200]}
+        intensity={theme === 'dark' ? 1.15 : 0.95}
       />
       <directionalLight
-        position={[-150, 200, -140]}
-        intensity={theme === 'dark' ? 0.45 : 0.35}
+        position={[-200, -120, -180]}
+        intensity={theme === 'dark' ? 0.42 : 0.32}
         color="#38BDF8"
       />
 
-      {/* Wide Global Ocean Stage Floor */}
-      <mesh rotation={[-Math.PI / 2, 0, 0]} position={[-144, -0.05, 0]} receiveShadow>
-        <planeGeometry args={[10000, 5600]} />
-        <meshStandardMaterial
-          color={theme === 'dark' ? '#0C1623' : '#DCE6F0'}
-          roughness={0.95}
-          metalness={0.05}
-        />
-      </mesh>
-
-      {/* UNIFIED 3D WORLD ATLAS (7 Playable Countries + 170 Coming Soon Countries) */}
-      {showWorldAtlas && (
-        <WorldAtlasLayer
+      {/* 3D SPHERICAL GLOBE VIEW */}
+      {isGlobeView && (
+        <GlobeLayer
           countries={worldData.countries}
-          activeCountry={showHome ? 'WORLD' : country}
+          cities={worldCapitalsList}
           showHome={showHome}
           showLabels={showLabels}
-          unitH={unitH}
+          showMastery={showMastery}
           theme={theme}
           uiLang={uiLang}
+          mode={mode}
+          worldFilter={worldFilter}
+          worldZoneFilter={worldZoneFilter}
+          selectedId={selectedId}
+          hoveredId={hoveredId}
+          hoveredCityId={hoveredCityId}
           neighborHovered={neighborHovered}
-          hoveredComingSoon={hoveredComingSoon}
           selectedComingSoon={selectedComingSoon}
-          onHoverPlayable={setNeighborHovered}
-          onActivatePlayable={(c) => setCountry(c, 'all')}
-          onHoverComingSoon={setHoveredComingSoon}
-          onSelectComingSoon={(item) => selectComingSoonCountry(item, false)}
+          hoveredComingSoon={hoveredComingSoon}
+          locateCorrectIds={locateCorrectIds}
+          locateWrongFlashId={locateWrongFlashId}
+          hintCode={hintMatchId}
+          recallFoundIds={recallFoundIds}
+          recallRevealedIds={recallRevealedIds}
+          locateDoneSet={locateDoneSet}
+          recallDoneSet={recallDoneSet}
+          onSelectCountry={handleWorldCountrySelect}
+          onHoverCountry={(item) => {
+            setNeighborHovered(item?.playableCode ?? null);
+            setHoveredComingSoon(item && !item.playableCode ? item : null);
+            setHoveredId(item?.code ?? null);
+          }}
+          onHoverCity={setHoveredCityId}
+          onSelectCityParent={handleSelectCityParent}
         />
       )}
 
-      {/* LEVEL 1: PROVINCES / STATES / PREFECTURES / US CAPITALS */}
-      {isProvinceLikeScope &&
-        provinceList.map((prov, idx) => {
-          const inFilter =
-            regionFilter === 'all' || prov.regionCode === regionFilter;
-          const isHovered = hoveredId === prov.code;
-          const isSelected = selectedId === prov.code;
-          const isWrong = locateWrongFlashId === prov.code;
-          const isLocateCorrect =
-            mode === 'locate' && locateCorrectIds.includes(prov.code);
-          const isRecallFound =
-            mode === 'recall' && recallFoundIds.includes(prov.code);
-          const isRecallRevealed =
-            mode === 'recall' && recallRevealedIds.includes(prov.code);
-          const isHinted = mode === 'locate' && hintMatchId === prov.code;
-
-          let color = palette.regionColors[prov.regionCode] ?? palette.baseA;
-          let targetHeight = unitH * (0.9 + (idx % 3) * 0.08);
-
-          if (showMastery && mode === 'explore') {
-            if (locateDoneSet.has(prov.code) && recallDoneSet.has(prov.code)) {
-              targetHeight = unitH * 2.1;
-              color = palette.correct;
-            } else if (
-              locateDoneSet.has(prov.code) ||
-              recallDoneSet.has(prov.code)
-            ) {
-              targetHeight = unitH * 1.55;
-              color = palette.hover;
-            }
-          }
-
-          if (isLocateCorrect || isRecallFound) {
-            color = palette.correct;
-            targetHeight = unitH * 1.9;
-          } else if (isRecallRevealed) {
-            color = palette.revealed;
-            targetHeight = unitH * 1.5;
-          }
-
-          if (isHinted) {
-            color = palette.hint;
-            targetHeight = unitH * 1.7;
-          }
-          if (isSelected && mode === 'explore') {
-            color = palette.selected;
-            targetHeight = unitH * 2.1;
-          } else if (isHovered && inFilter) {
-            color =
-              isLocateCorrect || isRecallFound ? palette.correct : palette.hover;
-            targetHeight = Math.max(targetHeight, unitH * 1.45) + unitH * 0.3;
-          }
-          if (isWrong) {
-            color = palette.wrong;
-            targetHeight = unitH * 1.35;
-          }
-
-          const cap = isUsCapitalsMode ? capitalByParentMap.get(prov.code) : undefined;
-          const allowLabel =
-            mode === 'explore'
-              ? isUsCapitalsMode
-                ? isSelected || isHovered
-                : showLabels || isSelected || isHovered
-              : isLocateCorrect || isRecallFound || isRecallRevealed;
-
-          const labelMain = cap
-            ? uiLang === 'th'
-              ? `${cap.name.th}, ${prov.name.th}`
-              : `${cap.name.en}, ${prov.name.en}`
-            : uiLang === 'th'
-              ? prov.name.th
-              : prov.name.en;
-          const labelSub =
-            isSelected || isHovered
-              ? cap
-                ? uiLang === 'th'
-                  ? `${cap.name.en}, ${prov.name.en}`
-                  : `${cap.name.th}, ${prov.name.th}`
-                : uiLang === 'th'
-                  ? prov.name.en
-                  : prov.name.th
-              : undefined;
-
-          return (
-            <MapBlock
-              key={prov.code}
-              id={prov.code}
-              country={country}
-              geometry={prov.geometry}
-              centroid={prov.centroid}
-              targetHeight={inFilter ? targetHeight : unitH * 0.45}
-              targetColor={color}
-              borderColor={
-                isSelected || isHovered ? palette.borderActive : palette.border
-              }
-              dimmed={!inFilter}
-              labelText={labelMain}
-              labelSubtext={labelSub}
-              showLabel={inFilter && allowLabel}
-              isHighlightedLabel={isSelected || isHovered}
-              theme={theme}
-              onSelect={handleSelect}
-              onHover={setHoveredId}
+      {/* FLAT 3D OCEAN STAGE + WORLD ATLAS */}
+      {!isGlobeView && (
+        <>
+          <mesh rotation={[-Math.PI / 2, 0, 0]} position={[-144, -0.05, 0]}>
+            <planeGeometry args={[10000, 5600]} />
+            <meshStandardMaterial
+              color={theme === 'dark' ? '#0C1623' : '#DCE6F0'}
+              roughness={0.95}
+              metalness={0.05}
             />
-          );
-        })}
+          </mesh>
 
-      {/* LEVEL 2A: NATIONAL THAILAND 928 DISTRICTS (MERGED 2-DRAW-CALL LAYER + HIGHLIGHTS) */}
-      {scope === 'districts' && !focusedProvinceCode && country === 'TH' && (
+          {showWorldAtlas && (
+            <WorldAtlasLayer
+              countries={worldData.countries}
+              activeCountry={country}
+              showHome={showHome}
+              showLabels={showLabels}
+              showMastery={showMastery}
+              mode={mode}
+              worldFilter={worldFilter}
+              worldZoneFilter={worldZoneFilter}
+              unitH={unitH}
+              theme={theme}
+              uiLang={uiLang}
+              selectedId={selectedId}
+              hoveredId={hoveredId}
+              neighborHovered={neighborHovered}
+              hoveredComingSoon={hoveredComingSoon}
+              selectedComingSoon={selectedComingSoon}
+              locateCorrectIds={locateCorrectIds}
+              locateWrongFlashId={locateWrongFlashId}
+              hintCode={hintMatchId}
+              recallFoundIds={recallFoundIds}
+              recallRevealedIds={recallRevealedIds}
+              locateDoneSet={locateDoneSet}
+              recallDoneSet={recallDoneSet}
+              onHoverPlayable={setNeighborHovered}
+              onActivatePlayable={(c) => void setCountry(c, 'all')}
+              onHoverWorldCountry={(item) => {
+                setHoveredComingSoon(item && !item.playableCode ? item : null);
+                setHoveredId(item?.code ?? null);
+              }}
+              onSelectWorldCountry={handleWorldCountrySelect}
+            />
+          )}
+        </>
+      )}
+
+      {/* LEVEL 1: BATCHED PROVINCES / STATES / REGIONS + ACTIVE HIGHLIGHT OVERLAYS */}
+      {!isGlobeView && isProvinceLikeScope && provinceList.length > 0 && (
         <>
           <MergedMapLayer
-            items={mergedDistrictItems}
+            items={mergedProvinceItems}
+            country={country}
             unitH={unitH}
+            baseSpan={cameraPreset.span}
             regionFilter={regionFilter}
             regionColors={palette.regionColors}
             dimColor={palette.dim}
             borderColor={palette.border}
+            customColorsById={provinceCustomColors}
             onSelect={handleSelect}
             onHover={setHoveredId}
           />
-          {nationalDistrictOverlays.map((dist) => {
-            const isHovered = hoveredId === dist.code;
-            const isSelected = selectedId === dist.code;
-            const isWrong = locateWrongFlashId === dist.code;
+          {highlightedProvinceOverlays.map((prov) => {
+            const isHovered = hoveredId === prov.code;
+            const isSelected = selectedId === prov.code;
+            const isWrong = locateWrongFlashId === prov.code;
             const isLocateCorrect =
-              mode === 'locate' && locateCorrectIds.includes(dist.code);
+              mode === 'locate' && locateCorrectIds.includes(prov.code);
             const isRecallFound =
-              mode === 'recall' && recallFoundIds.includes(dist.code);
+              mode === 'recall' && recallFoundIds.includes(prov.code);
             const isRecallRevealed =
-              mode === 'recall' && recallRevealedIds.includes(dist.code);
-            const isHinted = mode === 'locate' && hintMatchId === dist.code;
+              mode === 'recall' && recallRevealedIds.includes(prov.code);
+            const isHinted = mode === 'locate' && hintMatchId === prov.code;
 
             let color = palette.hover;
-            if (isLocateCorrect || isRecallFound) color = palette.correct;
-            else if (isRecallRevealed) color = palette.revealed;
-            if (isHinted) color = palette.hint;
-            if (isSelected && mode === 'explore') color = palette.selected;
-            if (isWrong) color = palette.wrong;
+            let targetHeight = unitH * 1.65;
+            if (isLocateCorrect || isRecallFound) {
+              color = palette.correct;
+              targetHeight = unitH * 1.9;
+            } else if (isRecallRevealed) {
+              color = palette.revealed;
+              targetHeight = unitH * 1.55;
+            }
+            if (isHinted) {
+              color = palette.hint;
+              targetHeight = unitH * 1.75;
+            }
+            if (isSelected && mode === 'explore') {
+              color = palette.selected;
+              targetHeight = unitH * 2.1;
+            } else if (isHovered && !(isLocateCorrect || isRecallFound)) {
+              targetHeight = unitH * 1.75;
+            }
+            if (isWrong) {
+              color = palette.wrong;
+              targetHeight = unitH * 1.45;
+            }
+
+            const cap = isCapitalsMode ? capitalByParentMap.get(prov.code) : undefined;
+            const allowLabel =
+              mode === 'explore'
+                ? isSelected || isHovered
+                : isLocateCorrect || isRecallFound || isRecallRevealed;
+
+            const labelMain = cap
+              ? uiLang === 'th'
+                ? `${cap.name.th}, ${prov.name.th}`
+                : `${cap.name.en}, ${prov.name.en}`
+              : uiLang === 'th'
+                ? prov.name.th
+                : prov.name.en;
+            const labelSub =
+              isSelected || isHovered
+                ? cap
+                  ? uiLang === 'th'
+                    ? `${cap.name.en}, ${prov.name.en}`
+                    : `${cap.name.th}, ${prov.name.th}`
+                  : uiLang === 'th'
+                    ? prov.name.en
+                    : prov.name.th
+                : undefined;
 
             return (
               <MapBlock
-                key={`ov-${dist.code}`}
-                id={dist.code}
-                geometry={dist.geometry}
-                centroid={dist.centroid}
-                targetHeight={unitH * 2.05}
+                key={`p-ov-${prov.code}`}
+                id={prov.code}
+                country={country}
+                geometry={prov.geometry}
+                centroid={prov.centroid}
+                targetHeight={targetHeight}
                 targetColor={color}
                 borderColor={palette.borderActive}
                 dimmed={false}
-                labelText={uiLang === 'th' ? dist.name.th : dist.name.en}
-                labelSubtext={
-                  dist.provinceName ? dist.provinceName[uiLang] : undefined
-                }
-                showLabel={isSelected || isHovered || isLocateCorrect || isRecallFound || isRecallRevealed}
+                labelText={labelMain}
+                labelSubtext={labelSub}
+                showLabel={allowLabel}
                 isHighlightedLabel={isSelected || isHovered}
                 theme={theme}
                 onSelect={handleSelect}
@@ -1803,11 +2150,109 @@ const SceneContent: React.FC = () => {
               />
             );
           })}
+
+          {mode === 'explore' &&
+            showLabels &&
+            !isCapitalsMode &&
+            provinceList
+              .filter(
+                (p) =>
+                  (regionFilter === 'all' || p.regionCode === regionFilter) &&
+                  p.code !== selectedId &&
+                  p.code !== hoveredId,
+              )
+              .map((p) => (
+                <Html
+                  key={`plbl-${p.code}`}
+                  position={projectToWorld(
+                    p.centroid[0],
+                    p.centroid[1],
+                    unitH * 1.25,
+                    country,
+                  )}
+                  center
+                  zIndexRange={[7, 0]}
+                  style={{ pointerEvents: 'none' }}
+                >
+                  <div className={`map-3d-label ${theme}`}>
+                    <span className="map-3d-label-main">{p.name[uiLang]}</span>
+                  </div>
+                </Html>
+              ))}
         </>
       )}
 
-      {/* LEVEL 2B: PER-PROVINCE DISTRICTS OR ALL LAOS 148 DISTRICTS (Uniform palette, no inner/outer split) */}
-      {scope === 'districts' && (focusedProvinceCode || country === 'LA') &&
+      {/* LEVEL 2A: NATIONAL THAILAND 928 DISTRICTS (BATCHED + HIGHLIGHT OVERLAYS) */}
+      {!isGlobeView &&
+        scope === 'districts' &&
+        !focusedProvinceCode &&
+        country === 'TH' && (
+          <>
+            <MergedMapLayer
+              items={mergedDistrictItems}
+              unitH={unitH}
+              baseSpan={cameraPreset.span}
+              regionFilter={regionFilter}
+              regionColors={palette.regionColors}
+              dimColor={palette.dim}
+              borderColor={palette.border}
+              onSelect={handleSelect}
+              onHover={setHoveredId}
+            />
+            {nationalDistrictOverlays.map((dist) => {
+              const isHovered = hoveredId === dist.code;
+              const isSelected = selectedId === dist.code;
+              const isWrong = locateWrongFlashId === dist.code;
+              const isLocateCorrect =
+                mode === 'locate' && locateCorrectIds.includes(dist.code);
+              const isRecallFound =
+                mode === 'recall' && recallFoundIds.includes(dist.code);
+              const isRecallRevealed =
+                mode === 'recall' && recallRevealedIds.includes(dist.code);
+              const isHinted = mode === 'locate' && hintMatchId === dist.code;
+
+              let color = palette.hover;
+              if (isLocateCorrect || isRecallFound) color = palette.correct;
+              else if (isRecallRevealed) color = palette.revealed;
+              if (isHinted) color = palette.hint;
+              if (isSelected && mode === 'explore') color = palette.selected;
+              if (isWrong) color = palette.wrong;
+
+              return (
+                <MapBlock
+                  key={`ov-${dist.code}`}
+                  id={dist.code}
+                  geometry={dist.geometry}
+                  centroid={dist.centroid}
+                  targetHeight={unitH * 2.05}
+                  targetColor={color}
+                  borderColor={palette.borderActive}
+                  dimmed={false}
+                  labelText={uiLang === 'th' ? dist.name.th : dist.name.en}
+                  labelSubtext={
+                    dist.provinceName ? dist.provinceName[uiLang] : undefined
+                  }
+                  showLabel={
+                    isSelected ||
+                    isHovered ||
+                    isLocateCorrect ||
+                    isRecallFound ||
+                    isRecallRevealed
+                  }
+                  isHighlightedLabel={isSelected || isHovered}
+                  theme={theme}
+                  onSelect={handleSelect}
+                  onHover={setHoveredId}
+                />
+              );
+            })}
+          </>
+        )}
+
+      {/* LEVEL 2B: PER-PROVINCE DISTRICTS OR ALL LAOS 148 DISTRICTS */}
+      {!isGlobeView &&
+        scope === 'districts' &&
+        (focusedProvinceCode || country === 'LA') &&
         districtList.map((dist, idx) => {
           const inFilter =
             Boolean(focusedProvinceCode) ||
@@ -1903,85 +2348,90 @@ const SceneContent: React.FC = () => {
           );
         })}
 
-      {/* LEVEL 3A: NATIONAL THAILAND 7,425 SUBDISTRICT SHAPES (MERGED 2-DRAW-CALL LAYER + HIGHLIGHTS) */}
-      {scope === 'subdistricts' && !focusedProvinceCode && country === 'TH' && (
-        <>
-          <MergedMapLayer
-            items={mergedSubdistrictItems}
-            unitH={unitH}
-            regionFilter={regionFilter}
-            regionColors={palette.regionColors}
-            dimColor={palette.dim}
-            borderColor={palette.border}
-            onSelect={handleSelect}
-            onHover={setHoveredId}
-          />
-          {nationalSubdistrictOverlays.map((shape) => {
-            const isHovered = hoveredId === shape.shapeId;
-            const isSelected = selectedId === shape.shapeId;
-            const isWrong = locateWrongFlashId === shape.shapeId;
-            const anyLocateCorrect =
-              mode === 'locate' &&
-              shape.codes.some((c) => locateCorrectIds.includes(c));
-            const anyRecallFound =
-              mode === 'recall' &&
-              shape.codes.some((c) => recallFoundIds.includes(c));
-            const anyRecallRevealed =
-              mode === 'recall' &&
-              shape.codes.some((c) => recallRevealedIds.includes(c));
-            const isHinted = mode === 'locate' && hintMatchId === shape.shapeId;
+      {/* LEVEL 3A: NATIONAL THAILAND 7,425 SUBDISTRICT SHAPES */}
+      {!isGlobeView &&
+        scope === 'subdistricts' &&
+        !focusedProvinceCode &&
+        country === 'TH' && (
+          <>
+            <MergedMapLayer
+              items={mergedSubdistrictItems}
+              unitH={unitH}
+              baseSpan={cameraPreset.span}
+              regionFilter={regionFilter}
+              regionColors={palette.regionColors}
+              dimColor={palette.dim}
+              borderColor={palette.border}
+              onSelect={handleSelect}
+              onHover={setHoveredId}
+            />
+            {nationalSubdistrictOverlays.map((shape) => {
+              const isHovered = hoveredId === shape.shapeId;
+              const isSelected = selectedId === shape.shapeId;
+              const isWrong = locateWrongFlashId === shape.shapeId;
+              const anyLocateCorrect =
+                mode === 'locate' &&
+                shape.codes.some((c) => locateCorrectIds.includes(c));
+              const anyRecallFound =
+                mode === 'recall' &&
+                shape.codes.some((c) => recallFoundIds.includes(c));
+              const anyRecallRevealed =
+                mode === 'recall' &&
+                shape.codes.some((c) => recallRevealedIds.includes(c));
+              const isHinted = mode === 'locate' && hintMatchId === shape.shapeId;
 
-            let color = palette.hover;
-            if (anyLocateCorrect || anyRecallFound) color = palette.correct;
-            else if (anyRecallRevealed) color = palette.revealed;
-            if (isHinted) color = palette.hint;
-            if (isSelected && mode === 'explore') color = palette.selected;
-            if (isWrong) color = palette.wrong;
+              let color = palette.hover;
+              if (anyLocateCorrect || anyRecallFound) color = palette.correct;
+              else if (anyRecallRevealed) color = palette.revealed;
+              if (isHinted) color = palette.hint;
+              if (isSelected && mode === 'explore') color = palette.selected;
+              if (isWrong) color = palette.wrong;
 
-            const firstMeta = subdistrictMap.get(shape.codes[0]);
-            const labelText = firstMeta
-              ? uiLang === 'th'
-                ? firstMeta.th
-                : firstMeta.en
-              : shape.codes[0];
+              const firstMeta = subdistrictMap.get(shape.codes[0]);
+              const labelText = firstMeta
+                ? uiLang === 'th'
+                  ? firstMeta.th
+                  : firstMeta.en
+                : shape.codes[0];
 
-            return (
-              <MapBlock
-                key={`ov-${shape.shapeId}`}
-                id={shape.shapeId}
-                geometry={shape.geometry}
-                centroid={shape.centroid}
-                targetHeight={unitH * 2.15}
-                targetColor={color}
-                borderColor={palette.borderActive}
-                dimmed={false}
-                labelText={labelText}
-                labelSubtext={
-                  firstMeta
-                    ? uiLang === 'th'
-                      ? firstMeta.en
-                      : firstMeta.th
-                    : undefined
-                }
-                showLabel={
-                  isSelected ||
-                  isHovered ||
-                  anyLocateCorrect ||
-                  anyRecallFound ||
-                  anyRecallRevealed
-                }
-                isHighlightedLabel={isSelected || isHovered}
-                theme={theme}
-                onSelect={handleSelect}
-                onHover={setHoveredId}
-              />
-            );
-          })}
-        </>
-      )}
+              return (
+                <MapBlock
+                  key={`ov-${shape.shapeId}`}
+                  id={shape.shapeId}
+                  geometry={shape.geometry}
+                  centroid={shape.centroid}
+                  targetHeight={unitH * 2.15}
+                  targetColor={color}
+                  borderColor={palette.borderActive}
+                  dimmed={false}
+                  labelText={labelText}
+                  labelSubtext={
+                    firstMeta
+                      ? uiLang === 'th'
+                        ? firstMeta.en
+                        : firstMeta.th
+                      : undefined
+                  }
+                  showLabel={
+                    isSelected ||
+                    isHovered ||
+                    anyLocateCorrect ||
+                    anyRecallFound ||
+                    anyRecallRevealed
+                  }
+                  isHighlightedLabel={isSelected || isHovered}
+                  theme={theme}
+                  onSelect={handleSelect}
+                  onHover={setHoveredId}
+                />
+              );
+            })}
+          </>
+        )}
 
       {/* LEVEL 3B: SUBDISTRICTS OF ACTIVE PROVINCE (TH) */}
-      {scope === 'subdistricts' &&
+      {!isGlobeView &&
+        scope === 'subdistricts' &&
         focusedProvinceCode &&
         country === 'TH' &&
         activeProvince &&
@@ -2002,8 +2452,7 @@ const SceneContent: React.FC = () => {
           const anyRecallRevealed =
             mode === 'recall' &&
             shape.codes.some((c) => recallRevealedIds.includes(c));
-          const isHinted =
-            mode === 'locate' && hintMatchId === shape.shapeId;
+          const isHinted = mode === 'locate' && hintMatchId === shape.shapeId;
 
           let color = idx % 2 === 0 ? palette.baseA : palette.baseB;
           let targetHeight = isActiveDistrict
@@ -2090,8 +2539,8 @@ const SceneContent: React.FC = () => {
           );
         })}
 
-      {/* US STATE CAPITALS 3D GOLD PINS (Rendered strictly in Capitals mode) */}
-      {visibleCities.length > 0 && (
+      {/* 3D CRYSTAL CAPITAL BEACONS (FLAT WORLD CAPITALS & ALL 24 COUNTRY CAPITALS) */}
+      {!isGlobeView && visibleCities.length > 0 && (
         <CityMarkersLayer
           cities={visibleCities}
           country={country}
@@ -2110,7 +2559,7 @@ const SceneContent: React.FC = () => {
         />
       )}
 
-      <CameraRig />
+      <CameraRig isGlobeView={isGlobeView} />
     </>
   );
 };
@@ -2124,9 +2573,9 @@ export const Map3D: React.FC = () => {
       onContextMenu={(e) => e.preventDefault()}
     >
       <Canvas
-        shadows
-        dpr={[1, 2]}
-        camera={{ position: [0, 2100, 1400], fov: 42, near: 0.15, far: 18000 }}
+        frameloop="demand"
+        dpr={[1, 1.75]}
+        camera={{ position: [-42, 185, 570], fov: 42, near: 0.15, far: 18000 }}
         gl={{ antialias: true, powerPreference: 'high-performance' }}
       >
         <SceneContent />

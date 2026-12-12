@@ -14,6 +14,25 @@ interface ReleaseEntry {
 
 const RELEASE_HISTORY: ReleaseEntry[] = [
   {
+    version: 'Patch 1.0',
+    titleTh: 'ลูกโลก 3 มิติ · เพิ่ม 11 ประเทศ (ครบ 24) · โหมดเมืองหลวงโลก & ทุกประเทศ · ลดแล็คทั้งระบบ',
+    titleEn: '3D Globe Atlas, 11 New Countries (24 Total), Worldwide & National Capitals, Zone UI & Anti-Lag Engine',
+    bulletsTh: [
+      'ปรับหน้า Home ใหม่ให้นิ่งสะอาดตา นำพื้นหลังหมุดลอยและแสงเบลอรอบออกทั้งหมด พร้อมแบ่งหมวดโซนชัดเจน',
+      'เพิ่มมุมมอง "ลูกโลก 3 มิติ (3D Globe)" บนความละเอียด 50m คู่กับปุ่มสลับเป็น "แผนที่โลกแบน 3 มิติ" และแบ่งโซนทวีปครบ',
+      'เพิ่ม 11 ประเทศใหม่รวมเป็น 24 ประเทศพร้อมฝึก: อาเซียน (กัมพูชา 24, เวียดนาม 63, มาเลเซีย 16, อินโดนีเซีย 33, ฟิลิปปินส์ 17), เอเชีย (ไต้หวัน 21, อินเดีย 36), ยุโรป (เยอรมนี 16, อิตาลี 20), และอเมริกา (เม็กซิโก 32, อาร์เจนตินา 24)',
+      'เพิ่มโหมด "คลิกหา" และ "พิมพ์ตอบ" ในหมวดประเทศทั่วโลก (177 ประเทศ) รวมถึงโหมด "เมืองหลวง" ทั้ง 177 เมืองหลวงโลก และเมืองหลวงประจำเขตในทั้ง 24 ประเทศ',
+      'ลดอาการแล็คอย่างมาก: โหลดข้อมูลประเทศแบบ On-Demand (Lazy Chunking), รวมเรนเดอร์พื้นที่เป็น Batch, ใช้ขอบชายแดน LOD (ลดขอบเมื่อซูมออก), และถอด backdrop-blur ที่กิน GPU',
+    ],
+    bulletsEn: [
+      'Decluttered Home screen cleanly with Zone tabs & removed floating pins/blur orbs',
+      'Launched true spherical 3D Globe view (50m boundaries) alongside instant Flat 3D Map toggle & Continent Zone filters',
+      'Added 11 new countries (24 playable total): Cambodia (24), Vietnam (63), Malaysia (16), Indonesia (33), Philippines (17), Taiwan (21), India (36), Germany (16), Italy (20), Mexico (32), Argentina (24)',
+      'Enabled Locate & Recall quizzes for all 177 World Nations plus dedicated Capitals quiz mode across the World (177 capitals) and every playable country (24 nations)',
+      'Major anti-lag overhaul: lazy per-country dynamic imports, on-demand R3F rendering, batched merged meshes, zoom-out border LOD, and GPU-friendly surfaces',
+    ],
+  },
+  {
     version: 'Patch 0.9',
     titleTh: 'เพิ่มอีก 6 ประเทศทั่วโลก (อังกฤษ ฝรั่งเศส สเปน รัสเซีย แคนาดา ออสเตรเลีย) · สีเขียวเดียวบนแผนที่โลก',
     titleEn: 'UK, France, Spain, Russia, Canada & Australia + Unified Green World Map Highlights',
@@ -34,7 +53,7 @@ const RELEASE_HISTORY: ReleaseEntry[] = [
     titleEn: 'Global 3D World Atlas, China (33), Brazil (27) & Worldwide "Coming Soon" Nations',
     bulletsTh: [
       'จัดวางเลย์เอาท์ใหม่เป็นแผนที่โลก 3 มิติเต็มรูปแบบ (World Equirectangular) ทุกประเทศตั้งอยู่บนพิกัดจริงรอบโลก รวมถึงอะแลสกาและฮาวายของสหรัฐฯ',
-      'เพิ่มประเทศจีนครบ 33 เขตระดับมณฑล (22 มณฑล 4 มหานคร 5 เขตปกครองตนเอง 2 เขตบริหารพิเศษ) และประเทศบราซิลครบ 27 พื้นที่ (26 รัฐ + 1 เขตสหพันธ์)',
+      'เพิ่มประเทศจีนครบ 33 เขตระดับมณฑล (22 มณฑล 4 มหานคร 5 เขตปกครองตนเอง และ 2 เขตบริหารพิเศษ) และประเทศบราซิลครบ 27 พื้นที่ (26 รัฐ + 1 เขตสหพันธ์)',
       'แสดงประเทศอื่นทั่วโลกอีก 170 ประเทศเป็นบล็อกแผนที่โลกแบบโต้ตอบได้ เมื่อชี้หรือคลิกจะแสดงชื่อไทย-อังกฤษพร้อมป้าย "เร็ว ๆ นี้ (Coming Soon)"',
     ],
     bulletsEn: [
@@ -179,7 +198,7 @@ export const AboutModal: React.FC = () => {
             <div>
               <h2 id="about-modal-title">{t.aboutTitle}</h2>
               <span className="patch-tag-italic">
-                v0.9 · World (177) · 13 Playable · TH · LA · MM · CN · BR · US · JP · GB · FR · ES · RU · CA · AU
+                v1.0 · 3D Globe · 177 Nations &amp; Capitals · 24 Playable Countries
               </span>
             </div>
           </div>
@@ -221,7 +240,7 @@ export const AboutModal: React.FC = () => {
             <>
               <p className="modal-lead">{t.aboutDesc}</p>
 
-              <h3>Patch 0.9</h3>
+              <h3>Patch 1.0</h3>
               <ul className="modal-list">
                 {(uiLang === 'th'
                   ? RELEASE_HISTORY[0].bulletsTh
@@ -238,7 +257,7 @@ export const AboutModal: React.FC = () => {
 
               <h3>{t.aboutDataTitle}</h3>
               <p className="modal-note">
-                Thailand: GeoThai / OCHA COD-AB · Laos: geoBoundaries · UK: ONS / martinjc · France &amp; Spain: IGN Regions / CCAA · USA: PublicaMundi · Japan: dataofjapan/land · World / MM / CN / BR / RU / CA / AU: Natural Earth
+                Thailand: GeoThai / OCHA COD-AB · Laos &amp; Philippines: geoBoundaries / PSA · UK: ONS · France &amp; Spain: IGN · USA: PublicaMundi · Japan: dataofjapan/land · Italy: Openpolis · World (50m), ASEAN, Asia, Europe, Americas &amp; Oceania: Natural Earth 10m / 50m
               </p>
             </>
           ) : (

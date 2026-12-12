@@ -102,7 +102,7 @@ CONTINENT_TH = {
     "Seven seas (open ocean)": "หมู่เกาะมหาสมุทร",
 }
 
-# Playable country ADM0_A3 -> 7erra CountryCode
+# Playable country ADM0_A3 -> 7erra CountryCode (24 Playable Nations in Patch 1.0)
 WORLD_PLAYABLE_MAP = {
     "THA": "TH",
     "LAO": "LA",
@@ -117,6 +117,17 @@ WORLD_PLAYABLE_MAP = {
     "RUS": "RU",
     "CAN": "CA",
     "AUS": "AU",
+    "ARG": "AR",
+    "MYS": "MY",
+    "KHM": "KH",
+    "IDN": "ID",
+    "ITA": "IT",
+    "MEX": "MX",
+    "TWN": "TW",
+    "VNM": "VN",
+    "PHL": "PH",
+    "DEU": "DE",
+    "IND": "IN",
 }
 
 # Complete Thai + English dictionary for all 177 countries in world.json

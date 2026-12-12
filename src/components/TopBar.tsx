@@ -1,90 +1,98 @@
 import React from 'react';
-import {
-  BarChart3,
-  ChevronDown,
-  Globe,
-  Info,
-  Landmark,
-  Layers,
-  Moon,
-  Settings,
-  Sun,
-  User,
-} from 'lucide-react';
+import { Globe, Info, Map as MapIcon, MapPin, Moon, Settings, Sun } from 'lucide-react';
 import { useTerraStore } from '../store/useTerraStore';
 import { translations } from '../i18n/translations';
+import {
+  COUNTRY_BY_CODE,
+  COUNTRY_CATALOG,
+  COUNTRY_ZONES,
+} from '../data/countryCatalog';
 import type { CountryCode } from '../types/geo';
 import logoImg from '../assets/logo.png';
 
 export const TopBar: React.FC = () => {
   const {
     country,
-    username,
+    activeProvince,
     uiLang,
     theme,
     fontScale,
+    username,
     scope,
+    worldProjection,
     focusedProvinceCode,
-    activeProvince,
+    focusedDistrictCode,
+    selectedComingSoon,
+    showHome,
+    loadingCountry,
     setShowHome,
     setCountry,
-    enterWorldOverview,
+    setScope,
+    setWorldProjection,
     setUiLang,
     toggleTheme,
     increaseFontScale,
     decreaseFontScale,
-    setScope,
-    openChangelog,
-    setAboutOpen,
-    setProgressOpen,
     setSettingsOpen,
+    setAboutOpen,
+    setAboutTab,
+    enterAllDistricts,
+    enterAllSubdistricts,
+    enterLaosDistricts,
   } = useTerraStore();
 
   const t = translations[uiLang];
 
-  const contextLabel =
-    focusedProvinceCode && activeProvince
-      ? activeProvince.meta.name[uiLang]
-      : country === 'WORLD'
-        ? `${t.countryWorld} · ${t.worldAdminSummary}`
-        : country === 'CN'
-          ? `${t.countryChina} · ${t.cnAdminSummary}`
-          : country === 'BR'
-            ? `${t.countryBrazil} · ${t.brAdminSummary}`
-            : country === 'GB'
-              ? `${t.countryUk} · ${t.gbAdminSummary}`
-              : country === 'FR'
-                ? `${t.countryFrance} · ${t.frAdminSummary}`
-                : country === 'ES'
-                  ? `${t.countrySpain} · ${t.esAdminSummary}`
-                  : country === 'RU'
-                    ? `${t.countryRussia} · ${t.ruAdminSummary}`
-                    : country === 'CA'
-                      ? `${t.countryCanada} · ${t.caAdminSummary}`
-                      : country === 'AU'
-                        ? `${t.countryAustralia} · ${t.auAdminSummary}`
-                        : country === 'US'
-                          ? scope === 'capitals'
-                            ? `${t.countryUsa} · ${t.usCapitalsSummary}`
-                            : `${t.countryUsa} · ${t.usAdminSummary}`
-                          : country === 'JP'
-                            ? `${t.countryJapan} · ${t.jpAdminSummary}`
-                            : country === 'MM'
-                              ? `${t.countryMyanmar} · ${t.mmAdminSummary}`
-                              : country === 'LA'
-                                ? scope === 'districts'
-                                  ? `${t.countryLaos} · 148 ${t.districtsCountLabel}`
-                                  : `${t.countryLaos} · ${t.laAdminSummary}`
-                                : scope === 'districts'
-                                  ? t.allDistrictsTitle
-                                  : scope === 'subdistricts'
-                                    ? t.allSubdistrictsNationalTitle
-                                    : `${t.countryThailand} · ${t.thAdminSummary}`;
+  if (showHome) return null;
+
+  const isWorld = country === 'WORLD';
+  const entry = !isWorld ? COUNTRY_BY_CODE[country] : null;
+  const focusedDistrictObj = activeProvince?.districts.find(
+    (d) => d.code === focusedDistrictCode,
+  );
+
+  let contextLabel = t.worldAdminSummary;
+  if (isWorld) {
+    contextLabel =
+      selectedComingSoon && !selectedComingSoon.playableCode
+        ? `${selectedComingSoon.name[uiLang]} · ${t.comingSoonBadge}`
+        : scope === 'capitals'
+          ? t.scopeWorldCapitals
+          : t.worldAdminSummary;
+  } else if (country === 'TH') {
+    if (scope === 'capitals') {
+      contextLabel = entry ? entry.capitalScope[uiLang] : t.scopeCapitalsGeneric;
+    } else if (!focusedProvinceCode) {
+      contextLabel =
+        scope === 'provinces'
+          ? entry?.summary[uiLang] ?? ''
+          : scope === 'districts'
+            ? t.allThailandDistrictsLabel
+            : t.allThailandSubdistrictsLabel;
+    } else if (activeProvince) {
+      contextLabel =
+        focusedDistrictObj && scope === 'subdistricts'
+          ? `${activeProvince.meta.name[uiLang]} · ${focusedDistrictObj.name[uiLang]}`
+          : activeProvince.meta.name[uiLang];
+    }
+  } else if (country === 'LA') {
+    if (scope === 'capitals') {
+      contextLabel = entry ? entry.capitalScope[uiLang] : t.scopeCapitalsGeneric;
+    } else if (scope === 'districts') {
+      contextLabel = focusedProvinceCode
+        ? `${activeProvince?.meta.name[uiLang] ?? focusedProvinceCode} · ${t.scopeDistricts}`
+        : t.allLaosDistrictsLabel;
+    } else {
+      contextLabel = entry?.summary[uiLang] ?? '';
+    }
+  } else if (entry) {
+    contextLabel =
+      scope === 'capitals' ? entry.capitalScope[uiLang] : entry.summary[uiLang];
+  }
 
   return (
     <header className="topbar">
       <div className="topbar-left">
-        {/* Top-left 7erra brand icon / title opens Home */}
         <button
           type="button"
           className="brand-button"
@@ -95,220 +103,206 @@ export const TopBar: React.FC = () => {
           <div className="brand-text">
             <div className="brand-title-row">
               <h1 className="brand-title">{t.brandName}</h1>
-              <span
-                className="patch-tag clickable"
-                onClick={(e) => {
-                  e.stopPropagation();
-                  openChangelog();
-                }}
-              >
-                {t.patchLabel}
-              </span>
+              <span className="patch-tag">{t.patchLabel}</span>
             </div>
-            <p className="brand-subtitle">{contextLabel}</p>
+            <span className="brand-subtitle">
+              {username.trim() || 'คุณภูมิศาสตร์'} ·{' '}
+              {loadingCountry
+                ? uiLang === 'th'
+                  ? 'กำลังโหลดข้อมูล...'
+                  : 'Loading country data...'
+                : contextLabel}
+            </span>
           </div>
         </button>
 
-        {/* Global World Hub + Playable Country Switcher (compact on Desktop & Mobile 390px) */}
-        <div className="world-jump-switch" role="group" aria-label="World Region Hub">
-          <button
-            type="button"
-            className={`prov-btn ${country === 'WORLD' ? 'active' : ''}`}
-            onClick={enterWorldOverview}
+        <div className="top-nav-group">
+          <select
+            className="top-country-select"
+            value={country}
+            aria-label={t.countryWorld}
+            onChange={(e) => {
+              const next = e.target.value as CountryCode;
+              setCountry(next, 'all', 'provinces');
+            }}
           >
-            <Globe size={13} />
-            <span>{t.worldBtnLabel}</span>
-          </button>
+            <option value="WORLD">
+              🌍 {t.countryWorld} (177)
+            </option>
+            {COUNTRY_ZONES.map((z) => {
+              const list = COUNTRY_CATALOG.filter((c) => c.zone === z.id);
+              return (
+                <optgroup key={z.id} label={z.label[uiLang]}>
+                  {list.map((c) => (
+                    <option key={c.code} value={c.code}>
+                      {c.code} · {c.name[uiLang]} ({c.unitCount})
+                    </option>
+                  ))}
+                </optgroup>
+              );
+            })}
+          </select>
 
-          <div className="topbar-country-select-wrap">
-            <select
-              className="topbar-country-select"
-              value={country}
-              onChange={(e) => {
-                const val = e.target.value as CountryCode;
-                if (val === 'WORLD') enterWorldOverview();
-                else setCountry(val, 'all');
-              }}
-              aria-label={uiLang === 'th' ? 'เลือกประเทศ' : 'Select Country'}
-            >
-              {country === 'WORLD' && (
-                <option value="WORLD">
-                  {uiLang === 'th' ? 'เลือกประเทศ (13)...' : 'Pick Country (13)...'}
-                </option>
-              )}
-              <option value="TH">
-                {uiLang === 'th' ? 'ไทย (77 จังหวัด)' : 'Thailand (77)'}
-              </option>
-              <option value="LA">
-                {uiLang === 'th' ? 'ลาว (18 แขวง)' : 'Laos (18)'}
-              </option>
-              <option value="MM">
-                {uiLang === 'th' ? 'เมียนมา (14 รัฐ/เขต)' : 'Myanmar (14)'}
-              </option>
-              <option value="CN">
-                {uiLang === 'th' ? 'จีน (33 มณฑล/เขต)' : 'China (33)'}
-              </option>
-              <option value="BR">
-                {uiLang === 'th' ? 'บราซิล (27 รัฐ)' : 'Brazil (27)'}
-              </option>
-              <option value="US">
-                {uiLang === 'th' ? 'สหรัฐฯ (50 รัฐ)' : 'USA (50)'}
-              </option>
-              <option value="JP">
-                {uiLang === 'th' ? 'ญี่ปุ่น (47 จังหวัด)' : 'Japan (47)'}
-              </option>
-              <option value="GB">
-                {uiLang === 'th' ? 'อังกฤษ/สหราชอาณาจักร (12)' : 'United Kingdom (12)'}
-              </option>
-              <option value="FR">
-                {uiLang === 'th' ? 'ฝรั่งเศส (13 แคว้น)' : 'France (13)'}
-              </option>
-              <option value="ES">
-                {uiLang === 'th' ? 'สเปน (19 แคว้น)' : 'Spain (19)'}
-              </option>
-              <option value="RU">
-                {uiLang === 'th' ? 'รัสเซีย (83 เขตสหพันธรัฐ)' : 'Russia (83)'}
-              </option>
-              <option value="CA">
-                {uiLang === 'th' ? 'แคนาดา (13 รัฐ/ดินแดน)' : 'Canada (13)'}
-              </option>
-              <option value="AU">
-                {uiLang === 'th' ? 'ออสเตรเลีย (8 รัฐ/ดินแดน)' : 'Australia (8)'}
-              </option>
-              <option value="_SOON" disabled>
-                {uiLang === 'th'
-                  ? '— 164 ประเทศอื่น: เร็ว ๆ นี้ —'
-                  : '— 164 Other Nations: Coming Soon —'}
-              </option>
-            </select>
-            <ChevronDown size={12} className="topbar-select-chevron" />
-          </div>
+          {/* World Projection Pill Switch: 3D Globe vs Flat World Map */}
+          {isWorld && (
+            <div className="pill-group" role="group" aria-label="World Projection">
+              <button
+                type="button"
+                className={`pill-btn ${worldProjection === 'globe' ? 'active' : ''}`}
+                onClick={() => setWorldProjection('globe')}
+              >
+                <Globe size={13} />
+                <span>{t.globeLabel}</span>
+              </button>
+              <button
+                type="button"
+                className={`pill-btn ${worldProjection === 'flat' ? 'active' : ''}`}
+                onClick={() => setWorldProjection('flat')}
+              >
+                <MapIcon size={13} />
+                <span>{t.flatLabel}</span>
+              </button>
+            </div>
+          )}
+
+          {/* World Scope Switcher: Countries (177) vs World Capitals (177) */}
+          {isWorld && (
+            <div className="pill-group" role="tablist">
+              <button
+                type="button"
+                role="tab"
+                aria-selected={scope === 'provinces'}
+                className={`pill-btn ${scope === 'provinces' ? 'active' : ''}`}
+                onClick={() => setScope('provinces')}
+              >
+                {t.scopeWorldCountries}
+              </button>
+              <button
+                type="button"
+                role="tab"
+                aria-selected={scope === 'capitals'}
+                className={`pill-btn ${scope === 'capitals' ? 'active' : ''}`}
+                onClick={() => setScope('capitals')}
+              >
+                <MapPin size={12} />
+                <span>{t.scopeWorldCapitals}</span>
+              </button>
+            </div>
+          )}
+
+          {/* Country Scope Switchers */}
+          {country === 'TH' && (
+            <div className="pill-group" role="tablist">
+              <button
+                type="button"
+                role="tab"
+                aria-selected={scope === 'provinces'}
+                className={`pill-btn ${scope === 'provinces' ? 'active' : ''}`}
+                onClick={() => setScope('provinces')}
+              >
+                {entry?.adminScope[uiLang]}
+              </button>
+              <button
+                type="button"
+                role="tab"
+                aria-selected={scope === 'capitals'}
+                className={`pill-btn ${scope === 'capitals' ? 'active' : ''}`}
+                onClick={() => setScope('capitals')}
+              >
+                <MapPin size={12} />
+                <span>{t.scopeCapitalsGeneric}</span>
+              </button>
+              <button
+                type="button"
+                role="tab"
+                aria-selected={scope === 'districts'}
+                className={`pill-btn ${scope === 'districts' ? 'active' : ''}`}
+                onClick={() => {
+                  if (!focusedProvinceCode) enterAllDistricts('all');
+                  else setScope('districts');
+                }}
+              >
+                {t.scopeDistricts}
+              </button>
+              <button
+                type="button"
+                role="tab"
+                aria-selected={scope === 'subdistricts'}
+                className={`pill-btn ${scope === 'subdistricts' ? 'active' : ''}`}
+                onClick={() => {
+                  if (!focusedProvinceCode) enterAllSubdistricts('all');
+                  else setScope('subdistricts');
+                }}
+              >
+                {t.scopeSubdistricts}
+              </button>
+            </div>
+          )}
+
+          {country === 'LA' && (
+            <div className="pill-group" role="tablist">
+              <button
+                type="button"
+                role="tab"
+                aria-selected={scope === 'provinces'}
+                className={`pill-btn ${scope === 'provinces' ? 'active' : ''}`}
+                onClick={() => setScope('provinces')}
+              >
+                {entry?.adminScope[uiLang]}
+              </button>
+              <button
+                type="button"
+                role="tab"
+                aria-selected={scope === 'capitals'}
+                className={`pill-btn ${scope === 'capitals' ? 'active' : ''}`}
+                onClick={() => setScope('capitals')}
+              >
+                <MapPin size={12} />
+                <span>{t.scopeCapitalsGeneric}</span>
+              </button>
+              <button
+                type="button"
+                role="tab"
+                aria-selected={scope === 'districts'}
+                className={`pill-btn ${scope === 'districts' ? 'active' : ''}`}
+                onClick={() => enterLaosDistricts('all')}
+              >
+                {t.scopeDistricts}
+              </button>
+            </div>
+          )}
+
+          {!isWorld && country !== 'TH' && country !== 'LA' && entry && (
+            <div className="pill-group" role="tablist">
+              <button
+                type="button"
+                role="tab"
+                aria-selected={scope === 'provinces'}
+                className={`pill-btn ${scope === 'provinces' ? 'active' : ''}`}
+                onClick={() => setScope('provinces')}
+              >
+                {entry.adminScope[uiLang]}
+              </button>
+              <button
+                type="button"
+                role="tab"
+                aria-selected={scope === 'capitals'}
+                className={`pill-btn ${scope === 'capitals' ? 'active' : ''}`}
+                onClick={() => setScope('capitals')}
+              >
+                <MapPin size={12} />
+                <span>{entry.capitalScope[uiLang]}</span>
+              </button>
+            </div>
+          )}
         </div>
       </div>
 
       <div className="topbar-right">
-        {/* Scope Switcher */}
-        <div className="scope-switch" role="group" aria-label="Map Scope">
-          {country === 'WORLD' ? (
-            <button type="button" className="scope-btn active">
-              <Globe size={13} />
-              <span>{t.scopeWorld}</span>
-            </button>
-          ) : country === 'US' ? (
-            <>
-              <button
-                type="button"
-                className={`scope-btn ${scope !== 'capitals' ? 'active' : ''}`}
-                onClick={() => void setScope('provinces')}
-              >
-                <Layers size={13} />
-                <span>{t.scopeStates}</span>
-              </button>
-              <button
-                type="button"
-                className={`scope-btn ${scope === 'capitals' ? 'active' : ''}`}
-                onClick={() => void setScope('capitals')}
-              >
-                <Landmark size={13} />
-                <span>{t.scopeCapitals}</span>
-              </button>
-            </>
-          ) : country === 'JP' ? (
-            <button type="button" className="scope-btn active">
-              <Layers size={13} />
-              <span>{t.scopePrefectures}</span>
-            </button>
-          ) : country === 'MM' ? (
-            <button type="button" className="scope-btn active">
-              <Layers size={13} />
-              <span>{t.scopeDivisions}</span>
-            </button>
-          ) : country === 'CN' ? (
-            <button type="button" className="scope-btn active">
-              <Layers size={13} />
-              <span>{t.scopeChinaDivisions}</span>
-            </button>
-          ) : country === 'BR' ? (
-            <button type="button" className="scope-btn active">
-              <Layers size={13} />
-              <span>{t.scopeBrazilStates}</span>
-            </button>
-          ) : country === 'GB' ? (
-            <button type="button" className="scope-btn active">
-              <Layers size={13} />
-              <span>{t.scopeUkRegions}</span>
-            </button>
-          ) : country === 'FR' ? (
-            <button type="button" className="scope-btn active">
-              <Layers size={13} />
-              <span>{t.scopeFranceRegions}</span>
-            </button>
-          ) : country === 'ES' ? (
-            <button type="button" className="scope-btn active">
-              <Layers size={13} />
-              <span>{t.scopeSpainCommunities}</span>
-            </button>
-          ) : country === 'RU' ? (
-            <button type="button" className="scope-btn active">
-              <Layers size={13} />
-              <span>{t.scopeRussiaSubjects}</span>
-            </button>
-          ) : country === 'CA' ? (
-            <button type="button" className="scope-btn active">
-              <Layers size={13} />
-              <span>{t.scopeCanadaProvinces}</span>
-            </button>
-          ) : country === 'AU' ? (
-            <button type="button" className="scope-btn active">
-              <Layers size={13} />
-              <span>{t.scopeAustraliaStates}</span>
-            </button>
-          ) : (
-            <>
-              <button
-                type="button"
-                className={`scope-btn ${scope === 'provinces' ? 'active' : ''}`}
-                onClick={() => void setScope('provinces')}
-              >
-                <Layers size={13} />
-                <span>{t.scopeProvinces}</span>
-              </button>
-              <button
-                type="button"
-                className={`scope-btn ${scope === 'districts' ? 'active' : ''}`}
-                onClick={() => void setScope('districts')}
-              >
-                <span>{t.scopeDistricts}</span>
-              </button>
-              {country === 'TH' && (
-                <button
-                  type="button"
-                  className={`scope-btn ${scope === 'subdistricts' ? 'active' : ''}`}
-                  onClick={() => void setScope('subdistricts')}
-                >
-                  <span>{t.scopeSubdistricts}</span>
-                </button>
-              )}
-            </>
-          )}
-        </div>
-
-        {/* User badge on desktop */}
-        <button
-          type="button"
-          className="user-pill-btn"
-          onClick={() => setShowHome(true)}
-          title={t.homeTitle}
-        >
-          <User size={13} className="accent-teal-icon" />
-          <span>{username.trim() || 'คุณภูมิศาสตร์'}</span>
-        </button>
-
-        {/* Text Scale A- / A+ */}
-        <div className="font-scale-switch" role="group" aria-label="Text Size">
+        <div className="text-scale-group">
           <button
             type="button"
-            className="scale-btn"
+            className="text-scale-btn"
             onClick={decreaseFontScale}
             disabled={fontScale <= 0.88}
             title={t.textSmaller}
@@ -318,7 +312,7 @@ export const TopBar: React.FC = () => {
           </button>
           <button
             type="button"
-            className="scale-btn"
+            className="text-scale-btn"
             onClick={increaseFontScale}
             disabled={fontScale >= 1.22}
             title={t.textLarger}
@@ -328,17 +322,17 @@ export const TopBar: React.FC = () => {
           </button>
         </div>
 
-        <div className="lang-switch" role="group" aria-label={t.uiLangLabel}>
+        <div className="lang-toggle-mini">
           <button
             type="button"
-            className={`lang-btn ${uiLang === 'th' ? 'active' : ''}`}
+            className={`mini-pill ${uiLang === 'th' ? 'active' : ''}`}
             onClick={() => setUiLang('th')}
           >
             ไทย
           </button>
           <button
             type="button"
-            className={`lang-btn ${uiLang === 'en' ? 'active' : ''}`}
+            className={`mini-pill ${uiLang === 'en' ? 'active' : ''}`}
             onClick={() => setUiLang('en')}
           >
             EN
@@ -348,11 +342,11 @@ export const TopBar: React.FC = () => {
         <button
           type="button"
           className="icon-btn"
-          onClick={() => setProgressOpen(true)}
-          title={t.progressTitle}
-          aria-label={t.progressTitle}
+          onClick={toggleTheme}
+          title={t.settingThemeLabel}
+          aria-label={t.settingThemeLabel}
         >
-          <BarChart3 size={15} />
+          {theme === 'dark' ? <Sun size={16} /> : <Moon size={16} />}
         </button>
 
         <button
@@ -362,25 +356,20 @@ export const TopBar: React.FC = () => {
           title={t.settingsTitle}
           aria-label={t.settingsTitle}
         >
-          <Settings size={15} />
+          <Settings size={16} />
         </button>
 
         <button
           type="button"
-          className="icon-btn theme-nav-btn"
-          onClick={toggleTheme}
-          aria-label="Toggle Theme"
-        >
-          {theme === 'dark' ? <Sun size={15} /> : <Moon size={15} />}
-        </button>
-
-        <button
-          type="button"
-          className="icon-btn about-nav-btn"
-          onClick={() => setAboutOpen(true)}
+          className="icon-btn"
+          onClick={() => {
+            setAboutTab('overview');
+            setAboutOpen(true);
+          }}
+          title={t.aboutTitle}
           aria-label={t.aboutTitle}
         >
-          <Info size={15} />
+          <Info size={16} />
         </button>
       </div>
     </header>

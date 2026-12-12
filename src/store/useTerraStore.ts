@@ -22,8 +22,15 @@ import type {
   ThailandProvincesDataset,
   WorldCountryItem,
   WorldDataset,
+  WorldProjection,
+  WorldZoneFilter,
 } from '../types/geo';
-import { cameraForBounds, computeWorldBounds } from '../utils/geoTo3d';
+import {
+  cameraForBounds,
+  cameraForGlobeOverview,
+  cameraForGlobeTarget,
+  computeWorldBounds,
+} from '../utils/geoTo3d';
 import { findMatchingCandidate } from '../utils/matching';
 import {
   playClickSound,
@@ -32,51 +39,139 @@ import {
   playSuccessSound,
   setSoundEnabled as setAudioSoundEnabled,
 } from '../utils/sound';
+import worldJson from '../data/world.json';
 import thProvincesJson from '../data/th-provinces.json';
-import thAllDistrictsJson from '../data/th-all-districts.json';
 import laosJson from '../data/laos.json';
 import myanmarJson from '../data/myanmar.json';
+import cambodiaJson from '../data/cambodia.json';
+import malaysiaJson from '../data/malaysia.json';
+import indonesiaJson from '../data/indonesia.json';
+import vietnamJson from '../data/vietnam.json';
+import philippinesJson from '../data/philippines.json';
 import chinaJson from '../data/china.json';
-import brazilJson from '../data/brazil.json';
-import usaJson from '../data/usa.json';
 import japanJson from '../data/japan.json';
+import taiwanJson from '../data/taiwan.json';
+import indiaJson from '../data/india.json';
 import ukJson from '../data/uk.json';
 import franceJson from '../data/france.json';
+import germanyJson from '../data/germany.json';
+import italyJson from '../data/italy.json';
 import spainJson from '../data/spain.json';
-import canadaJson from '../data/canada.json';
-import australiaJson from '../data/australia.json';
 import russiaJson from '../data/russia.json';
-import worldJson from '../data/world.json';
-import th10Json from '../data/provinces/th-10.json';
-import th11Json from '../data/provinces/th-11.json';
+import usaJson from '../data/usa.json';
+import canadaJson from '../data/canada.json';
+import mexicoJson from '../data/mexico.json';
+import brazilJson from '../data/brazil.json';
+import argentinaJson from '../data/argentina.json';
+import australiaJson from '../data/australia.json';
 
-const THAILAND_DATA = thProvincesJson as unknown as ThailandProvincesDataset;
-const ALL_DISTRICTS_DATA = thAllDistrictsJson as unknown as AllDistrictsDataset;
-const LAOS_DATA = laosJson as unknown as LaosDataset;
-const MYANMAR_DATA = myanmarJson as unknown as CountryAdm1Dataset;
-const CHINA_DATA = chinaJson as unknown as CountryAdm1Dataset;
-const BRAZIL_DATA = brazilJson as unknown as CountryAdm1Dataset;
-const USA_DATA = usaJson as unknown as CountryAdm1Dataset;
-const JAPAN_DATA = japanJson as unknown as CountryAdm1Dataset;
-const UK_DATA = ukJson as unknown as CountryAdm1Dataset;
-const FRANCE_DATA = franceJson as unknown as CountryAdm1Dataset;
-const SPAIN_DATA = spainJson as unknown as CountryAdm1Dataset;
-const CANADA_DATA = canadaJson as unknown as CountryAdm1Dataset;
-const AUSTRALIA_DATA = australiaJson as unknown as CountryAdm1Dataset;
-const RUSSIA_DATA = russiaJson as unknown as CountryAdm1Dataset;
+export type AnyCountryDataset =
+  | ThailandProvincesDataset
+  | LaosDataset
+  | CountryAdm1Dataset;
+
 const WORLD_DATA = worldJson as unknown as WorldDataset;
+
+const INITIAL_COUNTRY_CACHE: Record<
+  Exclude<CountryCode, 'WORLD'>,
+  AnyCountryDataset
+> = {
+  TH: thProvincesJson as unknown as ThailandProvincesDataset,
+  LA: laosJson as unknown as LaosDataset,
+  MM: myanmarJson as unknown as CountryAdm1Dataset,
+  KH: cambodiaJson as unknown as CountryAdm1Dataset,
+  MY: malaysiaJson as unknown as CountryAdm1Dataset,
+  ID: indonesiaJson as unknown as CountryAdm1Dataset,
+  VN: vietnamJson as unknown as CountryAdm1Dataset,
+  PH: philippinesJson as unknown as CountryAdm1Dataset,
+  CN: chinaJson as unknown as CountryAdm1Dataset,
+  JP: japanJson as unknown as CountryAdm1Dataset,
+  TW: taiwanJson as unknown as CountryAdm1Dataset,
+  IN: indiaJson as unknown as CountryAdm1Dataset,
+  GB: ukJson as unknown as CountryAdm1Dataset,
+  FR: franceJson as unknown as CountryAdm1Dataset,
+  DE: germanyJson as unknown as CountryAdm1Dataset,
+  IT: italyJson as unknown as CountryAdm1Dataset,
+  ES: spainJson as unknown as CountryAdm1Dataset,
+  RU: russiaJson as unknown as CountryAdm1Dataset,
+  US: usaJson as unknown as CountryAdm1Dataset,
+  CA: canadaJson as unknown as CountryAdm1Dataset,
+  MX: mexicoJson as unknown as CountryAdm1Dataset,
+  BR: brazilJson as unknown as CountryAdm1Dataset,
+  AR: argentinaJson as unknown as CountryAdm1Dataset,
+  AU: australiaJson as unknown as CountryAdm1Dataset,
+};
 
 const PROVINCE_MODULES = import.meta.glob<{ default: ProvinceDataset }>(
   '../data/provinces/th-*.json',
 );
 
-const EAGER_PROVINCES: Record<string, ProvinceDataset> = {
-  '10': th10Json as unknown as ProvinceDataset,
-  '11': th11Json as unknown as ProvinceDataset,
+const COUNTRY_PAD_FACTOR: Record<Exclude<CountryCode, 'WORLD'>, number> = {
+  TH: 0.72,
+  LA: 0.8,
+  MM: 0.78,
+  KH: 0.8,
+  MY: 0.72,
+  ID: 0.62,
+  VN: 0.76,
+  PH: 0.76,
+  CN: 0.66,
+  JP: 0.78,
+  TW: 0.82,
+  IN: 0.72,
+  GB: 0.8,
+  FR: 0.78,
+  DE: 0.8,
+  IT: 0.78,
+  ES: 0.76,
+  RU: 0.56,
+  US: 0.58,
+  CA: 0.62,
+  MX: 0.72,
+  BR: 0.74,
+  AR: 0.74,
+  AU: 0.68,
+};
+
+const COUNTRY_PROGRESS_PREFIX: Record<Exclude<CountryCode, 'WORLD'>, string> = {
+  TH: 'th-provinces',
+  LA: 'la-provinces',
+  MM: 'mm-divisions',
+  KH: 'kh-provinces',
+  MY: 'my-states',
+  ID: 'id-provinces',
+  VN: 'vn-provinces',
+  PH: 'ph-regions',
+  CN: 'cn-divisions',
+  JP: 'jp-prefectures',
+  TW: 'tw-divisions',
+  IN: 'in-states',
+  GB: 'gb-regions',
+  FR: 'fr-regions',
+  DE: 'de-states',
+  IT: 'it-regions',
+  ES: 'es-communities',
+  RU: 'ru-subjects',
+  US: 'us-states',
+  CA: 'ca-provinces',
+  MX: 'mx-states',
+  BR: 'br-states',
+  AR: 'ar-provinces',
+  AU: 'au-states',
+};
+
+const GLOBE_ZONE_CAMERA: Record<WorldZoneFilter, [number, number, number]> = {
+  all: [96, 18, 600],
+  Asia: [98, 26, 440],
+  Europe: [14, 50, 410],
+  'North America': [-98, 39, 445],
+  'South America': [-60, -18, 435],
+  Africa: [20, 4, 445],
+  Oceania: [140, -24, 435],
 };
 
 const PROGRESS_KEY = '7erra_v05_progress';
-const SETTINGS_KEY = '7erra_v06_settings';
+const SETTINGS_KEY = '7erra_v10_settings';
 const FONT_STEPS = [0.88, 0.94, 1.0, 1.1, 1.22];
 
 interface PersistedSettings {
@@ -85,6 +180,7 @@ interface PersistedSettings {
   uiLang: Language;
   quizLang: AnswerLanguage;
   theme: AppTheme;
+  worldProjection: WorldProjection;
   autoFollow: boolean;
   strictSpelling: boolean;
   soundEnabled: boolean;
@@ -96,6 +192,7 @@ const DEFAULT_SETTINGS: PersistedSettings = {
   uiLang: 'th',
   quizLang: 'both',
   theme: 'dark',
+  worldProjection: 'globe',
   autoFollow: true,
   strictSpelling: false,
   soundEnabled: true,
@@ -105,6 +202,7 @@ function loadSettings(): PersistedSettings {
   try {
     const raw =
       localStorage.getItem(SETTINGS_KEY) ??
+      localStorage.getItem('7erra_v06_settings') ??
       localStorage.getItem('7erra_v05_settings');
     if (!raw) return DEFAULT_SETTINGS;
     const parsed = JSON.parse(raw) as Partial<PersistedSettings>;
@@ -114,6 +212,7 @@ function loadSettings(): PersistedSettings {
       fontScale: FONT_STEPS.includes(Number(parsed.fontScale))
         ? Number(parsed.fontScale)
         : 1.0,
+      worldProjection: parsed.worldProjection === 'flat' ? 'flat' : 'globe',
       soundEnabled:
         typeof parsed.soundEnabled === 'boolean' ? parsed.soundEnabled : true,
     };
@@ -164,8 +263,11 @@ function getRecord(map: SeparateProgressMap, key: string): ModeProgressRecord {
   return map[key] ?? { locateDone: [], recallDone: [] };
 }
 
-function buildLaosProvinceDataset(prov: ProvinceItem): ProvinceDataset {
-  const districts = LAOS_DATA.districts.filter((d) => d.parentId === prov.code);
+function buildLaosProvinceDataset(
+  laosData: LaosDataset,
+  prov: ProvinceItem,
+): ProvinceDataset {
+  const districts = laosData.districts.filter((d) => d.parentId === prov.code);
   return {
     meta: {
       countryCode: 'LA',
@@ -177,11 +279,11 @@ function buildLaosProvinceDataset(prov: ProvinceItem): ProvinceDataset {
       isSpecialAdmin: prov.isSpecialAdmin,
       districtType: prov.districtType,
       subdistrictType: prov.subdistrictType,
-      version: LAOS_DATA.meta.version,
+      version: laosData.meta.version,
       districtCount: districts.length,
       subdistrictCount: 0,
       subdistrictShapeCount: 0,
-      attribution: LAOS_DATA.meta.attribution,
+      attribution: laosData.meta.attribution,
     },
     districts,
     subdistricts: [],
@@ -200,24 +302,13 @@ export type AboutTab = 'overview' | 'changelog';
 
 export interface TerraState {
   country: CountryCode;
-  thailandData: ThailandProvincesDataset;
-  allDistrictsData: AllDistrictsDataset;
-  allSubdistrictsData: AllSubdistrictsDataset | null;
-  laosData: LaosDataset;
-  myanmarData: CountryAdm1Dataset;
-  chinaData: CountryAdm1Dataset;
-  brazilData: CountryAdm1Dataset;
-  usaData: CountryAdm1Dataset;
-  japanData: CountryAdm1Dataset;
-  ukData: CountryAdm1Dataset;
-  franceData: CountryAdm1Dataset;
-  spainData: CountryAdm1Dataset;
-  canadaData: CountryAdm1Dataset;
-  australiaData: CountryAdm1Dataset;
-  russiaData: CountryAdm1Dataset;
   worldData: WorldDataset;
+  countryCache: Partial<Record<Exclude<CountryCode, 'WORLD'>, AnyCountryDataset>>;
+  allDistrictsData: AllDistrictsDataset | null;
+  allSubdistrictsData: AllSubdistrictsDataset | null;
   provinceCache: Record<string, ProvinceDataset>;
   activeProvince: ProvinceDataset | null;
+  loadingCountry: boolean;
   loadingProvince: boolean;
 
   // Navigation & Home
@@ -225,7 +316,9 @@ export interface TerraState {
   username: string;
   scope: MapScope;
   regionFilter: RegionFilter;
+  worldProjection: WorldProjection;
   worldFilter: 'all' | 'playable' | 'soon';
+  worldZoneFilter: WorldZoneFilter;
   focusedProvinceCode: string | null;
   focusedDistrictCode: string | null;
 
@@ -278,10 +371,19 @@ export interface TerraState {
   progress: SeparateProgressMap;
 
   // Actions
+  ensureCountryLoaded: (code: Exclude<CountryCode, 'WORLD'>) => Promise<AnyCountryDataset>;
+  ensureAllDistrictsLoaded: () => Promise<AllDistrictsDataset>;
   setShowHome: (show: boolean) => void;
   setUsername: (name: string) => void;
-  setCountry: (country: CountryCode, region?: RegionFilter) => void;
+  setWorldProjection: (proj: WorldProjection) => void;
+  toggleWorldProjection: () => void;
+  setCountry: (
+    country: CountryCode,
+    region?: RegionFilter,
+    initialScope?: MapScope,
+  ) => Promise<void>;
   setWorldFilter: (filter: 'all' | 'playable' | 'soon') => void;
+  setWorldZoneFilter: (zone: WorldZoneFilter) => void;
   selectComingSoonCountry: (item: WorldCountryItem | null, flyTo?: boolean) => void;
   setHoveredComingSoon: (item: WorldCountryItem | null) => void;
   increaseFontScale: () => void;
@@ -295,24 +397,15 @@ export interface TerraState {
 
   setMode: (mode: StudyMode) => void;
   setRegionFilter: (region: RegionFilter) => void;
-  enterWorldOverview: () => void;
-  enterThailandOverview: (region?: RegionFilter) => void;
-  enterLaosOverview: (region?: RegionFilter) => void;
-  enterMyanmarOverview: (region?: RegionFilter) => void;
-  enterChinaOverview: (region?: RegionFilter) => void;
-  enterBrazilOverview: (region?: RegionFilter) => void;
-  enterUsaOverview: (region?: RegionFilter) => void;
-  enterUsaCapitals: (region?: RegionFilter) => void;
-  enterJapanOverview: (region?: RegionFilter) => void;
-  enterUkOverview: (region?: RegionFilter) => void;
-  enterFranceOverview: (region?: RegionFilter) => void;
-  enterSpainOverview: (region?: RegionFilter) => void;
-  enterRussiaOverview: (region?: RegionFilter) => void;
-  enterCanadaOverview: (region?: RegionFilter) => void;
-  enterAustraliaOverview: (region?: RegionFilter) => void;
-  enterAllDistricts: (region?: RegionFilter) => void;
+  enterWorldOverview: (proj?: WorldProjection, initialScope?: MapScope) => void;
+  enterWorldCapitals: (zone?: WorldZoneFilter) => void;
+  enterThailandOverview: (region?: RegionFilter) => Promise<void>;
+  enterLaosOverview: (region?: RegionFilter) => Promise<void>;
+  enterUsaOverview: (region?: RegionFilter) => Promise<void>;
+  enterUsaCapitals: (region?: RegionFilter) => Promise<void>;
+  enterAllDistricts: (region?: RegionFilter) => Promise<void>;
   enterAllSubdistricts: (region?: RegionFilter) => Promise<void>;
-  enterLaosDistricts: (region?: RegionFilter) => void;
+  enterLaosDistricts: (region?: RegionFilter) => Promise<void>;
   enterProvince: (provinceCode: string, startMode?: StudyMode) => Promise<void>;
   setScope: (scope: MapScope) => Promise<void>;
   focusDistrict: (districtCode: string | null, startMode?: StudyMode) => Promise<void>;
@@ -349,55 +442,74 @@ export interface TerraState {
   getCurrentProgressKey: () => string;
 }
 
+export function getActiveCountryDataset(
+  state: Pick<TerraState, 'country' | 'countryCache'>,
+): AnyCountryDataset | null {
+  if (state.country === 'WORLD') return null;
+  return state.countryCache[state.country] ?? null;
+}
+
+export function getActiveWorldCountryList(
+  state: Pick<TerraState, 'worldData' | 'worldFilter' | 'worldZoneFilter'>,
+): WorldCountryItem[] {
+  return state.worldData.countries.filter((c) => {
+    if (state.worldFilter === 'playable' && !c.playableCode) return false;
+    if (state.worldFilter === 'soon' && c.playableCode) return false;
+    if (state.worldZoneFilter !== 'all' && c.continent.en !== state.worldZoneFilter) {
+      return false;
+    }
+    return true;
+  });
+}
+
 export function getActiveProvinceList(
-  state: Pick<
-    TerraState,
-    | 'country'
-    | 'thailandData'
-    | 'laosData'
-    | 'myanmarData'
-    | 'chinaData'
-    | 'brazilData'
-    | 'usaData'
-    | 'japanData'
-    | 'ukData'
-    | 'franceData'
-    | 'spainData'
-    | 'canadaData'
-    | 'australiaData'
-    | 'russiaData'
-  >,
+  state: Pick<TerraState, 'country' | 'countryCache'>,
 ): ProvinceItem[] {
   if (state.country === 'WORLD') return [];
-  if (state.country === 'LA') return state.laosData.provinces;
-  if (state.country === 'MM') return state.myanmarData.provinces;
-  if (state.country === 'CN') return state.chinaData.provinces;
-  if (state.country === 'BR') return state.brazilData.provinces;
-  if (state.country === 'US') return state.usaData.provinces;
-  if (state.country === 'JP') return state.japanData.provinces;
-  if (state.country === 'GB') return state.ukData.provinces;
-  if (state.country === 'FR') return state.franceData.provinces;
-  if (state.country === 'ES') return state.spainData.provinces;
-  if (state.country === 'CA') return state.canadaData.provinces;
-  if (state.country === 'AU') return state.australiaData.provinces;
-  if (state.country === 'RU') return state.russiaData.provinces;
-  return state.thailandData.provinces;
+  return state.countryCache[state.country]?.provinces ?? [];
 }
 
 export function getActiveCityList(
-  state: Pick<TerraState, 'country' | 'scope' | 'usaData'>,
+  state: Pick<
+    TerraState,
+    | 'country'
+    | 'scope'
+    | 'countryCache'
+    | 'worldData'
+    | 'worldFilter'
+    | 'worldZoneFilter'
+  >,
 ): CityItem[] {
-  // Show city markers strictly in US State Capitals mode (no clutter in other maps)
-  if (state.country === 'US' && state.scope === 'capitals') {
-    return state.usaData.cities;
+  if (state.scope !== 'capitals') return [];
+  if (state.country === 'WORLD') {
+    return getActiveWorldCountryList(state)
+      .filter((c) => c.capital)
+      .map((c) => ({
+        id: `wcap-${c.code}`,
+        countryCode: 'WORLD',
+        parentCode: c.code,
+        name: { th: c.capital!.th, en: c.capital!.en },
+        lonLat: c.capital!.lonLat,
+        isCapital: true,
+        aliases: [
+          ...c.capital!.aliases,
+          `${c.capital!.en.toLowerCase()}, ${c.name.en.toLowerCase()}`,
+          `${c.capital!.th}, ${c.name.th}`,
+        ],
+      }));
   }
-  return [];
+  return state.countryCache[state.country]?.cities ?? [];
 }
 
 export function getActiveDistrictList(
   state: Pick<
     TerraState,
-    'country' | 'focusedProvinceCode' | 'activeProvince' | 'regionFilter' | 'allDistrictsData' | 'laosData'
+    | 'country'
+    | 'focusedProvinceCode'
+    | 'activeProvince'
+    | 'regionFilter'
+    | 'allDistrictsData'
+    | 'countryCache'
   >,
 ): DistrictItem[] {
   if (state.country !== 'TH' && state.country !== 'LA') return [];
@@ -405,7 +517,9 @@ export function getActiveDistrictList(
     return state.activeProvince.districts;
   }
   const source =
-    state.country === 'LA' ? state.laosData.districts : state.allDistrictsData.districts;
+    state.country === 'LA'
+      ? (state.countryCache.LA as LaosDataset | undefined)?.districts ?? []
+      : state.allDistrictsData?.districts ?? [];
   if (state.regionFilter === 'all') return source;
   return source.filter((d) => d.regionCode === state.regionFilter);
 }
@@ -413,7 +527,12 @@ export function getActiveDistrictList(
 export function getActiveSubdistrictList(
   state: Pick<
     TerraState,
-    'country' | 'focusedProvinceCode' | 'focusedDistrictCode' | 'activeProvince' | 'regionFilter' | 'allSubdistrictsData'
+    | 'country'
+    | 'focusedProvinceCode'
+    | 'focusedDistrictCode'
+    | 'activeProvince'
+    | 'regionFilter'
+    | 'allSubdistrictsData'
   >,
 ): (SubdistrictItem | AllSubdistrictItem)[] {
   if (state.country !== 'TH') return [];
@@ -433,21 +552,13 @@ export function getActiveSubdistrictList(
 }
 
 function getActiveIdsForQuiz(state: TerraState): string[] {
-  if (state.country === 'WORLD') return [];
+  if (state.country === 'WORLD') {
+    return getActiveWorldCountryList(state).map((c) => c.code);
+  }
   if (
     state.scope === 'provinces' ||
     state.scope === 'capitals' ||
-    state.country === 'US' ||
-    state.country === 'JP' ||
-    state.country === 'MM' ||
-    state.country === 'CN' ||
-    state.country === 'BR' ||
-    state.country === 'GB' ||
-    state.country === 'FR' ||
-    state.country === 'ES' ||
-    state.country === 'RU' ||
-    state.country === 'CA' ||
-    state.country === 'AU'
+    (state.country !== 'TH' && state.country !== 'LA')
   ) {
     return getActiveProvinceList(state)
       .filter((p) => state.regionFilter === 'all' || p.regionCode === state.regionFilter)
@@ -466,6 +577,7 @@ function persistSettingsFromState(s: TerraState) {
     uiLang: s.uiLang,
     quizLang: s.quizLang,
     theme: s.theme,
+    worldProjection: s.worldProjection,
     autoFollow: s.autoFollow,
     strictSpelling: s.strictSpelling,
     soundEnabled: s.soundEnabled,
@@ -475,43 +587,35 @@ function persistSettingsFromState(s: TerraState) {
 const initSettings = loadSettings();
 setAudioSoundEnabled(initSettings.soundEnabled);
 
-const initialBounds = computeWorldBounds(
-  WORLD_DATA.countries.map((c) => c.geometry),
-  'WORLD',
-);
-const initialCam = cameraForBounds(
-  initialBounds.center,
-  initialBounds.span * 0.56,
-  false,
-);
+const initialGlobeCam =
+  initSettings.worldProjection === 'globe'
+    ? cameraForGlobeOverview()
+    : (() => {
+        const b = computeWorldBounds(
+          WORLD_DATA.countries.map((c) => c.geometry),
+          'WORLD',
+        );
+        return cameraForBounds(b.center, b.span * 0.56, false);
+      })();
 
 export const useTerraStore = create<TerraState>((set, get) => ({
   country: 'WORLD',
-  thailandData: THAILAND_DATA,
-  allDistrictsData: ALL_DISTRICTS_DATA,
-  allSubdistrictsData: null,
-  laosData: LAOS_DATA,
-  myanmarData: MYANMAR_DATA,
-  chinaData: CHINA_DATA,
-  brazilData: BRAZIL_DATA,
-  usaData: USA_DATA,
-  japanData: JAPAN_DATA,
-  ukData: UK_DATA,
-  franceData: FRANCE_DATA,
-  spainData: SPAIN_DATA,
-  canadaData: CANADA_DATA,
-  australiaData: AUSTRALIA_DATA,
-  russiaData: RUSSIA_DATA,
   worldData: WORLD_DATA,
-  provinceCache: EAGER_PROVINCES,
+  countryCache: INITIAL_COUNTRY_CACHE,
+  allDistrictsData: null,
+  allSubdistrictsData: null,
+  provinceCache: {},
   activeProvince: null,
+  loadingCountry: false,
   loadingProvince: false,
 
   showHome: true,
   username: initSettings.username,
   scope: 'provinces',
   regionFilter: 'all',
+  worldProjection: initSettings.worldProjection,
   worldFilter: 'all',
+  worldZoneFilter: 'all',
   focusedProvinceCode: null,
   focusedDistrictCode: null,
 
@@ -540,7 +644,7 @@ export const useTerraStore = create<TerraState>((set, get) => ({
   settingsOpen: false,
   tutorialOpen: false,
   searchQuery: '',
-  cameraPreset: { id: 1, ...initialCam },
+  cameraPreset: { id: 1, ...initialGlobeCam },
 
   locateQueue: [],
   locateIndex: 0,
@@ -558,73 +662,85 @@ export const useTerraStore = create<TerraState>((set, get) => ({
 
   progress: loadProgress(),
 
+  ensureCountryLoaded: async (code) => {
+    const existing = get().countryCache[code] ?? INITIAL_COUNTRY_CACHE[code];
+    return existing;
+  },
+
+  ensureAllDistrictsLoaded: async () => {
+    const existing = get().allDistrictsData;
+    if (existing) return existing;
+    const mod = await import('../data/th-all-districts.json');
+    const dataset = mod.default as unknown as AllDistrictsDataset;
+    set({ allDistrictsData: dataset });
+    return dataset;
+  },
+
   getCurrentProgressKey: () => {
-    const { country, scope, regionFilter, focusedProvinceCode, focusedDistrictCode } =
-      get();
-    if (country === 'WORLD') return 'world-overview';
-    if (country === 'MM') {
-      return regionFilter === 'all' ? 'mm-divisions' : `mm-region-${regionFilter}-divisions`;
-    }
-    if (country === 'CN') {
-      return regionFilter === 'all' ? 'cn-divisions' : `cn-region-${regionFilter}-divisions`;
-    }
-    if (country === 'BR') {
-      return regionFilter === 'all' ? 'br-states' : `br-region-${regionFilter}-states`;
-    }
-    if (country === 'GB') {
-      return regionFilter === 'all' ? 'gb-regions' : `gb-region-${regionFilter}-regions`;
-    }
-    if (country === 'FR') {
-      return regionFilter === 'all' ? 'fr-regions' : `fr-region-${regionFilter}-regions`;
-    }
-    if (country === 'ES') {
-      return regionFilter === 'all' ? 'es-communities' : `es-region-${regionFilter}-communities`;
-    }
-    if (country === 'RU') {
-      return regionFilter === 'all' ? 'ru-subjects' : `ru-region-${regionFilter}-subjects`;
-    }
-    if (country === 'CA') {
-      return regionFilter === 'all' ? 'ca-provinces' : `ca-region-${regionFilter}-provinces`;
-    }
-    if (country === 'AU') {
-      return regionFilter === 'all' ? 'au-states' : `au-region-${regionFilter}-states`;
-    }
-    if (country === 'US') {
-      if (scope === 'capitals') {
-        return regionFilter === 'all'
-          ? 'us-capitals'
-          : `us-region-${regionFilter}-capitals`;
+    const {
+      country,
+      scope,
+      regionFilter,
+      worldFilter,
+      worldZoneFilter,
+      focusedProvinceCode,
+      focusedDistrictCode,
+    } = get();
+
+    if (country === 'WORLD') {
+      const kind = scope === 'capitals' ? 'capitals' : 'countries';
+      if (worldZoneFilter !== 'all') {
+        return `world-zone-${worldZoneFilter}-${kind}`;
       }
-      return regionFilter === 'all' ? 'us-states' : `us-region-${regionFilter}-states`;
+      if (worldFilter === 'playable') {
+        return `world-playable-${kind}`;
+      }
+      return `world-${kind}`;
     }
-    if (country === 'JP') {
-      return regionFilter === 'all' ? 'jp-prefectures' : `jp-region-${regionFilter}-prefectures`;
+
+    if (scope === 'capitals') {
+      const cc = country.toLowerCase();
+      return regionFilter === 'all'
+        ? `${cc}-capitals`
+        : `${cc}-region-${regionFilter}-capitals`;
     }
+
     if (country === 'LA') {
-      if (scope === 'provinces') {
+      if (scope === 'districts') {
+        if (focusedProvinceCode) return `la-${focusedProvinceCode}-districts`;
         return regionFilter === 'all'
-          ? 'la-provinces'
-          : `la-region-${regionFilter}-provinces`;
+          ? 'la-districts'
+          : `la-region-${regionFilter}-districts`;
       }
-      if (focusedProvinceCode) return `la-${focusedProvinceCode}-districts`;
-      return regionFilter === 'all' ? 'la-districts' : `la-region-${regionFilter}-districts`;
+      return regionFilter === 'all'
+        ? 'la-provinces'
+        : `la-region-${regionFilter}-provinces`;
     }
-    if (scope === 'provinces') {
-      return regionFilter === 'all' ? 'th-provinces' : `th-region-${regionFilter}-provinces`;
-    }
-    if (scope === 'districts') {
-      if (focusedProvinceCode) return `th-${focusedProvinceCode}-districts`;
-      return regionFilter === 'all' ? 'th-all-districts' : `th-region-${regionFilter}-districts`;
-    }
-    if (focusedProvinceCode) {
-      if (focusedDistrictCode) {
-        return `th-${focusedProvinceCode}-${focusedDistrictCode}-subdistricts`;
+
+    if (country === 'TH') {
+      if (scope === 'districts') {
+        if (focusedProvinceCode) return `th-${focusedProvinceCode}-districts`;
+        return regionFilter === 'all'
+          ? 'th-all-districts'
+          : `th-region-${regionFilter}-districts`;
       }
-      return `th-${focusedProvinceCode}-subdistricts`;
+      if (scope === 'subdistricts') {
+        if (focusedProvinceCode) {
+          if (focusedDistrictCode) {
+            return `th-${focusedProvinceCode}-${focusedDistrictCode}-subdistricts`;
+          }
+          return `th-${focusedProvinceCode}-subdistricts`;
+        }
+        return regionFilter === 'all'
+          ? 'th-all-subdistricts'
+          : `th-region-${regionFilter}-subdistricts`;
+      }
     }
-    return regionFilter === 'all'
-      ? 'th-all-subdistricts'
-      : `th-region-${regionFilter}-subdistricts`;
+
+    const prefix = COUNTRY_PROGRESS_PREFIX[country];
+    if (regionFilter === 'all') return prefix;
+    const suffix = prefix.split('-').slice(1).join('-');
+    return `${country.toLowerCase()}-region-${regionFilter}-${suffix}`;
   },
 
   setShowHome: (showHome) => {
@@ -639,41 +755,107 @@ export const useTerraStore = create<TerraState>((set, get) => ({
     persistSettingsFromState(get());
   },
 
-  setCountry: (country, region = 'all') => {
-    if (country === 'WORLD') get().enterWorldOverview();
-    else if (country === 'LA') get().enterLaosOverview(region);
-    else if (country === 'MM') get().enterMyanmarOverview(region);
-    else if (country === 'CN') get().enterChinaOverview(region);
-    else if (country === 'BR') get().enterBrazilOverview(region);
-    else if (country === 'GB') get().enterUkOverview(region);
-    else if (country === 'FR') get().enterFranceOverview(region);
-    else if (country === 'ES') get().enterSpainOverview(region);
-    else if (country === 'RU') get().enterRussiaOverview(region);
-    else if (country === 'CA') get().enterCanadaOverview(region);
-    else if (country === 'AU') get().enterAustraliaOverview(region);
-    else if (country === 'US') get().enterUsaOverview(region);
-    else if (country === 'JP') get().enterJapanOverview(region);
-    else get().enterThailandOverview(region);
+  setWorldProjection: (worldProjection) => {
+    set({ worldProjection });
+    persistSettingsFromState(get());
+    if (get().country === 'WORLD') {
+      get().flyToCurrentScope();
+    }
   },
 
-  setWorldFilter: (worldFilter) => set({ worldFilter }),
+  toggleWorldProjection: () => {
+    const next = get().worldProjection === 'globe' ? 'flat' : 'globe';
+    get().setWorldProjection(next);
+  },
+
+  setCountry: async (country, region = 'all', initialScope = 'provinces') => {
+    if (country === 'WORLD') {
+      get().enterWorldOverview(undefined, initialScope);
+      return;
+    }
+    await get().ensureCountryLoaded(country);
+    const validScope: MapScope =
+      initialScope === 'capitals'
+        ? 'capitals'
+        : initialScope === 'districts' && (country === 'TH' || country === 'LA')
+          ? 'districts'
+          : initialScope === 'subdistricts' && country === 'TH'
+            ? 'subdistricts'
+            : 'provinces';
+
+    set({
+      country,
+      showHome: false,
+      scope: validScope,
+      regionFilter: region,
+      focusedProvinceCode: null,
+      focusedDistrictCode: null,
+      activeProvince: null,
+      selectedId: null,
+      hoveredId: null,
+      hoveredCityId: null,
+      neighborHovered: null,
+      selectedComingSoon: null,
+      hoveredComingSoon: null,
+      searchQuery: '',
+    });
+    get().flyToCurrentScope();
+    const m = get().mode;
+    if (m === 'locate') get().startLocateSession();
+    if (m === 'recall') get().resetRecallSession();
+  },
+
+  setWorldFilter: (worldFilter) => {
+    set({ worldFilter, selectedId: null, selectedComingSoon: null });
+    const m = get().mode;
+    if (get().country === 'WORLD') {
+      if (m === 'locate') get().startLocateSession();
+      if (m === 'recall') get().resetRecallSession();
+    }
+  },
+
+  setWorldZoneFilter: (worldZoneFilter) => {
+    set({ worldZoneFilter, selectedId: null, selectedComingSoon: null });
+    if (get().country === 'WORLD') {
+      get().flyToCurrentScope();
+      const m = get().mode;
+      if (m === 'locate') get().startLocateSession();
+      if (m === 'recall') get().resetRecallSession();
+    }
+  },
 
   selectComingSoonCountry: (item, flyTo = false) => {
     const isMobile = typeof window !== 'undefined' && window.innerWidth <= 768;
+    const { country, mode, worldProjection } = get();
+    if (country === 'WORLD' && mode === 'locate' && item) {
+      get().submitLocateClick(item.code);
+      return;
+    }
     set({
       selectedComingSoon: item,
-      selectedId: null,
+      selectedId: item ? item.code : null,
       ...(isMobile && item ? { mobileSheetOpen: true } : {}),
     });
     if (item) {
       playClickSound();
       if (flyTo) {
-        const { center, span } = computeWorldBounds([item.geometry], 'WORLD');
-        const gentleSpan = Math.max(span * 2.4, 240);
-        const frame = cameraForBounds(center, gentleSpan, get().isTopDown);
-        set((s) => ({
-          cameraPreset: { id: s.cameraPreset.id + 1, ...frame },
-        }));
+        if (worldProjection === 'globe' && country === 'WORLD') {
+          const frame = cameraForGlobeTarget(
+            item.centroid[0],
+            item.centroid[1],
+            460,
+          );
+          set((s) => ({
+            cameraPreset: { id: s.cameraPreset.id + 1, ...frame },
+          }));
+        } else {
+          const { center, span } = computeWorldBounds([item.geometry], 'WORLD');
+          const gentleSpan = Math.max(span * 2.4, 240);
+          const frame = cameraForBounds(center, gentleSpan, get().isTopDown);
+          set((s) => ({
+            cameraPreset: { id: s.cameraPreset.id + 1, ...frame },
+          }));
+        }
       }
     }
   },
@@ -729,7 +911,6 @@ export const useTerraStore = create<TerraState>((set, get) => ({
   },
 
   setMode: (mode) => {
-    if (get().country === 'WORLD' && mode !== 'explore') return;
     const isMobile = typeof window !== 'undefined' && window.innerWidth <= 768;
     set({
       mode,
@@ -758,12 +939,15 @@ export const useTerraStore = create<TerraState>((set, get) => ({
     if (m === 'recall') get().resetRecallSession();
   },
 
-  enterWorldOverview: () => {
+  enterWorldOverview: (proj, initialScope = 'provinces') => {
+    if (proj && proj !== get().worldProjection) {
+      set({ worldProjection: proj });
+      persistSettingsFromState(get());
+    }
     set({
       country: 'WORLD',
       showHome: false,
-      mode: 'explore',
-      scope: 'provinces',
+      scope: initialScope === 'capitals' ? 'capitals' : 'provinces',
       regionFilter: 'all',
       focusedProvinceCode: null,
       focusedDistrictCode: null,
@@ -777,290 +961,18 @@ export const useTerraStore = create<TerraState>((set, get) => ({
       searchQuery: '',
     });
     get().flyToCurrentScope();
-  },
-
-  enterThailandOverview: (region = 'all') => {
-    set({
-      country: 'TH',
-      showHome: false,
-      scope: 'provinces',
-      regionFilter: region,
-      focusedProvinceCode: null,
-      focusedDistrictCode: null,
-      activeProvince: null,
-      selectedId: null,
-      hoveredId: null,
-      hoveredCityId: null,
-      neighborHovered: null,
-      selectedComingSoon: null,
-      hoveredComingSoon: null,
-      searchQuery: '',
-    });
-    get().flyToCurrentScope();
     const m = get().mode;
     if (m === 'locate') get().startLocateSession();
     if (m === 'recall') get().resetRecallSession();
   },
 
-  enterLaosOverview: (region = 'all') => {
+  enterWorldCapitals: (zone = 'all') => {
     set({
-      country: 'LA',
-      showHome: false,
-      scope: 'provinces',
-      regionFilter: region,
-      focusedProvinceCode: null,
-      focusedDistrictCode: null,
-      activeProvince: null,
-      selectedId: null,
-      hoveredId: null,
-      hoveredCityId: null,
-      neighborHovered: null,
-      selectedComingSoon: null,
-      hoveredComingSoon: null,
-      searchQuery: '',
-    });
-    get().flyToCurrentScope();
-    const m = get().mode;
-    if (m === 'locate') get().startLocateSession();
-    if (m === 'recall') get().resetRecallSession();
-  },
-
-  enterMyanmarOverview: (region = 'all') => {
-    set({
-      country: 'MM',
-      showHome: false,
-      scope: 'provinces',
-      regionFilter: region,
-      focusedProvinceCode: null,
-      focusedDistrictCode: null,
-      activeProvince: null,
-      selectedId: null,
-      hoveredId: null,
-      hoveredCityId: null,
-      neighborHovered: null,
-      selectedComingSoon: null,
-      hoveredComingSoon: null,
-      searchQuery: '',
-    });
-    get().flyToCurrentScope();
-    const m = get().mode;
-    if (m === 'locate') get().startLocateSession();
-    if (m === 'recall') get().resetRecallSession();
-  },
-
-  enterChinaOverview: (region = 'all') => {
-    set({
-      country: 'CN',
-      showHome: false,
-      scope: 'provinces',
-      regionFilter: region,
-      focusedProvinceCode: null,
-      focusedDistrictCode: null,
-      activeProvince: null,
-      selectedId: null,
-      hoveredId: null,
-      hoveredCityId: null,
-      neighborHovered: null,
-      selectedComingSoon: null,
-      hoveredComingSoon: null,
-      searchQuery: '',
-    });
-    get().flyToCurrentScope();
-    const m = get().mode;
-    if (m === 'locate') get().startLocateSession();
-    if (m === 'recall') get().resetRecallSession();
-  },
-
-  enterBrazilOverview: (region = 'all') => {
-    set({
-      country: 'BR',
-      showHome: false,
-      scope: 'provinces',
-      regionFilter: region,
-      focusedProvinceCode: null,
-      focusedDistrictCode: null,
-      activeProvince: null,
-      selectedId: null,
-      hoveredId: null,
-      hoveredCityId: null,
-      neighborHovered: null,
-      selectedComingSoon: null,
-      hoveredComingSoon: null,
-      searchQuery: '',
-    });
-    get().flyToCurrentScope();
-    const m = get().mode;
-    if (m === 'locate') get().startLocateSession();
-    if (m === 'recall') get().resetRecallSession();
-  },
-
-  enterUkOverview: (region = 'all') => {
-    set({
-      country: 'GB',
-      showHome: false,
-      scope: 'provinces',
-      regionFilter: region,
-      focusedProvinceCode: null,
-      focusedDistrictCode: null,
-      activeProvince: null,
-      selectedId: null,
-      hoveredId: null,
-      hoveredCityId: null,
-      neighborHovered: null,
-      selectedComingSoon: null,
-      hoveredComingSoon: null,
-      searchQuery: '',
-    });
-    get().flyToCurrentScope();
-    const m = get().mode;
-    if (m === 'locate') get().startLocateSession();
-    if (m === 'recall') get().resetRecallSession();
-  },
-
-  enterFranceOverview: (region = 'all') => {
-    set({
-      country: 'FR',
-      showHome: false,
-      scope: 'provinces',
-      regionFilter: region,
-      focusedProvinceCode: null,
-      focusedDistrictCode: null,
-      activeProvince: null,
-      selectedId: null,
-      hoveredId: null,
-      hoveredCityId: null,
-      neighborHovered: null,
-      selectedComingSoon: null,
-      hoveredComingSoon: null,
-      searchQuery: '',
-    });
-    get().flyToCurrentScope();
-    const m = get().mode;
-    if (m === 'locate') get().startLocateSession();
-    if (m === 'recall') get().resetRecallSession();
-  },
-
-  enterSpainOverview: (region = 'all') => {
-    set({
-      country: 'ES',
-      showHome: false,
-      scope: 'provinces',
-      regionFilter: region,
-      focusedProvinceCode: null,
-      focusedDistrictCode: null,
-      activeProvince: null,
-      selectedId: null,
-      hoveredId: null,
-      hoveredCityId: null,
-      neighborHovered: null,
-      selectedComingSoon: null,
-      hoveredComingSoon: null,
-      searchQuery: '',
-    });
-    get().flyToCurrentScope();
-    const m = get().mode;
-    if (m === 'locate') get().startLocateSession();
-    if (m === 'recall') get().resetRecallSession();
-  },
-
-  enterRussiaOverview: (region = 'all') => {
-    set({
-      country: 'RU',
-      showHome: false,
-      scope: 'provinces',
-      regionFilter: region,
-      focusedProvinceCode: null,
-      focusedDistrictCode: null,
-      activeProvince: null,
-      selectedId: null,
-      hoveredId: null,
-      hoveredCityId: null,
-      neighborHovered: null,
-      selectedComingSoon: null,
-      hoveredComingSoon: null,
-      searchQuery: '',
-    });
-    get().flyToCurrentScope();
-    const m = get().mode;
-    if (m === 'locate') get().startLocateSession();
-    if (m === 'recall') get().resetRecallSession();
-  },
-
-  enterCanadaOverview: (region = 'all') => {
-    set({
-      country: 'CA',
-      showHome: false,
-      scope: 'provinces',
-      regionFilter: region,
-      focusedProvinceCode: null,
-      focusedDistrictCode: null,
-      activeProvince: null,
-      selectedId: null,
-      hoveredId: null,
-      hoveredCityId: null,
-      neighborHovered: null,
-      selectedComingSoon: null,
-      hoveredComingSoon: null,
-      searchQuery: '',
-    });
-    get().flyToCurrentScope();
-    const m = get().mode;
-    if (m === 'locate') get().startLocateSession();
-    if (m === 'recall') get().resetRecallSession();
-  },
-
-  enterAustraliaOverview: (region = 'all') => {
-    set({
-      country: 'AU',
-      showHome: false,
-      scope: 'provinces',
-      regionFilter: region,
-      focusedProvinceCode: null,
-      focusedDistrictCode: null,
-      activeProvince: null,
-      selectedId: null,
-      hoveredId: null,
-      hoveredCityId: null,
-      neighborHovered: null,
-      selectedComingSoon: null,
-      hoveredComingSoon: null,
-      searchQuery: '',
-    });
-    get().flyToCurrentScope();
-    const m = get().mode;
-    if (m === 'locate') get().startLocateSession();
-    if (m === 'recall') get().resetRecallSession();
-  },
-
-  enterUsaOverview: (region = 'all') => {
-    set({
-      country: 'US',
-      showHome: false,
-      scope: 'provinces',
-      regionFilter: region,
-      focusedProvinceCode: null,
-      focusedDistrictCode: null,
-      activeProvince: null,
-      selectedId: null,
-      hoveredId: null,
-      hoveredCityId: null,
-      neighborHovered: null,
-      selectedComingSoon: null,
-      hoveredComingSoon: null,
-      searchQuery: '',
-    });
-    get().flyToCurrentScope();
-    const m = get().mode;
-    if (m === 'locate') get().startLocateSession();
-    if (m === 'recall') get().resetRecallSession();
-  },
-
-  enterUsaCapitals: (region = 'all') => {
-    set({
-      country: 'US',
+      country: 'WORLD',
       showHome: false,
       scope: 'capitals',
-      regionFilter: region,
+      worldZoneFilter: zone,
+      regionFilter: 'all',
       focusedProvinceCode: null,
       focusedDistrictCode: null,
       activeProvince: null,
@@ -1078,30 +990,27 @@ export const useTerraStore = create<TerraState>((set, get) => ({
     if (m === 'recall') get().resetRecallSession();
   },
 
-  enterJapanOverview: (region = 'all') => {
-    set({
-      country: 'JP',
-      showHome: false,
-      scope: 'provinces',
-      regionFilter: region,
-      focusedProvinceCode: null,
-      focusedDistrictCode: null,
-      activeProvince: null,
-      selectedId: null,
-      hoveredId: null,
-      hoveredCityId: null,
-      neighborHovered: null,
-      selectedComingSoon: null,
-      hoveredComingSoon: null,
-      searchQuery: '',
-    });
-    get().flyToCurrentScope();
-    const m = get().mode;
-    if (m === 'locate') get().startLocateSession();
-    if (m === 'recall') get().resetRecallSession();
+  enterThailandOverview: async (region = 'all') => {
+    await get().setCountry('TH', region, 'provinces');
   },
 
-  enterAllDistricts: (region = 'all') => {
+  enterLaosOverview: async (region = 'all') => {
+    await get().setCountry('LA', region, 'provinces');
+  },
+
+  enterUsaOverview: async (region = 'all') => {
+    await get().setCountry('US', region, 'provinces');
+  },
+
+  enterUsaCapitals: async (region = 'all') => {
+    await get().setCountry('US', region, 'capitals');
+  },
+
+  enterAllDistricts: async (region = 'all') => {
+    await Promise.all([
+      get().ensureCountryLoaded('TH'),
+      get().ensureAllDistrictsLoaded(),
+    ]);
     set({
       country: 'TH',
       showHome: false,
@@ -1114,6 +1023,8 @@ export const useTerraStore = create<TerraState>((set, get) => ({
       hoveredId: null,
       hoveredCityId: null,
       neighborHovered: null,
+      selectedComingSoon: null,
+      hoveredComingSoon: null,
       searchQuery: '',
     });
     get().flyToCurrentScope();
@@ -1123,6 +1034,7 @@ export const useTerraStore = create<TerraState>((set, get) => ({
   },
 
   enterAllSubdistricts: async (region = 'all') => {
+    await get().ensureCountryLoaded('TH');
     if (!get().allSubdistrictsData) {
       set({ loadingProvince: true });
       const mod = await import('../data/th-all-subdistricts.json');
@@ -1143,6 +1055,8 @@ export const useTerraStore = create<TerraState>((set, get) => ({
       hoveredId: null,
       hoveredCityId: null,
       neighborHovered: null,
+      selectedComingSoon: null,
+      hoveredComingSoon: null,
       searchQuery: '',
     });
     get().flyToCurrentScope();
@@ -1151,7 +1065,8 @@ export const useTerraStore = create<TerraState>((set, get) => ({
     if (m === 'recall') get().resetRecallSession();
   },
 
-  enterLaosDistricts: (region = 'all') => {
+  enterLaosDistricts: async (region = 'all') => {
+    await get().ensureCountryLoaded('LA');
     set({
       country: 'LA',
       showHome: false,
@@ -1164,6 +1079,8 @@ export const useTerraStore = create<TerraState>((set, get) => ({
       hoveredId: null,
       hoveredCityId: null,
       neighborHovered: null,
+      selectedComingSoon: null,
+      hoveredComingSoon: null,
       searchQuery: '',
     });
     get().flyToCurrentScope();
@@ -1173,26 +1090,11 @@ export const useTerraStore = create<TerraState>((set, get) => ({
   },
 
   enterProvince: async (provinceCode, startMode) => {
-    if (
-      provinceCode.startsWith('US-') ||
-      provinceCode.startsWith('JP-') ||
-      provinceCode.startsWith('MM-') ||
-      provinceCode.startsWith('CN-') ||
-      provinceCode.startsWith('BR-') ||
-      provinceCode.startsWith('GB-') ||
-      provinceCode.startsWith('FR-') ||
-      provinceCode.startsWith('ES-') ||
-      provinceCode.startsWith('RU-') ||
-      provinceCode.startsWith('CA-') ||
-      provinceCode.startsWith('AU-')
-    ) {
-      return;
-    }
-
     if (provinceCode.startsWith('LA-')) {
-      const laProv = LAOS_DATA.provinces.find((p) => p.code === provinceCode);
+      const laData = (await get().ensureCountryLoaded('LA')) as LaosDataset;
+      const laProv = laData.provinces.find((p) => p.code === provinceCode);
       if (!laProv) return;
-      const ds = buildLaosProvinceDataset(laProv);
+      const ds = buildLaosProvinceDataset(laData, laProv);
       set({
         country: 'LA',
         showHome: false,
@@ -1215,6 +1117,9 @@ export const useTerraStore = create<TerraState>((set, get) => ({
       if (m === 'recall') get().resetRecallSession();
       return;
     }
+
+    if (!/^\d{2}$/.test(provinceCode)) return;
+    await get().ensureCountryLoaded('TH');
 
     let prov = get().provinceCache[provinceCode];
     if (!prov) {
@@ -1258,36 +1163,33 @@ export const useTerraStore = create<TerraState>((set, get) => ({
 
   setScope: async (scope) => {
     const { country, regionFilter, focusedProvinceCode } = get();
-    if (
-      country === 'WORLD' ||
-      country === 'JP' ||
-      country === 'MM' ||
-      country === 'CN' ||
-      country === 'BR' ||
-      country === 'GB' ||
-      country === 'FR' ||
-      country === 'ES' ||
-      country === 'RU' ||
-      country === 'CA' ||
-      country === 'AU'
-    ) {
-      // Admin-1 / World only (no deeper drill-down)
-      return;
-    }
-    if (country === 'US') {
+    if (country === 'WORLD') {
       if (scope === 'capitals') {
-        get().enterUsaCapitals(regionFilter);
+        get().enterWorldOverview(undefined, 'capitals');
       } else if (scope === 'provinces') {
-        get().enterUsaOverview(regionFilter);
+        get().enterWorldOverview(undefined, 'provinces');
       }
       return;
     }
-    if (scope === 'capitals') return;
-    if (scope === 'provinces') {
-      if (country === 'LA') get().enterLaosOverview(regionFilter);
-      else get().enterThailandOverview(regionFilter);
+
+    if (country !== 'TH' && country !== 'LA') {
+      if (scope === 'capitals' || scope === 'provinces') {
+        await get().setCountry(country, regionFilter, scope);
+      }
       return;
     }
+
+    if (scope === 'capitals') {
+      await get().setCountry(country, regionFilter, 'capitals');
+      return;
+    }
+
+    if (scope === 'provinces') {
+      if (country === 'LA') await get().enterLaosOverview(regionFilter);
+      else await get().enterThailandOverview(regionFilter);
+      return;
+    }
+
     if (scope === 'districts') {
       if (focusedProvinceCode) {
         set({
@@ -1302,12 +1204,13 @@ export const useTerraStore = create<TerraState>((set, get) => ({
         if (m === 'locate') get().startLocateSession();
         if (m === 'recall') get().resetRecallSession();
       } else if (country === 'LA') {
-        get().enterLaosDistricts(regionFilter);
+        await get().enterLaosDistricts(regionFilter);
       } else {
-        get().enterAllDistricts(regionFilter);
+        await get().enterAllDistricts(regionFilter);
       }
       return;
     }
+
     if (country !== 'TH') return;
     if (focusedProvinceCode) {
       set({
@@ -1341,9 +1244,10 @@ export const useTerraStore = create<TerraState>((set, get) => ({
       return;
     }
 
-    const { focusedProvinceCode, allDistrictsData } = get();
+    const { focusedProvinceCode } = get();
     if (!focusedProvinceCode) {
-      const dist = allDistrictsData.districts.find((d) => d.code === districtCode);
+      const allDist = await get().ensureAllDistrictsLoaded();
+      const dist = allDist.districts.find((d) => d.code === districtCode);
       if (dist) {
         await get().enterProvince(dist.parentId, startMode);
         set({
@@ -1435,6 +1339,8 @@ export const useTerraStore = create<TerraState>((set, get) => ({
       country,
       scope,
       regionFilter,
+      worldProjection,
+      worldZoneFilter,
       focusedProvinceCode,
       focusedDistrictCode,
       activeProvince,
@@ -1443,9 +1349,22 @@ export const useTerraStore = create<TerraState>((set, get) => ({
     } = get();
 
     if (country === 'WORLD') {
-      const geoms = worldData.countries.map((c) => c.geometry);
+      if (worldProjection === 'globe') {
+        const [lon, lat, dist] = GLOBE_ZONE_CAMERA[worldZoneFilter];
+        const frame =
+          worldZoneFilter === 'all'
+            ? cameraForGlobeOverview()
+            : cameraForGlobeTarget(lon, lat, dist);
+        set((s) => ({
+          cameraPreset: { id: s.cameraPreset.id + 1, ...frame },
+        }));
+        return;
+      }
+      const list = getActiveWorldCountryList(get());
+      const geoms = (list.length > 0 ? list : worldData.countries).map((c) => c.geometry);
       const { center, span } = computeWorldBounds(geoms, 'WORLD');
-      const frame = cameraForBounds(center, span * 0.56, isTopDown);
+      const pad = worldZoneFilter === 'all' ? 0.56 : 0.72;
+      const frame = cameraForBounds(center, span * pad, isTopDown);
       set((s) => ({
         cameraPreset: { id: s.cameraPreset.id + 1, ...frame },
       }));
@@ -1454,47 +1373,12 @@ export const useTerraStore = create<TerraState>((set, get) => ({
 
     const provList = getActiveProvinceList(get());
     let geoms = provList.map((p) => p.geometry);
-    let padFactor =
-      country === 'LA'
-        ? 0.8
-        : country === 'MM'
-          ? 0.78
-          : country === 'CN'
-            ? 0.66
-            : country === 'BR'
-              ? 0.74
-              : country === 'GB'
-                ? 0.8
-                : country === 'FR'
-                  ? 0.78
-                  : country === 'ES'
-                    ? 0.76
-                    : country === 'CA'
-                      ? 0.62
-                      : country === 'AU'
-                        ? 0.68
-                        : country === 'RU'
-                          ? 0.56
-                          : country === 'US'
-                            ? 0.58
-                            : country === 'JP'
-                              ? 0.78
-                              : 0.72;
+    let padFactor = COUNTRY_PAD_FACTOR[country] ?? 0.72;
 
     if (
       scope === 'provinces' ||
       scope === 'capitals' ||
-      country === 'US' ||
-      country === 'JP' ||
-      country === 'MM' ||
-      country === 'CN' ||
-      country === 'BR' ||
-      country === 'GB' ||
-      country === 'FR' ||
-      country === 'ES' ||
-      country === 'RU' ||
-      country === 'CA' ||
-      country === 'AU'
+      (country !== 'TH' && country !== 'LA')
     ) {
       const filtered = provList
         .filter((p) => regionFilter === 'all' || p.regionCode === regionFilter)
@@ -1544,29 +1428,39 @@ export const useTerraStore = create<TerraState>((set, get) => ({
     const {
       country,
       scope,
+      worldData,
+      worldProjection,
       activeProvince,
       allSubdistrictsData,
       isTopDown,
       cameraPreset,
       focusedProvinceCode,
     } = get();
-    if (country === 'WORLD') return;
-    let geom = null;
 
+    if (country === 'WORLD') {
+      const wc = worldData.countries.find((x) => x.code === id || x.playableCode === id);
+      if (!wc) return;
+      if (worldProjection === 'globe') {
+        const frame = cameraForGlobeTarget(wc.centroid[0], wc.centroid[1], 450);
+        set((st) => ({
+          cameraPreset: { id: st.cameraPreset.id + 1, ...frame },
+        }));
+      } else {
+        const { center, span } = computeWorldBounds([wc.geometry], 'WORLD');
+        const gentleSpan = Math.max(span * 2.5, 220);
+        const frame = cameraForBounds(center, gentleSpan, isTopDown);
+        set((st) => ({
+          cameraPreset: { id: st.cameraPreset.id + 1, ...frame },
+        }));
+      }
+      return;
+    }
+
+    let geom = null;
     if (
       scope === 'provinces' ||
       scope === 'capitals' ||
-      country === 'US' ||
-      country === 'JP' ||
-      country === 'MM' ||
-      country === 'CN' ||
-      country === 'BR' ||
-      country === 'GB' ||
-      country === 'FR' ||
-      country === 'ES' ||
-      country === 'RU' ||
-      country === 'CA' ||
-      country === 'AU'
+      (country !== 'TH' && country !== 'LA')
     ) {
       const p = getActiveProvinceList(get()).find((x) => x.code === id);
       if (p) geom = p.geometry;
@@ -1632,20 +1526,11 @@ export const useTerraStore = create<TerraState>((set, get) => ({
     let isMatch = false;
 
     if (
+      country === 'WORLD' ||
       scope === 'provinces' ||
       scope === 'capitals' ||
       scope === 'districts' ||
-      country === 'US' ||
-      country === 'JP' ||
-      country === 'MM' ||
-      country === 'CN' ||
-      country === 'BR' ||
-      country === 'GB' ||
-      country === 'FR' ||
-      country === 'ES' ||
-      country === 'RU' ||
-      country === 'CA' ||
-      country === 'AU'
+      (country !== 'TH' && country !== 'LA')
     ) {
       isMatch = clickedId === targetCode;
     } else {
@@ -1718,7 +1603,6 @@ export const useTerraStore = create<TerraState>((set, get) => ({
     const {
       country,
       scope,
-      usaData,
       recallFoundIds,
       recallStreak,
       progress,
@@ -1735,9 +1619,31 @@ export const useTerraStore = create<TerraState>((set, get) => ({
     }
 
     let candidates: RecallCand[] = [];
-    if (country === 'US' && scope === 'capitals') {
-      const stateLookup = new Map(usaData.provinces.map((p) => [p.code, p]));
-      candidates = usaData.cities
+    if (country === 'WORLD') {
+      const list = getActiveWorldCountryList(get()).filter((c) => activeIds.has(c.code));
+      if (scope === 'capitals') {
+        candidates = list
+          .filter((c) => c.capital)
+          .map((c) => ({
+            id: c.code,
+            nameTh: c.capital!.th,
+            nameEn: c.capital!.en,
+            aliases: c.capital!.aliases,
+            feedbackLabel: `${c.capital!.th}, ${c.name.th} (${c.capital!.en}, ${c.name.en})`,
+          }));
+      } else {
+        candidates = list.map((c) => ({
+          id: c.code,
+          nameTh: c.name.th,
+          nameEn: c.name.en,
+          aliases: [c.code.toLowerCase()],
+        }));
+      }
+    } else if (scope === 'capitals') {
+      const provList = getActiveProvinceList(get());
+      const stateLookup = new Map(provList.map((p) => [p.code, p]));
+      const cityList = getActiveCityList(get());
+      candidates = cityList
         .filter((c) => activeIds.has(c.parentCode))
         .map((c) => {
           const st = stateLookup.get(c.parentCode);
@@ -1753,17 +1659,7 @@ export const useTerraStore = create<TerraState>((set, get) => ({
         });
     } else if (
       scope === 'provinces' ||
-      country === 'US' ||
-      country === 'JP' ||
-      country === 'MM' ||
-      country === 'CN' ||
-      country === 'BR' ||
-      country === 'GB' ||
-      country === 'FR' ||
-      country === 'ES' ||
-      country === 'RU' ||
-      country === 'CA' ||
-      country === 'AU'
+      (country !== 'TH' && country !== 'LA')
     ) {
       candidates = getActiveProvinceList(get())
         .filter((p) => activeIds.has(p.code))

@@ -3,15 +3,26 @@ export type CountryCode =
   | 'TH'
   | 'LA'
   | 'MM'
+  | 'KH'
+  | 'MY'
+  | 'ID'
+  | 'VN'
+  | 'PH'
   | 'CN'
-  | 'BR'
-  | 'US'
   | 'JP'
+  | 'TW'
+  | 'IN'
   | 'GB'
   | 'FR'
+  | 'DE'
+  | 'IT'
   | 'ES'
   | 'RU'
+  | 'US'
   | 'CA'
+  | 'MX'
+  | 'BR'
+  | 'AR'
   | 'AU';
 export type Language = 'th' | 'en';
 export type AnswerLanguage = 'th' | 'en' | 'both';
@@ -19,6 +30,15 @@ export type AppTheme = 'dark' | 'light';
 export type StudyMode = 'explore' | 'locate' | 'recall';
 export type MapScope = 'provinces' | 'districts' | 'subdistricts' | 'capitals';
 export type RegionFilter = 'all' | '1' | '2' | '3' | '4' | '5' | '6' | '7' | '8';
+export type WorldProjection = 'globe' | 'flat';
+export type WorldZoneFilter =
+  | 'all'
+  | 'Asia'
+  | 'Europe'
+  | 'North America'
+  | 'South America'
+  | 'Africa'
+  | 'Oceania';
 
 export interface LocalizedText {
   th: string;
@@ -30,6 +50,13 @@ export interface GeoPolygonGeometry {
   coordinates: number[][][] | number[][][][];
 }
 
+export interface WorldCountryCapital {
+  th: string;
+  en: string;
+  lonLat: [number, number];
+  aliases: string[];
+}
+
 export interface WorldCountryItem {
   id: string;
   code: string;
@@ -39,6 +66,7 @@ export interface WorldCountryItem {
   centroid: [number, number];
   bbox: [number, number, number, number];
   areaSqKm: number;
+  capital?: WorldCountryCapital;
   geometry: GeoPolygonGeometry;
 }
 
