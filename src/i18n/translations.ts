@@ -150,7 +150,7 @@ export const translations: Record<Language, TranslationDict> = {
   th: {
     brandName: '7erra',
     brandTagline: 'สตูดิโอแผนที่โลก & ลูกโลก 3 มิติเพื่อการท่องจำ',
-    patchLabel: 'Patch 1.0',
+    patchLabel: 'Patch 1.0.5',
     homeTitle: 'หน้าหลัก',
     homeSubtitle:
       'เลือกฝึกบนลูกโลก 3 มิติหรือแผนที่โลก 3 มิติ · พร้อมฝึก 24 ประเทศ (อาเซียนครบ · เอเชีย · ยุโรป · อเมริกา · โอเชียเนีย) + ทายเมืองหลวงทุกประเทศ & 177 ประเทศทั่วโลก',
@@ -292,18 +292,18 @@ export const translations: Record<Language, TranslationDict> = {
     tutorialSubtitle: 'การสลับลูกโลก 3 มิติ / แผนที่แบน โซนทวีป และโหมดเมืองหลวง',
     aboutTitle: 'เกี่ยวกับ 7erra & บันทึกการอัปเดต',
     aboutTabOverview: 'ภาพรวม & ข้อมูล',
-    aboutTabChangelog: 'บันทึกการอัปเดต (0.0 – 1.0)',
+    aboutTabChangelog: 'บันทึกการอัปเดต (0.0 – 1.0.5)',
     aboutDesc:
-      '7erra 1.0 สตูดิโอแผนที่โลก & ลูกโลก 3 มิติเพื่อการท่องจำระดับโลก ครอบคลุม 24 ประเทศพร้อมฝึกเต็มรูปแบบทั้งเขตการปกครองและเมืองหลวง (อาเซียน · เอเชีย · ยุโรป · อเมริกา · โอเชียเนีย) พร้อมโหมดทาย 177 ประเทศและ 177 เมืองหลวงทั่วโลก',
+      '7erra 1.0.5 สตูดิโอแผนที่โลก & ลูกโลก 3 มิติเพื่อการท่องจำระดับโลก ครอบคลุม 24 ประเทศพร้อมฝึกเต็มรูปแบบทั้งเขตการปกครองและเมืองหลวง (อาเซียน · เอเชีย · ยุโรป · อเมริกา · โอเชียเนีย) พร้อมโหมดทาย 177 ประเทศและ 177 เมืองหลวงทั่วโลก',
     aboutDataTitle: 'แหล่งข้อมูลขอบเขตพื้นที่',
     aboutFontTitle: 'แบบอักษร (Typography)',
-    changelogBtnLabel: 'อัปเดต (0.0 – 1.0)',
+    changelogBtnLabel: 'อัปเดต (0.0 – 1.0.5)',
     closeBtn: 'ปิดหน้าต่าง',
   },
   en: {
     brandName: '7erra',
     brandTagline: 'Global 3D Globe & Cartographic Memory Studio',
-    patchLabel: 'Patch 1.0',
+    patchLabel: 'Patch 1.0.5',
     homeTitle: 'Home',
     homeSubtitle:
       'Explore a curved 3D Globe or Flat 3D Atlas · Master 24 full countries (ASEAN, Asia, Europe, Americas, Oceania), Admin-1 Capitals, and all 177 World Nations & Capitals.',
@@ -447,12 +447,12 @@ export const translations: Record<Language, TranslationDict> = {
     tutorialSubtitle: 'Globe spin vs Flat pan, Zones, and Capitals modes',
     aboutTitle: 'About 7erra & Update Notes',
     aboutTabOverview: 'Overview & Sources',
-    aboutTabChangelog: 'Patch Notes (0.0 – 1.0)',
+    aboutTabChangelog: 'Patch Notes (0.0 – 1.0.5)',
     aboutDesc:
-      '7erra 1.0 is a performance-tuned 3D Globe and World Atlas memory studio covering 24 full countries (ASEAN, Asia, Europe, Americas, Oceania) with Admin-1 & Capitals modes plus all 177 nations & capitals worldwide.',
+      '7erra 1.0.5 is a crisp-border, glitch-free 3D Globe and World Atlas memory studio covering 24 full countries (ASEAN, Asia, Europe, Americas, Oceania) with Admin-1 & Capitals modes plus all 177 nations & capitals worldwide.',
     aboutDataTitle: 'Boundary Data Attribution',
     aboutFontTitle: 'Typography',
-    changelogBtnLabel: 'Notes (0.0 – 1.0)',
+    changelogBtnLabel: 'Notes (0.0 – 1.0.5)',
     closeBtn: 'Close',
   },
 };

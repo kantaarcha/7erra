@@ -1,5 +1,5 @@
 import React from 'react';
-import { Globe, Info, Map as MapIcon, MapPin, Moon, Settings, Sun } from 'lucide-react';
+import { ChevronDown, Globe, Info, Map as MapIcon, MapPin, Moon, Settings, Sun } from 'lucide-react';
 import { useTerraStore } from '../store/useTerraStore';
 import { translations } from '../i18n/translations';
 import {
@@ -117,31 +117,34 @@ export const TopBar: React.FC = () => {
         </button>
 
         <div className="top-nav-group">
-          <select
-            className="top-country-select"
-            value={country}
-            aria-label={t.countryWorld}
-            onChange={(e) => {
-              const next = e.target.value as CountryCode;
-              setCountry(next, 'all', 'provinces');
-            }}
-          >
-            <option value="WORLD">
-              🌍 {t.countryWorld} (177)
-            </option>
-            {COUNTRY_ZONES.map((z) => {
-              const list = COUNTRY_CATALOG.filter((c) => c.zone === z.id);
-              return (
-                <optgroup key={z.id} label={z.label[uiLang]}>
-                  {list.map((c) => (
-                    <option key={c.code} value={c.code}>
-                      {c.code} · {c.name[uiLang]} ({c.unitCount})
-                    </option>
-                  ))}
-                </optgroup>
-              );
-            })}
-          </select>
+          <div className="terra-select-wrap topbar-select-wrap">
+            <select
+              className="terra-select top-country-select"
+              value={country}
+              aria-label={t.countryWorld}
+              onChange={(e) => {
+                const next = e.target.value as CountryCode;
+                setCountry(next, 'all', 'provinces');
+              }}
+            >
+              <option value="WORLD">
+                🌍 {t.countryWorld} (177)
+              </option>
+              {COUNTRY_ZONES.map((z) => {
+                const list = COUNTRY_CATALOG.filter((c) => c.zone === z.id);
+                return (
+                  <optgroup key={z.id} label={z.label[uiLang]}>
+                    {list.map((c) => (
+                      <option key={c.code} value={c.code}>
+                        {c.code} · {c.name[uiLang]} ({c.unitCount})
+                      </option>
+                    ))}
+                  </optgroup>
+                );
+              })}
+            </select>
+            <ChevronDown size={13} className="terra-select-chevron" />
+          </div>
 
           {/* World Projection Pill Switch: 3D Globe vs Flat World Map */}
           {isWorld && (

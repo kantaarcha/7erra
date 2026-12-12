@@ -151,7 +151,6 @@ export function buildExtrudedGeo(
   }
 
   const positions: number[] = [];
-  const lowPositions: number[] = [];
   const polygons =
     geometry.type === 'Polygon'
       ? [geometry.coordinates as number[][][]]
@@ -160,24 +159,10 @@ export function buildExtrudedGeo(
   for (const poly of polygons) {
     for (let rIdx = 0; rIdx < poly.length; rIdx++) {
       const ring = poly[rIdx];
-      let lastX = 0;
-      let lastY = 0;
       for (let i = 0; i < ring.length - 1; i++) {
         const [x1, y1] = projectLonLat(ring[i][0], ring[i][1], country);
         const [x2, y2] = projectLonLat(ring[i + 1][0], ring[i + 1][1], country);
-        positions.push(x1, y1, 1.007, x2, y2, 1.007);
-
-        if (rIdx === 0) {
-          if (i === 0) {
-            lastX = x1;
-            lastY = y1;
-          }
-          if (i === ring.length - 2 || Math.hypot(x2 - lastX, y2 - lastY) >= 0.45) {
-            lowPositions.push(lastX, lastY, 1.007, x2, y2, 1.007);
-            lastX = x2;
-            lastY = y2;
-          }
-        }
+        positions.push(x1, y1, 1.004, x2, y2, 1.004);
       }
     }
   }
@@ -187,7 +172,7 @@ export function buildExtrudedGeo(
     'position',
     new THREE.Float32BufferAttribute(positions, 3),
   );
-  borderGeometry.userData.lowPositions = lowPositions;
+  borderGeometry.userData.lowPositions = positions;
 
   return { extrudeGeometry, borderGeometry };
 }
@@ -269,48 +254,10 @@ export function cameraForBounds(
 }
 
 // ============================================================================
-// Procedural Cartographic Micro-Texture (Crisp Matte Surface Clarity)
+// Smooth Clean Matte Shading (No Tiled Moire Grid at Zoom-Out)
 // ============================================================================
-let cachedCartoTex: THREE.CanvasTexture | null = null;
 export function getCartoTexture(): THREE.CanvasTexture | null {
-  if (cachedCartoTex) return cachedCartoTex;
-  if (typeof document === 'undefined') return null;
-  const size = 128;
-  const canvas = document.createElement('canvas');
-  canvas.width = size;
-  canvas.height = size;
-  const ctx = canvas.getContext('2d');
-  if (!ctx) return null;
-
-  ctx.fillStyle = '#f8fafc';
-  ctx.fillRect(0, 0, size, size);
-
-  // Subtle topographic stipple & cartographic hairlines
-  for (let y = 0; y < size; y += 4) {
-    for (let x = 0; x < size; x += 4) {
-      const n = ((x * 37 + y * 91) % 17) / 17;
-      const v = Math.round(236 + n * 18);
-      ctx.fillStyle = `rgb(${v},${v},${v})`;
-      ctx.fillRect(x, y, 4, 4);
-    }
-  }
-  ctx.strokeStyle = 'rgba(203,213,225,0.22)';
-  ctx.lineWidth = 1;
-  ctx.beginPath();
-  ctx.moveTo(0, 0);
-  ctx.lineTo(size, 0);
-  ctx.moveTo(0, 0);
-  ctx.lineTo(0, size);
-  ctx.stroke();
-
-  const tex = new THREE.CanvasTexture(canvas);
-  tex.wrapS = THREE.RepeatWrapping;
-  tex.wrapT = THREE.RepeatWrapping;
-  tex.repeat.set(0.06, 0.06);
-  tex.colorSpace = THREE.SRGBColorSpace;
-  tex.needsUpdate = true;
-  cachedCartoTex = tex;
-  return tex;
+  return null;
 }
 
 // ============================================================================
@@ -370,7 +317,7 @@ function subdivideRingLonLat(ring: number[][], maxStepDeg: number): number[][] {
     const dy = b[1] - a[1];
     const dist = Math.hypot(dx, dy);
     if (dist > maxStepDeg) {
-      const steps = Math.min(24, Math.ceil(dist / maxStepDeg));
+      const steps = Math.min(32, Math.ceil(dist / maxStepDeg));
       for (let s = 1; s < steps; s++) {
         const t = s / steps;
         out.push([a[0] + dx * t, a[1] + dy * t]);
@@ -383,8 +330,8 @@ function subdivideRingLonLat(ring: number[][], maxStepDeg: number): number[][] {
 
 export function buildSphericalCountryGeo(
   geometry: GeoPolygonGeometry,
-  surfaceRadius: number = GLOBE_RADIUS * 1.007,
-  maxEdgeDeg: number = 5.5,
+  surfaceRadius: number = GLOBE_RADIUS + 1.8,
+  maxEdgeDeg: number = 3.0,
 ): {
   surfaceGeo: THREE.BufferGeometry;
   borderHighGeo: THREE.BufferGeometry;
@@ -398,7 +345,6 @@ export function buildSphericalCountryGeo(
   const posOut: number[] = [];
   const normOut: number[] = [];
   const bHighOut: number[] = [];
-  const bLowOut: number[] = [];
 
   const pushTriVertex = (lon: number, lat: number) => {
     const [nx, ny, nz] = lonLatToSphere(lon, lat, 1);
@@ -418,7 +364,7 @@ export function buildSphericalCountryGeo(
     const ab = Math.hypot(bx - ax, by - ay);
     const bc = Math.hypot(cx - bx, cy - by);
     const ca = Math.hypot(ax - cx, ay - cy);
-    if (depth < 3 && Math.max(ab, bc, ca) > maxEdgeDeg) {
+    if (depth < 4 && Math.max(ab, bc, ca) > maxEdgeDeg) {
       const abx = (ax + bx) * 0.5;
       const aby = (ay + by) * 0.5;
       const bcx = (bx + cx) * 0.5;
@@ -436,34 +382,18 @@ export function buildSphericalCountryGeo(
     pushTriVertex(cx, cy);
   };
 
-  const bRadius = surfaceRadius + 0.55;
+  const bRadius = surfaceRadius + 0.42;
 
   for (const poly of polygons) {
     if (!poly.length || poly[0].length < 3) continue;
 
-    // 1. Border LOD segments
+    // 1. Clean high-fidelity spherical borders (outer + inner rings)
     for (let rIdx = 0; rIdx < poly.length; rIdx++) {
-      const rawRing = poly[rIdx];
-      const subRing = subdivideRingLonLat(rawRing, 4.5);
+      const subRing = subdivideRingLonLat(poly[rIdx], 2.4);
       for (let i = 0; i < subRing.length - 1; i++) {
         const [x1, y1, z1] = lonLatToSphere(subRing[i][0], subRing[i][1], bRadius);
         const [x2, y2, z2] = lonLatToSphere(subRing[i + 1][0], subRing[i + 1][1], bRadius);
         bHighOut.push(x1, y1, z1, x2, y2, z2);
-      }
-      if (rIdx === 0) {
-        let lastPt = subRing[0];
-        for (let i = 1; i < subRing.length; i++) {
-          const cur = subRing[i];
-          if (
-            i === subRing.length - 1 ||
-            Math.hypot(cur[0] - lastPt[0], cur[1] - lastPt[1]) >= 1.8
-          ) {
-            const [x1, y1, z1] = lonLatToSphere(lastPt[0], lastPt[1], bRadius);
-            const [x2, y2, z2] = lonLatToSphere(cur[0], cur[1], bRadius);
-            bLowOut.push(x1, y1, z1, x2, y2, z2);
-            lastPt = cur;
-          }
-        }
       }
     }
 
@@ -520,7 +450,7 @@ export function buildSphericalCountryGeo(
   borderHighGeo.setAttribute('position', new THREE.Float32BufferAttribute(bHighOut, 3));
 
   const borderLowGeo = new THREE.BufferGeometry();
-  borderLowGeo.setAttribute('position', new THREE.Float32BufferAttribute(bLowOut, 3));
+  borderLowGeo.setAttribute('position', new THREE.Float32BufferAttribute(bHighOut, 3));
 
   return { surfaceGeo, borderHighGeo, borderLowGeo };
 }

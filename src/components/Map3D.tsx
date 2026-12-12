@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useRef } from 'react';
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { Canvas, useFrame, useThree, type ThreeEvent } from '@react-three/fiber';
@@ -15,8 +15,6 @@ import {
 } from '../store/useTerraStore';
 import {
   buildExtrudedGeo,
-  buildLowBorderFromExtruded,
-  getCartoTexture,
   projectLonLat,
   projectToWorld,
 } from '../utils/geoTo3d';
@@ -40,6 +38,7 @@ interface BlockVisualProps {
   targetColor: string;
   borderColor: string;
   dimmed: boolean;
+  isOverlay?: boolean;
   labelText?: string;
   labelSubtext?: string;
   showLabel: boolean;
@@ -59,6 +58,7 @@ const MapBlock: React.FC<BlockVisualProps> = React.memo(
     targetColor,
     borderColor,
     dimmed,
+    isOverlay = false,
     labelText,
     labelSubtext,
     showLabel,
@@ -68,7 +68,6 @@ const MapBlock: React.FC<BlockVisualProps> = React.memo(
     onHover,
   }) => {
     const downPos = useRef<[number, number] | null>(null);
-    const cartoTex = useMemo(() => getCartoTexture(), []);
 
     const { extrudeGeometry, borderGeometry } = useMemo(
       () => buildExtrudedGeo(geometry, country),
@@ -112,16 +111,22 @@ const MapBlock: React.FC<BlockVisualProps> = React.memo(
       onHover(null);
     };
 
+    const liftY = isOverlay ? Math.max(targetHeight * 0.04, 0.02) : 0;
     const labelWorldPos = useMemo(
-      () => projectToWorld(centroid[0], centroid[1], targetHeight * 1.18, country),
-      [centroid, targetHeight, country],
+      () => projectToWorld(centroid[0], centroid[1], liftY + targetHeight * 1.18, country),
+      [centroid, targetHeight, liftY, country],
     );
 
     return (
       <group>
-        <group rotation={[-Math.PI / 2, 0, 0]} scale={[1, 1, targetHeight]}>
+        <group
+          position={[0, liftY, 0]}
+          rotation={[-Math.PI / 2, 0, 0]}
+          scale={[1, 1, targetHeight]}
+        >
           <mesh
             geometry={extrudeGeometry}
+            renderOrder={isOverlay ? 4 : 1}
             onPointerDown={handlePointerDown}
             onClick={handleClick}
             onPointerOver={handlePointerOver}
@@ -129,17 +134,16 @@ const MapBlock: React.FC<BlockVisualProps> = React.memo(
           >
             <meshStandardMaterial
               color={targetColor}
-              map={cartoTex ?? undefined}
-              roughness={0.52}
-              metalness={0.07}
+              roughness={0.56}
+              metalness={0.04}
               transparent={dimmed}
               opacity={dimmed ? 0.28 : 1}
               polygonOffset
-              polygonOffsetFactor={1}
-              polygonOffsetUnits={1}
+              polygonOffsetFactor={isOverlay ? -2 : 1}
+              polygonOffsetUnits={isOverlay ? -2 : 1}
             />
           </mesh>
-          <lineSegments geometry={borderGeometry}>
+          <lineSegments geometry={borderGeometry} renderOrder={isOverlay ? 5 : 2}>
             <lineBasicMaterial
               color={borderColor}
               transparent
@@ -182,7 +186,6 @@ interface MergedMapLayerProps {
   items: MergedLayerItem[];
   country?: CountryCode;
   unitH: number;
-  baseSpan: number;
   regionFilter: RegionFilter;
   regionColors: Record<string, string>;
   dimColor: string;
@@ -197,7 +200,6 @@ const MergedMapLayer: React.FC<MergedMapLayerProps> = React.memo(
     items,
     country = 'TH',
     unitH,
-    baseSpan,
     regionFilter,
     regionColors,
     dimColor,
@@ -207,111 +209,86 @@ const MergedMapLayer: React.FC<MergedMapLayerProps> = React.memo(
     onHover,
   }) => {
     const downPos = useRef<[number, number] | null>(null);
-    const { camera, invalidate } = useThree();
-    const cartoTex = useMemo(() => getCartoTexture(), []);
-    const [zoomedOut, setZoomedOut] = useState(false);
+    const { invalidate } = useThree();
 
-    useFrame(() => {
-      const dist = camera.position.length();
-      const isFar = dist > Math.max(baseSpan * 1.12, 85);
-      if (isFar !== zoomedOut) {
-        setZoomedOut(isFar);
-        invalidate();
+    const { mergedMeshGeo, mergedBorderHigh, triRanges, vertMeta } = useMemo(() => {
+      const meshParts: THREE.BufferGeometry[] = [];
+      const bHighParts: THREE.BufferGeometry[] = [];
+      const ranges: { start: number; end: number; id: string }[] = [];
+      const vMeta: {
+        start: number;
+        end: number;
+        id: string;
+        regionCode: string;
+        alt: boolean;
+      }[] = [];
+
+      let triCursor = 0;
+      let vertCursor = 0;
+
+      for (let i = 0; i < items.length; i++) {
+        const item = items[i];
+        const { extrudeGeometry, borderGeometry } = buildExtrudedGeo(
+          item.geometry,
+          country,
+        );
+        const h = unitH * (0.88 + (i % 3) * 0.06);
+        extrudeGeometry.scale(1, 1, h);
+        borderGeometry.scale(1, 1, h);
+
+        const vertCount = extrudeGeometry.getAttribute('position').count;
+        const triCount = vertCount / 3;
+
+        meshParts.push(extrudeGeometry);
+        if (borderGeometry.getAttribute('position')?.count) {
+          bHighParts.push(borderGeometry);
+        } else {
+          borderGeometry.dispose();
+        }
+
+        ranges.push({ start: triCursor, end: triCursor + triCount, id: item.id });
+        vMeta.push({
+          start: vertCursor,
+          end: vertCursor + vertCount,
+          id: item.id,
+          regionCode: item.regionCode ?? '2',
+          alt: i % 2 === 0,
+        });
+
+        triCursor += triCount;
+        vertCursor += vertCount;
       }
-    });
 
-    const { mergedMeshGeo, mergedBorderHigh, mergedBorderLow, triRanges, vertMeta } =
-      useMemo(() => {
-        const meshParts: THREE.BufferGeometry[] = [];
-        const bHighParts: THREE.BufferGeometry[] = [];
-        const bLowParts: THREE.BufferGeometry[] = [];
-        const ranges: { start: number; end: number; id: string }[] = [];
-        const vMeta: {
-          start: number;
-          end: number;
-          id: string;
-          regionCode: string;
-          alt: boolean;
-        }[] = [];
+      const mergedM =
+        meshParts.length > 0 ? mergeGeometries(meshParts, false) : new THREE.BufferGeometry();
+      const mergedBH =
+        bHighParts.length > 0 ? mergeGeometries(bHighParts, false) : new THREE.BufferGeometry();
 
-        let triCursor = 0;
-        let vertCursor = 0;
+      for (const g of meshParts) g.dispose();
+      for (const g of bHighParts) g.dispose();
 
-        for (let i = 0; i < items.length; i++) {
-          const item = items[i];
-          const { extrudeGeometry, borderGeometry } = buildExtrudedGeo(
-            item.geometry,
-            country,
-          );
-          const lowGeo = buildLowBorderFromExtruded(borderGeometry);
-          const h = unitH * (0.88 + (i % 3) * 0.06);
-          extrudeGeometry.scale(1, 1, h);
-          borderGeometry.scale(1, 1, h);
-          lowGeo.scale(1, 1, h);
+      if (mergedM && mergedM.getAttribute('position')) {
+        const totalVerts = mergedM.getAttribute('position').count;
+        mergedM.setAttribute(
+          'color',
+          new THREE.BufferAttribute(new Float32Array(totalVerts * 3), 3),
+        );
+      }
 
-          const vertCount = extrudeGeometry.getAttribute('position').count;
-          const triCount = vertCount / 3;
-
-          meshParts.push(extrudeGeometry);
-          if (borderGeometry.getAttribute('position')?.count) {
-            bHighParts.push(borderGeometry);
-          } else {
-            borderGeometry.dispose();
-          }
-          if (lowGeo.getAttribute('position')?.count) {
-            bLowParts.push(lowGeo);
-          } else {
-            lowGeo.dispose();
-          }
-
-          ranges.push({ start: triCursor, end: triCursor + triCount, id: item.id });
-          vMeta.push({
-            start: vertCursor,
-            end: vertCursor + vertCount,
-            id: item.id,
-            regionCode: item.regionCode ?? '2',
-            alt: i % 2 === 0,
-          });
-
-          triCursor += triCount;
-          vertCursor += vertCount;
-        }
-
-        const mergedM =
-          meshParts.length > 0 ? mergeGeometries(meshParts, false) : new THREE.BufferGeometry();
-        const mergedBH =
-          bHighParts.length > 0 ? mergeGeometries(bHighParts, false) : new THREE.BufferGeometry();
-        const mergedBL =
-          bLowParts.length > 0 ? mergeGeometries(bLowParts, false) : new THREE.BufferGeometry();
-
-        for (const g of meshParts) g.dispose();
-        for (const g of bHighParts) g.dispose();
-        for (const g of bLowParts) g.dispose();
-
-        if (mergedM && mergedM.getAttribute('position')) {
-          const totalVerts = mergedM.getAttribute('position').count;
-          mergedM.setAttribute(
-            'color',
-            new THREE.BufferAttribute(new Float32Array(totalVerts * 3), 3),
-          );
-        }
-
-        return {
-          mergedMeshGeo: mergedM,
-          mergedBorderHigh: mergedBH,
-          mergedBorderLow: mergedBL,
-          triRanges: ranges,
-          vertMeta: vMeta,
-        };
-      }, [items, country, unitH]);
+      return {
+        mergedMeshGeo: mergedM,
+        mergedBorderHigh: mergedBH,
+        triRanges: ranges,
+        vertMeta: vMeta,
+      };
+    }, [items, country, unitH]);
 
     useEffect(() => {
       return () => {
         mergedMeshGeo?.dispose();
         mergedBorderHigh?.dispose();
-        mergedBorderLow?.dispose();
       };
-    }, [mergedMeshGeo, mergedBorderHigh, mergedBorderLow]);
+    }, [mergedMeshGeo, mergedBorderHigh]);
 
     useEffect(() => {
       if (!mergedMeshGeo) return;
@@ -377,15 +354,11 @@ const MergedMapLayer: React.FC<MergedMapLayerProps> = React.memo(
 
     if (!mergedMeshGeo || !mergedBorderHigh) return null;
 
-    const activeBorder =
-      zoomedOut && mergedBorderLow?.getAttribute('position')?.count
-        ? mergedBorderLow
-        : mergedBorderHigh;
-
     return (
       <group rotation={[-Math.PI / 2, 0, 0]}>
         <mesh
           geometry={mergedMeshGeo}
+          renderOrder={1}
           onPointerDown={(e) => {
             e.stopPropagation();
             downPos.current = [e.clientX, e.clientY];
@@ -417,19 +390,18 @@ const MergedMapLayer: React.FC<MergedMapLayerProps> = React.memo(
         >
           <meshStandardMaterial
             vertexColors
-            map={cartoTex ?? undefined}
-            roughness={0.54}
-            metalness={0.07}
+            roughness={0.58}
+            metalness={0.04}
             polygonOffset
             polygonOffsetFactor={1}
             polygonOffsetUnits={1}
           />
         </mesh>
-        <lineSegments geometry={activeBorder}>
+        <lineSegments geometry={mergedBorderHigh} renderOrder={2}>
           <lineBasicMaterial
             color={borderColor}
             transparent
-            opacity={zoomedOut ? 0.36 : 0.62}
+            opacity={0.62}
           />
         </lineSegments>
       </group>
@@ -474,26 +446,32 @@ const WorldHighlightOverlay: React.FC<WorldHighlightOverlayProps> = React.memo(
     }, [extrudeGeometry, borderGeometry]);
 
     const h = unitH * (isWorldMode ? 0.72 : 0.48);
+    const liftY = Math.max(h * 0.05, 0.03);
     const labelPos = projectToWorld(
       item.centroid[0],
       item.centroid[1],
-      h + unitH * 0.72,
+      liftY + h + unitH * 0.72,
       'WORLD',
     );
 
     return (
       <group>
-        <group rotation={[-Math.PI / 2, 0, 0]} scale={[1, 1, h]}>
-          <mesh geometry={extrudeGeometry}>
+        <group
+          position={[0, liftY, 0]}
+          rotation={[-Math.PI / 2, 0, 0]}
+          scale={[1, 1, h]}
+        >
+          <mesh geometry={extrudeGeometry} renderOrder={4}>
             <meshStandardMaterial
               color={fillColor}
-              roughness={0.48}
+              roughness={0.5}
+              metalness={0.04}
               polygonOffset
-              polygonOffsetFactor={1}
-              polygonOffsetUnits={1}
+              polygonOffsetFactor={-2}
+              polygonOffsetUnits={-2}
             />
           </mesh>
-          <lineSegments geometry={borderGeometry}>
+          <lineSegments geometry={borderGeometry} renderOrder={5}>
             <lineBasicMaterial color={borderColor} transparent opacity={0.92} />
           </lineSegments>
         </group>
@@ -578,19 +556,8 @@ const WorldAtlasLayer: React.FC<WorldAtlasLayerProps> = React.memo(
     onSelectWorldCountry,
   }) => {
     const downPos = useRef<[number, number] | null>(null);
-    const { camera, invalidate } = useThree();
+    const { invalidate } = useThree();
     const isWorldMode = activeCountry === 'WORLD';
-    const cartoTex = useMemo(() => getCartoTexture(), []);
-    const [zoomedOut, setZoomedOut] = useState(false);
-
-    useFrame(() => {
-      const dist = camera.position.length();
-      const isFar = dist > 1850;
-      if (isFar !== zoomedOut) {
-        setZoomedOut(isFar);
-        invalidate();
-      }
-    });
 
     const visibleWorldItems = useMemo(
       () =>
@@ -600,82 +567,72 @@ const WorldAtlasLayer: React.FC<WorldAtlasLayerProps> = React.memo(
       [countries, isWorldMode, activeCountry],
     );
 
-    const { mergedAtlasMesh, mergedBorderHigh, mergedBorderLow, triMeta } =
-      useMemo(() => {
-        const meshes: THREE.BufferGeometry[] = [];
-        const bHighs: THREE.BufferGeometry[] = [];
-        const bLows: THREE.BufferGeometry[] = [];
-        const meta: {
-          startTri: number;
-          endTri: number;
-          startVert: number;
-          endVert: number;
-          item: WorldCountryItem;
-        }[] = [];
+    const { mergedAtlasMesh, mergedBorderHigh, triMeta } = useMemo(() => {
+      const meshes: THREE.BufferGeometry[] = [];
+      const bHighs: THREE.BufferGeometry[] = [];
+      const meta: {
+        startTri: number;
+        endTri: number;
+        startVert: number;
+        endVert: number;
+        item: WorldCountryItem;
+      }[] = [];
 
-        let triCursor = 0;
-        let vertCursor = 0;
+      let triCursor = 0;
+      let vertCursor = 0;
 
-        for (const c of visibleWorldItems) {
-          const { extrudeGeometry, borderGeometry } = buildExtrudedGeo(
-            c.geometry,
-            'WORLD',
-          );
-          const lowGeo = buildLowBorderFromExtruded(borderGeometry);
-          const hScale = c.playableCode ? 1.85 : 1.0;
-          extrudeGeometry.scale(1, 1, hScale);
-          borderGeometry.scale(1, 1, hScale);
-          lowGeo.scale(1, 1, hScale);
+      for (const c of visibleWorldItems) {
+        const { extrudeGeometry, borderGeometry } = buildExtrudedGeo(
+          c.geometry,
+          'WORLD',
+        );
+        const hScale = c.playableCode ? 1.55 : 1.0;
+        extrudeGeometry.scale(1, 1, hScale);
+        borderGeometry.scale(1, 1, hScale);
 
-          const vertCount = extrudeGeometry.getAttribute('position').count;
-          const triCount = vertCount / 3;
-          meshes.push(extrudeGeometry);
-          if (borderGeometry.getAttribute('position')?.count) bHighs.push(borderGeometry);
-          else borderGeometry.dispose();
-          if (lowGeo.getAttribute('position')?.count) bLows.push(lowGeo);
-          else lowGeo.dispose();
+        const vertCount = extrudeGeometry.getAttribute('position').count;
+        const triCount = vertCount / 3;
+        meshes.push(extrudeGeometry);
+        if (borderGeometry.getAttribute('position')?.count) bHighs.push(borderGeometry);
+        else borderGeometry.dispose();
 
-          meta.push({
-            startTri: triCursor,
-            endTri: triCursor + triCount,
-            startVert: vertCursor,
-            endVert: vertCursor + vertCount,
-            item: c,
-          });
-          triCursor += triCount;
-          vertCursor += vertCount;
-        }
+        meta.push({
+          startTri: triCursor,
+          endTri: triCursor + triCount,
+          startVert: vertCursor,
+          endVert: vertCursor + vertCount,
+          item: c,
+        });
+        triCursor += triCount;
+        vertCursor += vertCount;
+      }
 
-        const m = meshes.length > 0 ? mergeGeometries(meshes, false) : null;
-        const bh = bHighs.length > 0 ? mergeGeometries(bHighs, false) : null;
-        const bl = bLows.length > 0 ? mergeGeometries(bLows, false) : null;
-        for (const g of meshes) g.dispose();
-        for (const g of bHighs) g.dispose();
-        for (const g of bLows) g.dispose();
+      const m = meshes.length > 0 ? mergeGeometries(meshes, false) : null;
+      const bh = bHighs.length > 0 ? mergeGeometries(bHighs, false) : null;
+      for (const g of meshes) g.dispose();
+      for (const g of bHighs) g.dispose();
 
-        if (m && m.getAttribute('position')) {
-          const count = m.getAttribute('position').count;
-          m.setAttribute(
-            'color',
-            new THREE.BufferAttribute(new Float32Array(count * 3), 3),
-          );
-        }
+      if (m && m.getAttribute('position')) {
+        const count = m.getAttribute('position').count;
+        m.setAttribute(
+          'color',
+          new THREE.BufferAttribute(new Float32Array(count * 3), 3),
+        );
+      }
 
-        return {
-          mergedAtlasMesh: m,
-          mergedBorderHigh: bh,
-          mergedBorderLow: bl,
-          triMeta: meta,
-        };
-      }, [visibleWorldItems]);
+      return {
+        mergedAtlasMesh: m,
+        mergedBorderHigh: bh,
+        triMeta: meta,
+      };
+    }, [visibleWorldItems]);
 
     useEffect(() => {
       return () => {
         mergedAtlasMesh?.dispose();
         mergedBorderHigh?.dispose();
-        mergedBorderLow?.dispose();
       };
-    }, [mergedAtlasMesh, mergedBorderHigh, mergedBorderLow]);
+    }, [mergedAtlasMesh, mergedBorderHigh]);
 
     useEffect(() => {
       if (!mergedAtlasMesh) return;
@@ -705,9 +662,9 @@ const WorldAtlasLayer: React.FC<WorldAtlasLayerProps> = React.memo(
             ? '#1F5A4A'
             : '#6EE7B7',
       );
-      const cSoon = new THREE.Color(theme === 'dark' ? '#152232' : '#CBD5E1');
-      const cSoonHover = new THREE.Color(theme === 'dark' ? '#3B4D63' : '#94A3B8');
-      const cDim = new THREE.Color(theme === 'dark' ? '#0E1927' : '#E2E8F0');
+      const cSoon = new THREE.Color(theme === 'dark' ? '#24384E' : '#CEDAE6');
+      const cSoonHover = new THREE.Color(theme === 'dark' ? '#3B5570' : '#94A3B8');
+      const cDim = new THREE.Color(theme === 'dark' ? '#142334' : '#E2E8F0');
       const cSelected = new THREE.Color(theme === 'dark' ? '#F97316' : '#EA580C');
       const cCorrect = new THREE.Color(theme === 'dark' ? '#10B981' : '#059669');
       const cRevealed = new THREE.Color(theme === 'dark' ? '#F59E0B' : '#D97706');
@@ -861,11 +818,6 @@ const WorldAtlasLayer: React.FC<WorldAtlasLayerProps> = React.memo(
             : null)
       : null;
 
-    const activeBorder =
-      zoomedOut && mergedBorderLow?.getAttribute('position')?.count
-        ? mergedBorderLow
-        : mergedBorderHigh;
-
     return (
       <group>
         {/* Subtle Global Cartographic Graticule */}
@@ -878,10 +830,15 @@ const WorldAtlasLayer: React.FC<WorldAtlasLayerProps> = React.memo(
         </lineSegments>
 
         {/* Unified 177-Country Batched World Layer */}
-        {mergedAtlasMesh && activeBorder && (
-          <group rotation={[-Math.PI / 2, 0, 0]} scale={[1, 1, atlasH]}>
+        {mergedAtlasMesh && mergedBorderHigh && (
+          <group
+            position={[0, isWorldMode ? 0 : -unitH * 0.12, 0]}
+            rotation={[-Math.PI / 2, 0, 0]}
+            scale={[1, 1, atlasH]}
+          >
             <mesh
               geometry={mergedAtlasMesh}
+              renderOrder={1}
               onPointerDown={(e) => {
                 if (showHome) return;
                 e.stopPropagation();
@@ -930,21 +887,20 @@ const WorldAtlasLayer: React.FC<WorldAtlasLayerProps> = React.memo(
             >
               <meshStandardMaterial
                 vertexColors
-                map={cartoTex ?? undefined}
-                roughness={0.62}
-                metalness={0.05}
+                roughness={0.6}
+                metalness={0.04}
                 transparent={!isWorldMode && !showHome}
-                opacity={isWorldMode || showHome ? 1 : 0.65}
+                opacity={isWorldMode || showHome ? 1 : 0.72}
                 polygonOffset
                 polygonOffsetFactor={1}
                 polygonOffsetUnits={1}
               />
             </mesh>
-            <lineSegments geometry={activeBorder}>
+            <lineSegments geometry={mergedBorderHigh} renderOrder={2}>
               <lineBasicMaterial
                 color={soonBorder}
                 transparent
-                opacity={zoomedOut ? 0.36 : 0.66}
+                opacity={0.62}
               />
             </lineSegments>
           </group>
@@ -1348,8 +1304,20 @@ const CameraRig: React.FC<{ isGlobeView: boolean }> = ({ isGlobeView }) => {
     return () => window.clearInterval(id);
   }, [showHome, invalidate]);
 
-  useFrame((_, delta) => {
+  useFrame((state, delta) => {
     if (!controlsRef.current) return;
+    const cam = state.camera as THREE.PerspectiveCamera;
+    const camDist = cam.position.distanceTo(controlsRef.current.target);
+    const idealNear = Math.max(0.25, Math.min(8.0, camDist * 0.015));
+    const idealFar = Math.max(4500, camDist * 4.5);
+    if (
+      Math.abs(cam.near - idealNear) / Math.max(0.1, cam.near) > 0.15 ||
+      Math.abs(cam.far - idealFar) > 400
+    ) {
+      Object.assign(cam, { near: idealNear, far: idealFar });
+      cam.updateProjectionMatrix();
+    }
+
     if (showHome) {
       controlsRef.current.update();
       return;
@@ -1956,15 +1924,28 @@ const SceneContent: React.FC = () => {
     <>
       <color attach="background" args={[palette.floor]} />
 
-      <ambientLight intensity={theme === 'dark' ? 0.72 : 0.92} />
-      <directionalLight
-        position={[240, 320, 200]}
-        intensity={theme === 'dark' ? 1.15 : 0.95}
+      <ambientLight intensity={theme === 'dark' ? 0.78 : 0.94} />
+      <hemisphereLight
+        args={[
+          theme === 'dark' ? '#E2E8F0' : '#FFFFFF',
+          theme === 'dark' ? '#1E3A5F' : '#94A3B8',
+          theme === 'dark' ? 0.88 : 0.95,
+        ]}
       />
       <directionalLight
-        position={[-200, -120, -180]}
-        intensity={theme === 'dark' ? 0.42 : 0.32}
-        color="#38BDF8"
+        position={[280, 340, 260]}
+        intensity={theme === 'dark' ? 0.95 : 0.85}
+        color="#FFFDF7"
+      />
+      <directionalLight
+        position={[-280, 220, -240]}
+        intensity={theme === 'dark' ? 0.72 : 0.65}
+        color="#E0F2FE"
+      />
+      <directionalLight
+        position={[0, -200, 260]}
+        intensity={theme === 'dark' ? 0.35 : 0.28}
+        color="#93C5FD"
       />
 
       {/* 3D SPHERICAL GLOBE VIEW */}
@@ -2060,7 +2041,6 @@ const SceneContent: React.FC = () => {
             items={mergedProvinceItems}
             country={country}
             unitH={unitH}
-            baseSpan={cameraPreset.span}
             regionFilter={regionFilter}
             regionColors={palette.regionColors}
             dimColor={palette.dim}
@@ -2140,6 +2120,7 @@ const SceneContent: React.FC = () => {
                 targetColor={color}
                 borderColor={palette.borderActive}
                 dimmed={false}
+                isOverlay
                 labelText={labelMain}
                 labelSubtext={labelSub}
                 showLabel={allowLabel}
@@ -2191,7 +2172,6 @@ const SceneContent: React.FC = () => {
             <MergedMapLayer
               items={mergedDistrictItems}
               unitH={unitH}
-              baseSpan={cameraPreset.span}
               regionFilter={regionFilter}
               regionColors={palette.regionColors}
               dimColor={palette.dim}
@@ -2228,6 +2208,7 @@ const SceneContent: React.FC = () => {
                   targetColor={color}
                   borderColor={palette.borderActive}
                   dimmed={false}
+                  isOverlay
                   labelText={uiLang === 'th' ? dist.name.th : dist.name.en}
                   labelSubtext={
                     dist.provinceName ? dist.provinceName[uiLang] : undefined
@@ -2357,7 +2338,6 @@ const SceneContent: React.FC = () => {
             <MergedMapLayer
               items={mergedSubdistrictItems}
               unitH={unitH}
-              baseSpan={cameraPreset.span}
               regionFilter={regionFilter}
               regionColors={palette.regionColors}
               dimColor={palette.dim}
@@ -2404,6 +2384,7 @@ const SceneContent: React.FC = () => {
                   targetColor={color}
                   borderColor={palette.borderActive}
                   dimmed={false}
+                  isOverlay
                   labelText={labelText}
                   labelSubtext={
                     firstMeta
@@ -2575,7 +2556,7 @@ export const Map3D: React.FC = () => {
       <Canvas
         frameloop="demand"
         dpr={[1, 1.75]}
-        camera={{ position: [-42, 185, 570], fov: 42, near: 0.15, far: 18000 }}
+        camera={{ position: [-42, 185, 570], fov: 42, near: 2, far: 9500 }}
         gl={{ antialias: true, powerPreference: 'high-performance' }}
       >
         <SceneContent />

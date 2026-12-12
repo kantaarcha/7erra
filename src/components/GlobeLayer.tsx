@@ -1,7 +1,7 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useRef } from 'react';
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
-import { useFrame, useThree, type ThreeEvent } from '@react-three/fiber';
+import { useThree, type ThreeEvent } from '@react-three/fiber';
 import { Html } from '@react-three/drei';
 import type {
   AppTheme,
@@ -15,7 +15,6 @@ import type {
 import {
   GLOBE_RADIUS,
   buildSphericalCountryGeo,
-  getCartoTexture,
   lonLatToSphere,
 } from '../utils/geoTo3d';
 import { translations } from '../i18n/translations';
@@ -89,65 +88,37 @@ export const GlobeLayer: React.FC<GlobeLayerProps> = React.memo(
     onSelectCityParent,
   }) => {
     const downPos = useRef<[number, number] | null>(null);
-    const { camera, invalidate } = useThree();
-    const [zoomedOut, setZoomedOut] = useState(false);
+    const { invalidate } = useThree();
 
-    useFrame(() => {
-      const dist = camera.position.length();
-      const isFar = dist > 530;
-      if (isFar !== zoomedOut) {
-        setZoomedOut(isFar);
-        invalidate();
-      }
-    });
-
-    const cartoTex = useMemo(() => getCartoTexture(), []);
-
-    const {
-      mergedMesh,
-      mergedBorderHigh,
-      mergedBorderLow,
-      triMeta,
-    } = useMemo(() => {
+    const { mergedMesh, mergedBorderHigh, triMeta } = useMemo(() => {
       const surfList: THREE.BufferGeometry[] = [];
       const bHighList: THREE.BufferGeometry[] = [];
-      const bLowList: THREE.BufferGeometry[] = [];
       const meta: TriMeta[] = [];
 
       let triCursor = 0;
       let vertCursor = 0;
 
       for (const c of countries) {
-        const radius = c.playableCode ? GLOBE_RADIUS * 1.011 : GLOBE_RADIUS * 1.005;
+        const radius = c.playableCode ? GLOBE_RADIUS + 2.2 : GLOBE_RADIUS + 1.35;
         const { surfaceGeo, borderHighGeo, borderLowGeo } = buildSphericalCountryGeo(
           c.geometry,
           radius,
-          5.5,
+          3.0,
         );
+        borderLowGeo.dispose();
+
         const posAttr = surfaceGeo.getAttribute('position');
         if (!posAttr || posAttr.count === 0) {
           surfaceGeo.dispose();
           borderHighGeo.dispose();
-          borderLowGeo.dispose();
           continue;
         }
         const vertCount = posAttr.count;
         const triCount = vertCount / 3;
 
-        // Add uniform planar UV for subtle cartographic micro-texture
-        const uvArr = new Float32Array(vertCount * 2);
-        const arr = posAttr.array as Float32Array;
-        for (let v = 0; v < vertCount; v++) {
-          uvArr[v * 2] = (arr[v * 3] + arr[v * 3 + 2]) * 0.025;
-          uvArr[v * 2 + 1] = arr[v * 3 + 1] * 0.025;
-        }
-        surfaceGeo.setAttribute('uv', new THREE.BufferAttribute(uvArr, 2));
-
         surfList.push(surfaceGeo);
         if (borderHighGeo.getAttribute('position')?.count) bHighList.push(borderHighGeo);
         else borderHighGeo.dispose();
-        if (borderLowGeo.getAttribute('position')?.count) bLowList.push(borderLowGeo);
-        else borderLowGeo.dispose();
 
         meta.push({
           startTri: triCursor,
@@ -162,11 +133,9 @@ export const GlobeLayer: React.FC<GlobeLayerProps> = React.memo(
 
       const m = surfList.length > 0 ? mergeGeometries(surfList, false) : null;
       const bh = bHighList.length > 0 ? mergeGeometries(bHighList, false) : null;
-      const bl = bLowList.length > 0 ? mergeGeometries(bLowList, false) : null;
 
       for (const g of surfList) g.dispose();
       for (const g of bHighList) g.dispose();
-      for (const g of bLowList) g.dispose();
 
       if (m && m.getAttribute('position')) {
         const count = m.getAttribute('position').count;
@@ -179,7 +148,6 @@ export const GlobeLayer: React.FC<GlobeLayerProps> = React.memo(
       return {
         mergedMesh: m,
         mergedBorderHigh: bh,
-        mergedBorderLow: bl,
         triMeta: meta,
       };
     }, [countries]);
@@ -188,9 +156,8 @@ export const GlobeLayer: React.FC<GlobeLayerProps> = React.memo(
       return () => {
         mergedMesh?.dispose();
         mergedBorderHigh?.dispose();
-        mergedBorderLow?.dispose();
       };
-    }, [mergedMesh, mergedBorderHigh, mergedBorderLow]);
+    }, [mergedMesh, mergedBorderHigh]);
 
     const graticuleGeo = useMemo(() => {
       const pts: number[] = [];
@@ -229,9 +196,9 @@ export const GlobeLayer: React.FC<GlobeLayerProps> = React.memo(
 
       const cPlayable = new THREE.Color(theme === 'dark' ? '#10B981' : '#34D399');
       const cPlayableHover = new THREE.Color(theme === 'dark' ? '#34D399' : '#059669');
-      const cSoon = new THREE.Color(theme === 'dark' ? '#19293C' : '#CBD5E1');
-      const cSoonHover = new THREE.Color(theme === 'dark' ? '#3B4D63' : '#94A3B8');
-      const cDim = new THREE.Color(theme === 'dark' ? '#0F1B29' : '#E2E8F0');
+      const cSoon = new THREE.Color(theme === 'dark' ? '#24384E' : '#CEDAE6');
+      const cSoonHover = new THREE.Color(theme === 'dark' ? '#3B5570' : '#94A3B8');
+      const cDim = new THREE.Color(theme === 'dark' ? '#162638' : '#E2E8F0');
       const cSelected = new THREE.Color(theme === 'dark' ? '#F97316' : '#EA580C');
       const cCorrect = new THREE.Color(theme === 'dark' ? '#10B981' : '#059669');
       const cRevealed = new THREE.Color(theme === 'dark' ? '#F59E0B' : '#D97706');
@@ -385,37 +352,35 @@ export const GlobeLayer: React.FC<GlobeLayerProps> = React.memo(
       [mode, recallRevealedIds],
     );
 
-    const activeBorderGeo = zoomedOut ? mergedBorderLow : mergedBorderHigh;
-
     return (
       <group>
-        {/* Earth Ocean Sphere */}
-        <mesh>
-          <sphereGeometry args={[GLOBE_RADIUS, 64, 48]} />
+        {/* Earth Ocean Sphere (96x64 smooth curvature) */}
+        <mesh renderOrder={0}>
+          <sphereGeometry args={[GLOBE_RADIUS, 96, 64]} />
           <meshStandardMaterial
-            color={theme === 'dark' ? '#091525' : '#C8DAEC'}
-            roughness={0.86}
-            metalness={0.08}
+            color={theme === 'dark' ? '#0F2742' : '#B7D5EE'}
+            roughness={0.82}
+            metalness={0.05}
           />
         </mesh>
 
         {/* Atmospheric Rim Halo */}
         <mesh>
-          <sphereGeometry args={[GLOBE_RADIUS * 1.032, 48, 32]} />
+          <sphereGeometry args={[GLOBE_RADIUS * 1.032, 64, 40]} />
           <meshBasicMaterial
-            color={theme === 'dark' ? '#14B8A6' : '#38BDF8'}
+            color={theme === 'dark' ? '#2DD4BF' : '#38BDF8'}
             transparent
-            opacity={theme === 'dark' ? 0.055 : 0.08}
+            opacity={theme === 'dark' ? 0.065 : 0.09}
             side={THREE.BackSide}
           />
         </mesh>
 
         {/* Spherical Graticule Lines */}
-        <lineSegments geometry={graticuleGeo}>
+        <lineSegments geometry={graticuleGeo} renderOrder={1}>
           <lineBasicMaterial
-            color={theme === 'dark' ? '#1E3A5F' : '#94A3B8'}
+            color={theme === 'dark' ? '#1E3F66' : '#94A3B8'}
             transparent
-            opacity={0.32}
+            opacity={0.34}
           />
         </lineSegments>
 
@@ -423,6 +388,7 @@ export const GlobeLayer: React.FC<GlobeLayerProps> = React.memo(
         {mergedMesh && (
           <mesh
             geometry={mergedMesh}
+            renderOrder={2}
             onPointerDown={(e: ThreeEvent<PointerEvent>) => {
               if (showHome) return;
               e.stopPropagation();
@@ -458,9 +424,8 @@ export const GlobeLayer: React.FC<GlobeLayerProps> = React.memo(
           >
             <meshStandardMaterial
               vertexColors
-              map={cartoTex ?? undefined}
-              roughness={0.55}
-              metalness={0.08}
+              roughness={0.58}
+              metalness={0.04}
               polygonOffset
               polygonOffsetFactor={1}
               polygonOffsetUnits={1}
@@ -468,13 +433,13 @@ export const GlobeLayer: React.FC<GlobeLayerProps> = React.memo(
           </mesh>
         )}
 
-        {/* Dual-LOD Borders (Simplified when Zoomed Out) */}
-        {activeBorderGeo && (
-          <lineSegments geometry={activeBorderGeo}>
+        {/* Full-Fidelity Curved Country Borders */}
+        {mergedBorderHigh && (
+          <lineSegments geometry={mergedBorderHigh} renderOrder={3}>
             <lineBasicMaterial
-              color={theme === 'dark' ? '#475569' : '#64748B'}
+              color={theme === 'dark' ? '#647C96' : '#475569'}
               transparent
-              opacity={zoomedOut ? 0.45 : 0.72}
+              opacity={0.62}
             />
           </lineSegments>
         )}

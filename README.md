@@ -1,8 +1,15 @@
-# 7erra — Patch 1.0
+# 7erra — Patch 1.0.5
 
 > Global **3D Globe & Flat World Atlas** Memory Studio for **24 Playable Countries** (Thailand, Laos, Myanmar, Cambodia, Vietnam, Malaysia, Indonesia, Philippines, China, Taiwan, Japan, India, UK, France, Germany, Italy, Spain, Russia, USA, Canada, Mexico, Brazil, Argentina, Australia) plus **177 World Nations & Capitals** and **153 Coming Soon** territories.
 
-## Release History (Patch 0.0 – 1.0)
+## Release History (Patch 0.0 – 1.0.5)
+
+### Patch 1.0.5
+- **Balanced 3D Map & Globe Lighting:** Replaced unbalanced directional lighting with a warm-cool 3-point + Hemisphere lighting rig so all continents remain clearly illuminated on the 3D Globe and flat 3D maps.
+- **Full-Resolution Borders (No Mangling):** Removed destructive border vertex simplification (`1.8°` / `0.45` dropping) so coastlines, islands, and enclaves remain sharp even when zoomed out.
+- **Zero Zoom-Out Glitch / Color Tearing / Z-Fighting:** Removed tiled procedural Moiré striping, added dynamic camera `near/far` depth precision, lifted highlight/district/subdistrict overlay meshes, and recessed neighbor country silhouettes.
+- **Official 7erra Logo Favicon:** Embedded crisp 64×64 official `logo.png` directly as inline PNG data URI favicon and Apple touch icon in `index.html`.
+- **Centered Dropdowns Everywhere:** Added `.terra-select-wrap` / `.terra-select` with `appearance: none`, symmetric horizontal padding, centered labels, and internal chevron indicators so zero dropdowns ever push past container edges.
 
 ### Patch 1.0
 - **Decluttered Home & Zone Navigation:** Removed background floating pins and heavy blur orbs; reorganized Home launch options into Hero Globes/Atlas + Zone tabs (`ASEAN`, `Asia`, `Europe`, `Americas`, `Oceania`, `TH/LA Drill-Down`) with one-click Map or Capitals launches.

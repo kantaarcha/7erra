@@ -14,6 +14,25 @@ interface ReleaseEntry {
 
 const RELEASE_HISTORY: ReleaseEntry[] = [
   {
+    version: 'Patch 1.0.5',
+    titleTh: 'แก้แสงแผนที่ 3 มิติ · ลบการลดคุณภาพขอบที่ทำให้แผนที่แตก · แก้บั๊กสีแตก/เส้นทับซ้อน · โลโก้เว็บทางการ · จัดกึ่งกลางทุก Dropdown',
+    titleEn: 'Balanced 3D Lighting, Full-Detail Borders, Anti-Moire/Z-Fighting Engine, Official Logo Favicon & Centered Dropdowns',
+    bulletsTh: [
+      'ปรับระบบแสงสว่างและทิศทางเงา (Hemisphere + 3-Point Directional Lighting) ให้ลูกโลกและแผ่นดินสว่างทั่วถึง ลดเงามืดจัดฝั่งตะวันตกและขั้วโลก',
+      'ยกเลิกการลดรายละเอียดขอบชายแดนที่ทำให้รูปร่างแหว่งและเหลี่ยมเพี้ยน เพื่อให้เส้นชายแดนและเกาะคมชัดทุกระดับการซูม',
+      'แก้ปัญหาสีแตก ลายเส้นตาราง (Moiré) และอาการเส้นทับซ้อน Z-fighting เมื่อซูมออก: เพิ่มความแม่นยำระยะ depth (near/far แบบไดนามิก), ยกชั้นไฮไลต์/อำเภอ/ตำบลเหนือฐาน และลดระดับประเทศข้างเคียง',
+      'เปลี่ยนไอคอนเว็บ (Favicon & Apple Touch Icon) เป็นรูปโลโก้ 7erra ทางการตรงตามหน้าเว็บ',
+      'จัดรูปแบบ Dropdown ทุกจุดในเว็บ (TopBar และหน้า Home) ให้อยู่กึ่งกลางกล่องอย่างสมดุล ไม่เลยขอบขวาทั้งบนเดสก์ท็อปและมือถือ',
+    ],
+    bulletsEn: [
+      'Upgraded 3D Globe & flat map lighting with balanced Hemisphere + 3-Point Directional rig eliminating harsh shadow hemispheres',
+      'Removed destructive vertex-dropping border simplification so coastlines, islands, and lakes stay crisp at every zoom distance',
+      'Eliminated zoomed-out color tearing, Moiré striping, and Z-fighting overlaps via dynamic camera depth range, elevated highlight layers, and recessed neighbors',
+      'Updated HTML favicon & Apple touch icon to embed the official 7erra PNG logo directly',
+      'Centered all <select> dropdowns across Home & TopBar cleanly inside symmetric containers with internal chevrons',
+    ],
+  },
+  {
     version: 'Patch 1.0',
     titleTh: 'ลูกโลก 3 มิติ · เพิ่ม 11 ประเทศ (ครบ 24) · โหมดเมืองหลวงโลก & ทุกประเทศ · ลดแล็คทั้งระบบ',
     titleEn: '3D Globe Atlas, 11 New Countries (24 Total), Worldwide & National Capitals, Zone UI & Anti-Lag Engine',
@@ -198,7 +217,7 @@ export const AboutModal: React.FC = () => {
             <div>
               <h2 id="about-modal-title">{t.aboutTitle}</h2>
               <span className="patch-tag-italic">
-                v1.0 · 3D Globe · 177 Nations &amp; Capitals · 24 Playable Countries
+                v1.0.5 · 3D Globe · 177 Nations &amp; Capitals · 24 Playable Countries
               </span>
             </div>
           </div>

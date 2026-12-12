@@ -493,17 +493,6 @@ button {
   color: var(--emerald);
 }
 
-.home-select-wrap {
-  margin-top: 8px;
-  width: 100%;
-  max-width: 100%;
-}
-
-.home-prov-select {
-  width: 100%;
-  max-width: 100%;
-  font-size: 0.82rem;
-}
 
 .home-footer {
   display: flex;
@@ -2726,15 +2715,60 @@ button {
 .launch-picker-controls {
   display: flex;
   align-items: center;
+  justify-content: center;
   gap: 8px;
   flex-wrap: wrap;
 }
 
-.home-select {
-  flex: 1 1 200px;
+.terra-select-wrap {
+  position: relative;
+  display: flex;
+  align-items: center;
   min-width: 0;
-  padding: 6px 10px;
+  max-width: 100%;
+}
+
+.terra-select {
+  appearance: none;
+  -webkit-appearance: none;
+  -moz-appearance: none;
+  width: 100%;
+  max-width: 100%;
+  box-sizing: border-box;
+  padding: 5px 28px;
   border-radius: 9px;
+  color: var(--text-primary);
+  text-align: center;
+  text-align-last: center;
+  cursor: pointer;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.terra-select option,
+.terra-select optgroup {
+  background: var(--bg-primary);
+  color: var(--text-primary);
+  text-align: left;
+}
+
+.terra-select-chevron {
+  position: absolute;
+  right: 9px;
+  top: 50%;
+  transform: translateY(-50%);
+  pointer-events: none;
+  color: var(--text-secondary);
+}
+
+.home-select-wrap {
+  flex: 1 1 240px;
+  max-width: min(360px, 100%);
+}
+
+.home-select {
+  padding: 6px 28px;
   background: var(--surface-solid);
   border: 1px solid var(--border-strong);
   font-size: 0.84rem;
@@ -2757,22 +2791,18 @@ button {
   flex-wrap: nowrap;
 }
 
-.top-country-select {
-  padding: 4px 8px;
-  border-radius: 9px;
-  background: var(--surface-elevated);
-  border: 1px solid var(--border-subtle);
-  color: var(--text-primary);
-  font-size: 0.78rem;
-  font-weight: 700;
-  cursor: pointer;
-  max-width: 175px;
+.topbar-select-wrap {
+  width: 172px;
+  max-width: 172px;
+  flex-shrink: 0;
 }
 
-.top-country-select option,
-.top-country-select optgroup {
-  background: var(--bg-primary);
-  color: var(--text-primary);
+.top-country-select {
+  padding: 4px 26px;
+  background: var(--surface-elevated);
+  border: 1px solid var(--border-subtle);
+  font-size: 0.78rem;
+  font-weight: 700;
 }
 
 .pill-group {
@@ -3319,5 +3349,10 @@ button {
 
   .top-nav-group::-webkit-scrollbar {
     display: none;
+  }
+
+  .topbar-select-wrap {
+    width: 156px;
+    max-width: 156px;
   }
 }

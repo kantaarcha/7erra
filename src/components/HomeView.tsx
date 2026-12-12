@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import {
   ArrowRight,
+  ChevronDown,
   Compass,
   Globe,
   History,
@@ -314,26 +315,29 @@ export const HomeView: React.FC = () => {
                   </button>
                 </div>
 
-                <select
-                  className="home-select"
-                  value={pickedProv}
-                  onChange={(e) => setPickedProv(e.target.value)}
-                >
-                  <option value="">
-                    {pickedCountry === 'TH'
-                      ? uiLang === 'th'
-                        ? '-- เลือกจังหวัดในไทย (หรือกดเริ่ม) --'
-                        : '-- Pick Thai Province --'
-                      : uiLang === 'th'
-                        ? '-- เลือกแขวงในลาว (หรือกดเริ่ม) --'
-                        : '-- Pick Laos Province --'}
-                  </option>
-                  {provOptions.map((o) => (
-                    <option key={o.code} value={o.code}>
-                      {o.name}
+                <div className="terra-select-wrap home-select-wrap">
+                  <select
+                    className="terra-select home-select"
+                    value={pickedProv}
+                    onChange={(e) => setPickedProv(e.target.value)}
+                  >
+                    <option value="">
+                      {pickedCountry === 'TH'
+                        ? uiLang === 'th'
+                          ? '-- เลือกจังหวัดในไทย (หรือกดเริ่ม) --'
+                          : '-- Pick Thai Province --'
+                        : uiLang === 'th'
+                          ? '-- เลือกแขวงในลาว (หรือกดเริ่ม) --'
+                          : '-- Pick Laos Province --'}
                     </option>
-                  ))}
-                </select>
+                    {provOptions.map((o) => (
+                      <option key={o.code} value={o.code}>
+                        {o.name}
+                      </option>
+                    ))}
+                  </select>
+                  <ChevronDown size={14} className="terra-select-chevron" />
+                </div>
 
                 <button
                   type="button"
