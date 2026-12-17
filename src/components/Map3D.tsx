@@ -24,6 +24,7 @@ import type {
   CityItem,
   CountryCode,
   GeoPolygonGeometry,
+  MapScope,
   RegionFilter,
   WorldCountryItem,
   WorldZoneFilter,
@@ -497,7 +498,9 @@ WorldHighlightOverlay.displayName = 'WorldHighlightOverlay';
 
 interface WorldAtlasLayerProps {
   countries: WorldCountryItem[];
+  extraTerritories?: WorldCountryItem[];
   activeCountry: CountryCode;
+  scope: MapScope;
   showHome: boolean;
   showLabels: boolean;
   showMastery: boolean;
@@ -525,10 +528,29 @@ interface WorldAtlasLayerProps {
   onSelectWorldCountry: (item: WorldCountryItem) => void;
 }
 
+const FLAT_ENCLAVE_MICRO_CODES = new Set([
+  'VAT',
+  'SMR',
+  'MCO',
+  'LIE',
+  'AND',
+  'MLT',
+  'LUX',
+  'BHR',
+  'SGP',
+  'BRN',
+  'PSX',
+  'LSO',
+  'SWZ',
+  'GMB',
+]);
+
 const WorldAtlasLayer: React.FC<WorldAtlasLayerProps> = React.memo(
   ({
     countries,
+    extraTerritories = [],
     activeCountry,
+    scope,
     showHome,
     showLabels,
     showMastery,
@@ -567,7 +589,15 @@ const WorldAtlasLayer: React.FC<WorldAtlasLayerProps> = React.memo(
       [countries, isWorldMode, activeCountry],
     );
 
-    const { mergedAtlasMesh, mergedBorderHigh, triMeta } = useMemo(() => {
+    const visibleExtraItems = useMemo(
+      () =>
+        extraTerritories.filter(
+          (c) => isWorldMode || c.playableCode !== activeCountry,
+        ),
+      [extraTerritories, isWorldMode, activeCountry],
+    );
+
+    const { mergedAtlasMesh, mergedBorderHigh, triMeta, extraAtlasMesh, extraAtlasBorder } = useMemo(() => {
       const meshes: THREE.BufferGeometry[] = [];
       const bHighs: THREE.BufferGeometry[] = [];
       const meta: {
@@ -586,7 +616,11 @@ const WorldAtlasLayer: React.FC<WorldAtlasLayerProps> = React.memo(
           c.geometry,
           'WORLD',
         );
-        const hScale = c.playableCode ? 1.55 : 1.0;
+        const hScale = FLAT_ENCLAVE_MICRO_CODES.has(c.code)
+          ? 1.75
+          : c.playableCode
+            ? 1.55
+            : 1.0;
         extrudeGeometry.scale(1, 1, hScale);
         borderGeometry.scale(1, 1, hScale);
 
@@ -620,19 +654,40 @@ const WorldAtlasLayer: React.FC<WorldAtlasLayerProps> = React.memo(
         );
       }
 
+      const exMeshes: THREE.BufferGeometry[] = [];
+      const exBorders: THREE.BufferGeometry[] = [];
+      for (const ex of visibleExtraItems) {
+        const { extrudeGeometry, borderGeometry } = buildExtrudedGeo(ex.geometry, 'WORLD');
+        const hScale = ex.playableCode ? 1.45 : 0.95;
+        extrudeGeometry.scale(1, 1, hScale);
+        borderGeometry.scale(1, 1, hScale);
+        if (extrudeGeometry.getAttribute('position')?.count) exMeshes.push(extrudeGeometry);
+        else extrudeGeometry.dispose();
+        if (borderGeometry.getAttribute('position')?.count) exBorders.push(borderGeometry);
+        else borderGeometry.dispose();
+      }
+      const exM = exMeshes.length > 0 ? mergeGeometries(exMeshes, false) : null;
+      const exB = exBorders.length > 0 ? mergeGeometries(exBorders, false) : null;
+      for (const g of exMeshes) g.dispose();
+      for (const g of exBorders) g.dispose();
+
       return {
         mergedAtlasMesh: m,
         mergedBorderHigh: bh,
         triMeta: meta,
+        extraAtlasMesh: exM,
+        extraAtlasBorder: exB,
       };
-    }, [visibleWorldItems]);
+    }, [visibleWorldItems, visibleExtraItems]);
 
     useEffect(() => {
       return () => {
         mergedAtlasMesh?.dispose();
         mergedBorderHigh?.dispose();
+        extraAtlasMesh?.dispose();
+        extraAtlasBorder?.dispose();
       };
-    }, [mergedAtlasMesh, mergedBorderHigh]);
+    }, [mergedAtlasMesh, mergedBorderHigh, extraAtlasMesh, extraAtlasBorder]);
 
     useEffect(() => {
       if (!mergedAtlasMesh) return;
@@ -818,6 +873,33 @@ const WorldAtlasLayer: React.FC<WorldAtlasLayerProps> = React.memo(
             : null)
       : null;
 
+    const flatMicroPadGeo = useMemo(() => new THREE.CylinderGeometry(3.1, 3.1, 0.9, 6), []);
+    useEffect(() => () => flatMicroPadGeo.dispose(), [flatMicroPadGeo]);
+
+    const microstateCountries = useMemo(
+      () =>
+        visibleWorldItems.filter(
+          (c) => c.areaSqKm < 1200 || FLAT_ENCLAVE_MICRO_CODES.has(c.code),
+        ),
+      [visibleWorldItems],
+    );
+
+    const solvedSet = useMemo(
+      () =>
+        new Set(
+          mode === 'locate'
+            ? locateCorrectIds
+            : mode === 'recall'
+              ? recallFoundIds
+              : [],
+        ),
+      [mode, locateCorrectIds, recallFoundIds],
+    );
+    const revealedSet = useMemo(
+      () => (mode === 'recall' ? new Set(recallRevealedIds) : new Set<string>()),
+      [mode, recallRevealedIds],
+    );
+
     return (
       <group>
         {/* Subtle Global Cartographic Graticule */}
@@ -829,7 +911,36 @@ const WorldAtlasLayer: React.FC<WorldAtlasLayerProps> = React.memo(
           />
         </lineSegments>
 
-        {/* Unified 177-Country Batched World Layer */}
+        {/* Passive Non-195 Visual Backdrop (Greenland / Taiwan) */}
+        {extraAtlasMesh && extraAtlasBorder && (
+          <group
+            position={[0, isWorldMode ? 0 : -unitH * 0.12, 0]}
+            rotation={[-Math.PI / 2, 0, 0]}
+            scale={[1, 1, atlasH]}
+          >
+            <mesh geometry={extraAtlasMesh} renderOrder={1}>
+              <meshStandardMaterial
+                color={theme === 'dark' ? '#1E3044' : '#CBD5E1'}
+                roughness={0.65}
+                metalness={0.04}
+                transparent={!isWorldMode && !showHome}
+                opacity={isWorldMode || showHome ? 1 : 0.65}
+                polygonOffset
+                polygonOffsetFactor={1}
+                polygonOffsetUnits={1}
+              />
+            </mesh>
+            <lineSegments geometry={extraAtlasBorder} renderOrder={2}>
+              <lineBasicMaterial
+                color={soonBorder}
+                transparent
+                opacity={0.48}
+              />
+            </lineSegments>
+          </group>
+        )}
+
+        {/* Unified 195-Country Batched World Layer */}
         {mergedAtlasMesh && mergedBorderHigh && (
           <group
             position={[0, isWorldMode ? 0 : -unitH * 0.12, 0]}
@@ -905,6 +1016,84 @@ const WorldAtlasLayer: React.FC<WorldAtlasLayerProps> = React.memo(
             </lineSegments>
           </group>
         )}
+
+        {/* Clickable Microstate Target Pads in Flat World Mode */}
+        {isWorldMode &&
+          !showHome &&
+          scope !== 'capitals' &&
+          microstateCountries.map((c) => {
+            const inZone = worldZoneFilter === 'all' || c.continent.en === worldZoneFilter;
+            const inPlay =
+              worldFilter === 'all' ||
+              (worldFilter === 'playable' && Boolean(c.playableCode)) ||
+              (worldFilter === 'soon' && !c.playableCode);
+            if (!inZone || !inPlay) return null;
+
+            const anchor = c.capital?.lonLat ?? c.centroid;
+            const [px, py] = projectLonLat(anchor[0], anchor[1], 'WORLD');
+            const isSel = selectedComingSoon?.code === c.code || selectedId === c.code;
+            const isHov = hoveredComingSoon?.code === c.code || hoveredId === c.code;
+            const isSolved = solvedSet.has(c.code);
+            const isRev = revealedSet.has(c.code);
+            const isHint = mode === 'locate' && hintCode === c.code;
+            const isWrong = locateWrongFlashId === c.code;
+
+            let dotColor = c.playableCode
+              ? '#10B981'
+              : theme === 'dark'
+                ? '#4B6B8C'
+                : '#64748B';
+            if (isSolved) dotColor = '#10B981';
+            else if (isRev) dotColor = '#F59E0B';
+            if (isHint) dotColor = '#FB923C';
+            if (isSel) dotColor = '#F97316';
+            else if (isHov) dotColor = '#38BDF8';
+            if (isWrong) dotColor = '#EF4444';
+
+            return (
+              <mesh
+                key={`micro-f-${c.code}`}
+                geometry={flatMicroPadGeo}
+                position={[px, atlasH * 1.95, -py]}
+                scale={isSel || isHov || isHint ? 1.35 : 0.92}
+                renderOrder={3}
+                onPointerDown={(e) => {
+                  e.stopPropagation();
+                  downPos.current = [e.clientX, e.clientY];
+                }}
+                onClick={(e) => {
+                  e.stopPropagation();
+                  if (e.button !== 0) return;
+                  if (downPos.current) {
+                    const dist = Math.hypot(
+                      e.clientX - downPos.current[0],
+                      e.clientY - downPos.current[1],
+                    );
+                    if (dist > 7) return;
+                  }
+                  onSelectWorldCountry(c);
+                }}
+                onPointerOver={(e) => {
+                  e.stopPropagation();
+                  document.body.style.cursor = 'pointer';
+                  onHoverPlayable(c.playableCode ?? null);
+                  onHoverWorldCountry(c);
+                }}
+                onPointerOut={(e) => {
+                  e.stopPropagation();
+                  document.body.style.cursor = 'auto';
+                  onHoverPlayable(null);
+                  onHoverWorldCountry(null);
+                }}
+              >
+                <meshStandardMaterial
+                  color={dotColor}
+                  emissive={isSel || isHov || isHint ? dotColor : '#000000'}
+                  emissiveIntensity={0.45}
+                />
+              </mesh>
+            );
+          })}
 
         {/* Active Hover / Selected Highlight */}
         {activeOverlay && mode === 'explore' && (
@@ -1952,6 +2141,7 @@ const SceneContent: React.FC = () => {
       {isGlobeView && (
         <GlobeLayer
           countries={worldData.countries}
+          extraTerritories={worldData.extraTerritories}
           cities={worldCapitalsList}
           showHome={showHome}
           showLabels={showLabels}
@@ -2000,7 +2190,9 @@ const SceneContent: React.FC = () => {
           {showWorldAtlas && (
             <WorldAtlasLayer
               countries={worldData.countries}
+              extraTerritories={worldData.extraTerritories}
               activeCountry={country}
+              scope={scope}
               showHome={showHome}
               showLabels={showLabels}
               showMastery={showMastery}

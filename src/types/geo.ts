@@ -12,17 +12,29 @@ export type CountryCode =
   | 'JP'
   | 'TW'
   | 'IN'
+  | 'KR'
+  | 'SA'
   | 'GB'
   | 'FR'
   | 'DE'
   | 'IT'
   | 'ES'
+  | 'PL'
   | 'RU'
+  | 'EG'
+  | 'DZ'
+  | 'NG'
+  | 'SN'
+  | 'ET'
+  | 'TZ'
+  | 'ZM'
+  | 'ZA'
   | 'US'
   | 'CA'
   | 'MX'
   | 'BR'
   | 'AR'
+  | 'CL'
   | 'AU';
 export type Language = 'th' | 'en';
 export type AnswerLanguage = 'th' | 'en' | 'both';
@@ -79,6 +91,7 @@ export interface WorldDataset {
     attribution: string;
   };
   countries: WorldCountryItem[];
+  extraTerritories?: WorldCountryItem[];
 }
 
 export interface RegionInfo {

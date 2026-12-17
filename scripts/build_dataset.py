@@ -64,6 +64,20 @@ from admin_capitals_meta import (
     AU_CAPITALS,
     RU_CAPITALS,
 )
+from patch11_meta import (
+    EGYPT_META,
+    SOUTH_AFRICA_META,
+    NIGERIA_META,
+    ALGERIA_META,
+    ETHIOPIA_META,
+    TANZANIA_META,
+    SENEGAL_META,
+    ZAMBIA_META,
+    SOUTH_KOREA_META,
+    SAUDI_ARABIA_META,
+    POLAND_META,
+    CHILE_META,
+)
 
 GEO_DIR = os.environ.get(
     "GEO_SRC_DIR",
@@ -957,12 +971,20 @@ def geom_bbox(geom):
     return [round(minx, 3), round(miny, 3), round(maxx, 3), round(maxy, 3)]
 
 
+_PLACES_CACHE = None
+
+
 def _load_ne_places():
+    global _PLACES_CACHE
+    if _PLACES_CACHE is not None:
+        return _PLACES_CACHE
     src = os.path.join(GEO_DIR, "ne_10m_places.geojson")
     if not os.path.exists(src):
-        return []
+        _PLACES_CACHE = []
+        return _PLACES_CACHE
     with open(src, encoding="utf-8") as f:
-        return [ft["properties"] for ft in json.load(f)["features"]]
+        _PLACES_CACHE = [ft["properties"] for ft in json.load(f)["features"]]
+    return _PLACES_CACHE
 
 
 def _pt_in_ring(x, y, ring):
@@ -1009,27 +1031,54 @@ def build_world():
             ft_50_by_a3[a3] = ft
 
     features_110 = [ft for ft in raw_110["features"] if ft["properties"].get("ADM0_A3") != "ATA"]
-    target_a3s = [(ft["properties"].get("ADM0_A3") or "").strip() for ft in features_110]
-    if "SGP" not in target_a3s:
-        target_a3s.append("SGP")
+    base_a3s = {(ft["properties"].get("ADM0_A3") or "").strip() for ft in features_110}
+    base_a3s.add("SGP")
+    non_un_territories = {"ATF", "CYN", "FLK", "GRL", "KOS", "NCL", "PRI", "SAH", "SOL", "TWN"}
+    add_un_microstates = {
+        "AND", "ATG", "BHR", "BRB", "COM", "CPV", "DMA", "FSM", "GRD", "KIR",
+        "KNA", "LCA", "LIE", "MCO", "MDV", "MHL", "MLT", "MUS", "NRU", "PLW",
+        "SMR", "STP", "SYC", "TON", "TUV", "VAT", "VCT", "WSM",
+    }
+    target_a3s = sorted((base_a3s - non_un_territories) | add_un_microstates)
+    assert len(target_a3s) == 195, f"Expected 195 UN countries, got {len(target_a3s)}"
+
     fallback_110_by_a3 = {(ft["properties"].get("ADM0_A3") or "").strip(): ft for ft in features_110}
 
-    countries_out = []
-    for a3 in target_a3s:
+    micro_nations = {
+        "VAT", "MCO", "NRU", "TUV", "SMR", "LIE", "AND", "MLT", "BHR", "MDV",
+        "SYC", "MUS", "STP", "COM", "CPV", "ATG", "BRB", "DMA", "GRD", "KNA",
+        "LCA", "VCT", "FSM", "MHL", "PLW", "TON", "WSM", "KIR", "SGP", "LUX", "PSX",
+    }
+    small_nations = micro_nations | {
+        "CYP", "LBN", "ISR", "QAT", "KWT", "BHS", "JAM", "TTO", "BRN",
+        "FJI", "VUT", "TWN", "SLV", "BLZ", "PRI", "FLK", "GMB", "LSO", "SWZ",
+    }
+
+    def build_entry(a3, force_non_playable=False):
         if a3 not in WORLD_COUNTRIES_TH:
             raise RuntimeError(f"Missing Thai name in WORLD_COUNTRIES_TH for {a3}")
         ft = ft_50_by_a3.get(a3) or fallback_110_by_a3[a3]
         th_name, en_name = WORLD_COUNTRIES_TH[a3]
         cont_en = (ft["properties"].get("CONTINENT") or "Other").strip()
+        if a3 == "MDV":
+            cont_en = "Asia"
+        elif a3 in ("MUS", "SYC"):
+            cont_en = "Africa"
         cont_th = CONTINENT_TH.get(cont_en, cont_en)
 
-        small_nations = {"SGP", "LUX", "CYP", "CYN", "LBN", "ISR", "PSX", "QAT", "KWT", "BHS", "JAM", "TTO", "BRN", "FJI", "VUT", "TWN", "SLV", "BLZ", "PRI", "FLK"}
-        tol = 0.008 if a3 in small_nations else 0.028
-        raw_geom = _prune_small_polygons(ft["geometry"], 0.004 if a3 not in small_nations else 0.0005)
-        geom = simplify_geom(raw_geom, tol)
+        if a3 in micro_nations:
+            tol = 0.0
+            raw_geom = ft["geometry"]
+        elif a3 in small_nations:
+            tol = 0.008
+            raw_geom = _prune_small_polygons(ft["geometry"], 0.0002)
+        else:
+            tol = 0.028
+            raw_geom = _prune_small_polygons(ft["geometry"], 0.004)
+        geom = simplify_geom(raw_geom, tol) if tol > 0 else raw_geom
         centroid, area = geom_metrics(geom)
         bbox = geom_bbox(geom)
-        playable_code = WORLD_PLAYABLE_MAP.get(a3)
+        playable_code = None if force_non_playable else WORLD_PLAYABLE_MAP.get(a3)
 
         cap_entry = WORLD_CAPITALS_META.get(a3)
         if not cap_entry:
@@ -1037,7 +1086,7 @@ def build_world():
         cap_th, cap_en, cap_aliases, cap_override = cap_entry
         cap_lonlat = cap_override or ne_cap_by_a3.get(a3) or centroid
 
-        countries_out.append({
+        return {
             "id": a3,
             "code": a3,
             "playableCode": playable_code,
@@ -1053,18 +1102,22 @@ def build_world():
                 "aliases": build_aliases(cap_th, cap_en, [], []) + cap_aliases,
             },
             "geometry": geom,
-        })
+        }
 
+    countries_out = [build_entry(a3) for a3 in target_a3s]
     countries_out.sort(key=lambda c: (0 if c["playableCode"] else 1, c["name"]["en"]))
+    extra_territories = [build_entry("GRL", True), build_entry("TWN", False)]
+
     bundle = {
         "meta": {
-            "version": "NaturalEarth-50m-World-177",
+            "version": "NaturalEarth-50m-World-195-UN",
             "totalCount": len(countries_out),
             "playableCount": sum(1 for c in countries_out if c["playableCode"]),
             "comingSoonCount": sum(1 for c in countries_out if not c["playableCode"]),
-            "attribution": "Natural Earth 50m/10m Admin-0 Countries & Capitals",
+            "attribution": "Natural Earth 50m/10m Admin-0 Countries & Capitals (193 UN + Vatican + Palestine)",
         },
         "countries": countries_out,
+        "extraTerritories": extra_territories,
     }
     out_path = os.path.join(DATA_DIR, "world.json")
     with open(out_path, "w", encoding="utf-8") as f:
@@ -1129,10 +1182,15 @@ def _emit_adm1_bundle(
     filter_fn=None,
     min_poly_area=0.0015,
     geom_tx_fn=None,
+    adm0_a3=None,
 ):
     src = os.path.join(GEO_DIR, src_filename)
     with open(src, encoding="utf-8") as f:
         raw = json.load(f)
+
+    a3_places = []
+    if adm0_a3:
+        a3_places = [pr for pr in _load_ne_places() if pr.get("adm0_a3") == adm0_a3]
 
     provinces_out = []
     cities_out = []
@@ -1202,7 +1260,13 @@ def _emit_adm1_bundle(
             "subdistrictType": {"th": "", "en": ""},
             "name": {"th": th_name, "en": en_name},
             "motto": motto,
-            "isSpecialAdmin": t_en in ("Federal City", "Territory", "Autonomous City", "Country", "City State", "Capital City", "Capital Region", "Union Territory", "Federal Territory", "Special District", "Special Region", "Special Municipality", "Federal District"),
+            "isSpecialAdmin": t_en in (
+                "Federal City", "Territory", "Autonomous City", "Country", "City State",
+                "Capital City", "Capital Region", "Union Territory", "Federal Territory",
+                "Special District", "Special Region", "Special Municipality", "Federal District",
+                "Special City", "Special Self-Governing City", "Special Self-Governing Province",
+                "Chartered City", "Metropolitan City", "Metropolitan Region", "Special Province",
+            ),
             "aliases": build_aliases(th_name, en_name, alias_th_prefixes, alias_en_prefixes) + extra_aliases,
             "centroid": centroid,
             "areaSqKm": area,
@@ -1211,7 +1275,21 @@ def _emit_adm1_bundle(
             "geometry": geom,
         })
         if cap_th and cap_en:
-            clonlat = cap_lonlat if cap_lonlat else centroid
+            clonlat = cap_lonlat
+            if not clonlat and a3_places:
+                hits = [
+                    pr for pr in a3_places
+                    if pr.get("featurecla") in ("Admin-0 capital", "Admin-1 capital", "Admin-1 region capital")
+                    and _pt_in_geom(pr["longitude"], pr["latitude"], geom)
+                ]
+                if not hits:
+                    hits = sorted(
+                        [pr for pr in a3_places if _pt_in_geom(pr["longitude"], pr["latitude"], geom)],
+                        key=lambda x: -x.get("pop_max", 0),
+                    )
+                if hits:
+                    clonlat = [round(hits[0]["longitude"], 4), round(hits[0]["latitude"], 4)]
+            clonlat = clonlat or centroid
             cities_out.append({
                 "id": f"cap-{code}",
                 "countryCode": country_code,
@@ -2003,7 +2081,72 @@ def main():
     build_australia()
     build_russia()
     build_patch10()
+    build_patch11()
+
+
+def _filter_remote_polys(geom, keep_poly_fn):
+    polys = [geom["coordinates"]] if geom["type"] == "Polygon" else geom["coordinates"]
+    kept = [p for p in polys if p and p[0] and keep_poly_fn(p[0])]
+    if not kept:
+        kept = [polys[0]]
+    if len(kept) == 1:
+        return {"type": "Polygon", "coordinates": kept[0]}
+    return {"type": "MultiPolygon", "coordinates": kept}
+
+
+def build_patch11():
+    def tx_zaf(code, geom):
+        if code != "ZA-WC":
+            return geom
+        # Exclude sub-Antarctic Prince Edward & Marion Islands far south of mainland South Africa
+        return _filter_remote_polys(geom, lambda ring: max(pt[1] for pt in ring) > -37.0)
+
+    def tx_chl(code, geom):
+        if code != "CL-VS":
+            return geom
+        # Exclude distant Rapa Nui / Juan Fernández mid-Pacific islands so continental Chile frames crisply
+        return _filter_remote_polys(geom, lambda ring: max(pt[0] for pt in ring) > -75.0)
+
+    specs = [
+        ("egy_adm1.geojson", "egypt.json", "EG", "EGY", "ประเทศอียิปต์", "Egypt", "NaturalEarth-EGY-27", "Natural Earth 10m Admin-1 Egypt", EGYPT_META, 0.012, ["เขตผู้ว่าการ"], ["governorate"], "เขต", "Districts", None),
+        ("zaf_adm1.geojson", "south_africa.json", "ZA", "ZAF", "ประเทศแอฟริกาใต้", "South Africa", "NaturalEarth-ZAF-9", "Natural Earth 10m Admin-1 South Africa", SOUTH_AFRICA_META, 0.018, ["มณฑล", "จังหวัด"], ["province"], "เทศบาล", "Districts", tx_zaf),
+        ("nga_adm1.geojson", "nigeria.json", "NG", "NGA", "ประเทศไนจีเรีย", "Nigeria", "NaturalEarth-NGA-37", "Natural Earth 10m Admin-1 Nigeria", NIGERIA_META, 0.014, ["รัฐ"], ["state"], "เขตปกครองท้องถิ่น", "LGAs", None),
+        ("dza_adm1.geojson", "algeria.json", "DZ", "DZA", "ประเทศแอลจีเรีย", "Algeria", "NaturalEarth-DZA-48", "Natural Earth 10m Admin-1 Algeria", ALGERIA_META, 0.018, ["จังหวัด", "วิลายา"], ["province", "wilaya"], "เขต", "Districts", None),
+        ("eth_adm1.geojson", "ethiopia.json", "ET", "ETH", "ประเทศเอธิโอเปีย", "Ethiopia", "NaturalEarth-ETH-11", "Natural Earth 10m Admin-1 Ethiopia", ETHIOPIA_META, 0.016, ["รัฐ", "นคร"], ["region", "state"], "โซน", "Zones", None),
+        ("tza_adm1.geojson", "tanzania.json", "TZ", "TZA", "ประเทศแทนซาเนีย", "Tanzania", "NaturalEarth-TZA-30", "Natural Earth 10m Admin-1 Tanzania", TANZANIA_META, 0.014, ["เขต", "แคว้น"], ["region"], "อำเภอ", "Districts", None),
+        ("sen_adm1.geojson", "senegal.json", "SN", "SEN", "ประเทศเซเนกัล", "Senegal", "NaturalEarth-SEN-14", "Natural Earth 10m Admin-1 Senegal", SENEGAL_META, 0.01, ["แคว้น"], ["region"], "จังหวัด", "Departments", None),
+        ("zmb_adm1.geojson", "zambia.json", "ZM", "ZMB", "ประเทศแซมเบีย", "Zambia", "NaturalEarth-ZMB-10", "Natural Earth 10m Admin-1 Zambia", ZAMBIA_META, 0.016, ["มณฑล"], ["province"], "อำเภอ", "Districts", None),
+        ("kor_adm1.geojson", "south_korea.json", "KR", "KOR", "ประเทศเกาหลีใต้", "South Korea", "NaturalEarth-KOR-17", "Natural Earth 10m Admin-1 South Korea", SOUTH_KOREA_META, 0.008, ["จังหวัด", "มหานคร", "นคร"], ["province", "city"], "เขต / อำเภอ", "Districts", None),
+        ("sau_adm1.geojson", "saudi_arabia.json", "SA", "SAU", "ประเทศซาอุดีอาระเบีย", "Saudi Arabia", "NaturalEarth-SAU-13", "Natural Earth 10m Admin-1 Saudi Arabia", SAUDI_ARABIA_META, 0.02, ["แคว้น"], ["region", "province"], "เขตผู้ว่าการ", "Governorates", None),
+        ("pol_adm1.geojson", "poland.json", "PL", "POL", "ประเทศโปแลนด์", "Poland", "NaturalEarth-POL-16", "Natural Earth 10m Admin-1 Poland", POLAND_META, 0.012, ["จังหวัด", "แคว้น"], ["voivodeship", "province"], "เทศมณฑล", "Powiats", None),
+        ("chl_adm1.geojson", "chile.json", "CL", "CHL", "ประเทศชิลี", "Chile", "NaturalEarth-CHL-16", "Natural Earth 10m Admin-1 Chile", CHILE_META, 0.018, ["แคว้น"], ["region"], "จังหวัด", "Provinces", tx_chl),
+    ]
+
+    for (src_fn, out_fn, cc, a3, c_th, c_en, ver, attr, meta, tol, p_th, p_en, d_th, d_en, tx_fn) in specs:
+        _emit_adm1_bundle(
+            src_filename=src_fn,
+            out_filename=out_fn,
+            country_code=cc,
+            country_th=c_th,
+            country_en=c_en,
+            version=ver,
+            attribution=attr,
+            key_fn=lambda ft: str(ft["properties"].get("iso_3166_2") or "").strip(),
+            meta_map=meta,
+            tol=tol,
+            alias_th_prefixes=p_th,
+            alias_en_prefixes=p_en,
+            district_type_th=d_th,
+            district_type_en=d_en,
+            geom_tx_fn=tx_fn,
+            adm0_a3=a3,
+        )
+    build_world()
 
 
 if __name__ == "__main__":
-    main()
+    import sys
+    if "--patch11" in sys.argv:
+        build_patch11()
+    else:
+        main()

@@ -238,9 +238,11 @@ export const HomeView: React.FC = () => {
                   ? t.zoneAsia
                   : z.id === 'europe'
                     ? t.zoneEurope
-                    : z.id === 'americas'
-                      ? t.zoneAmericas
-                      : t.zoneOceania}
+                    : z.id === 'africa'
+                      ? t.zoneAfrica
+                      : z.id === 'americas'
+                        ? t.zoneAmericas
+                        : t.zoneOceania}
             </button>
           ))}
           <button
@@ -394,8 +396,8 @@ export const HomeView: React.FC = () => {
         <div className="home-footer-note">
           <span>
             {uiLang === 'th'
-              ? 'กดที่โลโก้ 7erra มุมซ้ายบนได้ทุกเมื่อเพื่อกลับมาหน้าหลัก · พร้อมฝึก 24 ประเทศ + 153 ประเทศเร็ว ๆ นี้'
-              : 'Click the top-left 7erra logo anytime to return Home · 24 playable nations + 153 Coming Soon'}
+              ? 'กดที่โลโก้ 7erra มุมซ้ายบนได้ทุกเมื่อเพื่อกลับมาหน้าหลัก · พร้อมฝึกเจาะลึก 36 ประเทศ · แผนที่โลก 195 ประเทศ (193+2)'
+              : 'Click the top-left 7erra logo anytime to return Home · 36 playable atlases · 195 UN nations (193+2)'}
           </span>
         </div>
       </div>

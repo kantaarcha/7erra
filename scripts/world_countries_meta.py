@@ -102,7 +102,7 @@ CONTINENT_TH = {
     "Seven seas (open ocean)": "หมู่เกาะมหาสมุทร",
 }
 
-# Playable country ADM0_A3 -> 7erra CountryCode (24 Playable Nations in Patch 1.0)
+# Playable country ADM0_A3 -> 7erra CountryCode (36 Playable Nations in Patch 1.1: 35 UN + TW)
 WORLD_PLAYABLE_MAP = {
     "THA": "TH",
     "LAO": "LA",
@@ -128,6 +128,19 @@ WORLD_PLAYABLE_MAP = {
     "PHL": "PH",
     "DEU": "DE",
     "IND": "IN",
+    # Patch 1.1 — 8 Africa + 4 Random
+    "EGY": "EG",
+    "ZAF": "ZA",
+    "NGA": "NG",
+    "DZA": "DZ",
+    "ETH": "ET",
+    "TZA": "TZ",
+    "SEN": "SN",
+    "ZMB": "ZM",
+    "KOR": "KR",
+    "SAU": "SA",
+    "POL": "PL",
+    "CHL": "CL",
 }
 
 # Complete Thai + English dictionary for all 177 countries in world.json
@@ -309,4 +322,34 @@ WORLD_COUNTRIES_TH = {
     "ZAF": ("แอฟริกาใต้", "South Africa"),
     "ZMB": ("แซมเบีย", "Zambia"),
     "ZWE": ("ซิมบับเว", "Zimbabwe"),
+
+    # Patch 1.1 — 28 additional UN Member & Observer States (completing 193 + 2 = 195)
+    "AND": ("อันดอร์รา", "Andorra"),
+    "ATG": ("แอนติกาและบาร์บูดา", "Antigua and Barbuda"),
+    "BHR": ("บาห์เรน", "Bahrain"),
+    "BRB": ("บาร์เบโดส", "Barbados"),
+    "COM": ("คอโมโรส", "Comoros"),
+    "CPV": ("กาบูเวร์ดี", "Cabo Verde"),
+    "DMA": ("ดอมินีกา", "Dominica"),
+    "FSM": ("ไมโครนีเซีย", "Micronesia"),
+    "GRD": ("เกรเนดา", "Grenada"),
+    "KIR": ("คิริบาส", "Kiribati"),
+    "KNA": ("เซนต์คิตส์และเนวิส", "Saint Kitts and Nevis"),
+    "LCA": ("เซนต์ลูเชีย", "Saint Lucia"),
+    "LIE": ("ลิกเตนสไตน์", "Liechtenstein"),
+    "MCO": ("โมนาโก", "Monaco"),
+    "MDV": ("มัลดีฟส์", "Maldives"),
+    "MHL": ("หมู่เกาะมาร์แชลล์", "Marshall Islands"),
+    "MLT": ("มอลตา", "Malta"),
+    "MUS": ("มอริเชียส", "Mauritius"),
+    "NRU": ("นาอูรู", "Nauru"),
+    "PLW": ("ปาเลา", "Palau"),
+    "SMR": ("ซานมารีโน", "San Marino"),
+    "STP": ("เซาตูเมและปรินซีปี", "São Tomé and Príncipe"),
+    "SYC": ("เซเชลส์", "Seychelles"),
+    "TON": ("ตองงา", "Tonga"),
+    "TUV": ("ตูวาลู", "Tuvalu"),
+    "VAT": ("นครรัฐวาติกัน", "Vatican City"),
+    "VCT": ("เซนต์วินเซนต์และเกรนาดีนส์", "Saint Vincent and the Grenadines"),
+    "WSM": ("ซามัว", "Samoa"),
 }

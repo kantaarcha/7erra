@@ -52,17 +52,29 @@ import chinaJson from '../data/china.json';
 import japanJson from '../data/japan.json';
 import taiwanJson from '../data/taiwan.json';
 import indiaJson from '../data/india.json';
+import southKoreaJson from '../data/south_korea.json';
+import saudiArabiaJson from '../data/saudi_arabia.json';
 import ukJson from '../data/uk.json';
 import franceJson from '../data/france.json';
 import germanyJson from '../data/germany.json';
 import italyJson from '../data/italy.json';
 import spainJson from '../data/spain.json';
+import polandJson from '../data/poland.json';
 import russiaJson from '../data/russia.json';
+import egyptJson from '../data/egypt.json';
+import algeriaJson from '../data/algeria.json';
+import nigeriaJson from '../data/nigeria.json';
+import senegalJson from '../data/senegal.json';
+import ethiopiaJson from '../data/ethiopia.json';
+import tanzaniaJson from '../data/tanzania.json';
+import zambiaJson from '../data/zambia.json';
+import southAfricaJson from '../data/south_africa.json';
 import usaJson from '../data/usa.json';
 import canadaJson from '../data/canada.json';
 import mexicoJson from '../data/mexico.json';
 import brazilJson from '../data/brazil.json';
 import argentinaJson from '../data/argentina.json';
+import chileJson from '../data/chile.json';
 import australiaJson from '../data/australia.json';
 
 export type AnyCountryDataset =
@@ -88,17 +100,29 @@ const INITIAL_COUNTRY_CACHE: Record<
   JP: japanJson as unknown as CountryAdm1Dataset,
   TW: taiwanJson as unknown as CountryAdm1Dataset,
   IN: indiaJson as unknown as CountryAdm1Dataset,
+  KR: southKoreaJson as unknown as CountryAdm1Dataset,
+  SA: saudiArabiaJson as unknown as CountryAdm1Dataset,
   GB: ukJson as unknown as CountryAdm1Dataset,
   FR: franceJson as unknown as CountryAdm1Dataset,
   DE: germanyJson as unknown as CountryAdm1Dataset,
   IT: italyJson as unknown as CountryAdm1Dataset,
   ES: spainJson as unknown as CountryAdm1Dataset,
+  PL: polandJson as unknown as CountryAdm1Dataset,
   RU: russiaJson as unknown as CountryAdm1Dataset,
+  EG: egyptJson as unknown as CountryAdm1Dataset,
+  DZ: algeriaJson as unknown as CountryAdm1Dataset,
+  NG: nigeriaJson as unknown as CountryAdm1Dataset,
+  SN: senegalJson as unknown as CountryAdm1Dataset,
+  ET: ethiopiaJson as unknown as CountryAdm1Dataset,
+  TZ: tanzaniaJson as unknown as CountryAdm1Dataset,
+  ZM: zambiaJson as unknown as CountryAdm1Dataset,
+  ZA: southAfricaJson as unknown as CountryAdm1Dataset,
   US: usaJson as unknown as CountryAdm1Dataset,
   CA: canadaJson as unknown as CountryAdm1Dataset,
   MX: mexicoJson as unknown as CountryAdm1Dataset,
   BR: brazilJson as unknown as CountryAdm1Dataset,
   AR: argentinaJson as unknown as CountryAdm1Dataset,
+  CL: chileJson as unknown as CountryAdm1Dataset,
   AU: australiaJson as unknown as CountryAdm1Dataset,
 };
 
@@ -119,17 +143,29 @@ const COUNTRY_PAD_FACTOR: Record<Exclude<CountryCode, 'WORLD'>, number> = {
   JP: 0.78,
   TW: 0.82,
   IN: 0.72,
+  KR: 0.8,
+  SA: 0.74,
   GB: 0.8,
   FR: 0.78,
   DE: 0.8,
   IT: 0.78,
   ES: 0.76,
+  PL: 0.78,
   RU: 0.56,
+  EG: 0.76,
+  DZ: 0.72,
+  NG: 0.76,
+  SN: 0.78,
+  ET: 0.76,
+  TZ: 0.76,
+  ZM: 0.76,
+  ZA: 0.74,
   US: 0.58,
   CA: 0.62,
   MX: 0.72,
   BR: 0.74,
   AR: 0.74,
+  CL: 0.72,
   AU: 0.68,
 };
 
@@ -146,17 +182,29 @@ const COUNTRY_PROGRESS_PREFIX: Record<Exclude<CountryCode, 'WORLD'>, string> = {
   JP: 'jp-prefectures',
   TW: 'tw-divisions',
   IN: 'in-states',
+  KR: 'kr-divisions',
+  SA: 'sa-regions',
   GB: 'gb-regions',
   FR: 'fr-regions',
   DE: 'de-states',
   IT: 'it-regions',
   ES: 'es-communities',
+  PL: 'pl-voivodeships',
   RU: 'ru-subjects',
+  EG: 'eg-governorates',
+  DZ: 'dz-provinces',
+  NG: 'ng-states',
+  SN: 'sn-regions',
+  ET: 'et-states',
+  TZ: 'tz-regions',
+  ZM: 'zm-provinces',
+  ZA: 'za-provinces',
   US: 'us-states',
   CA: 'ca-provinces',
   MX: 'mx-states',
   BR: 'br-states',
   AR: 'ar-provinces',
+  CL: 'cl-regions',
   AU: 'au-states',
 };
 

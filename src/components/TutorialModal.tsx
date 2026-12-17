@@ -117,15 +117,15 @@ export const TutorialModal: React.FC = () => {
                 <li>
                   <strong>{t.modeLocate} / {t.modeRecall}:</strong>{' '}
                   {isTh
-                    ? 'ใช้ได้ทั้งบนแผนที่โลก 177 ประเทศ และในทุกประเทศ (รองรับทั้งไทย / อังกฤษ)'
-                    : 'Active across all 177 World Nations and inside all 24 countries (TH & EN)'}
+                    ? 'ใช้ได้ทั้งบนแผนที่โลก 195 ประเทศ (193+2) และในทุกประเทศ (รองรับทั้งไทย / อังกฤษ)'
+                    : 'Active across all 195 World Nations (193+2) and inside all 36 countries (TH & EN)'}
                 </li>
                 <li>
                   <MapPin size={12} style={{ display: 'inline', verticalAlign: 'middle' }} />{' '}
                   <strong>{isTh ? 'โหมดเมืองหลวง:' : 'Capitals mode:'}</strong>{' '}
                   {isTh
-                    ? 'สลับแท็บด้านบนเป็น "เมืองหลวงโลก (177)" หรือ "เมืองหลวง" ในแต่ละประเทศเพื่อฝึกทายและพิมพ์'
-                    : 'Switch the TopBar pill to "World Capitals (177)" or any country’s Capitals scope'}
+                    ? 'สลับแท็บด้านบนเป็น "เมืองหลวงโลก (195)" หรือ "เมืองหลวง" ในแต่ละประเทศเพื่อฝึกทายและพิมพ์'
+                    : 'Switch the TopBar pill to "World Capitals (195)" or any country’s Capitals scope'}
                 </li>
               </ul>
             </div>
@@ -134,7 +134,7 @@ export const TutorialModal: React.FC = () => {
               <div className="tutorial-item-head">
                 <Globe size={16} className="accent-teal-icon" />
                 <strong>
-                  {isTh ? 'โซนโลก · 24 ประเทศพร้อมฝึก · 153 เร็ว ๆ นี้' : 'Zones, 24 Playable Nations & Coming Soon'}
+                  {isTh ? 'โซนโลก · 36 ประเทศพร้อมฝึก · 195 ประเทศทั่วโลก' : 'Zones, 36 Playable & 195 UN Nations'}
                 </strong>
               </div>
               <ul className="modal-list">
@@ -146,10 +146,10 @@ export const TutorialModal: React.FC = () => {
                     : 'Filter World Locate & Recall by Asia, Europe, Americas, Africa, or Oceania'}
                 </li>
                 <li>
-                  <strong>{isTh ? '24 ประเทศพร้อมฝึก + 153 เร็ว ๆ นี้:' : '24 Playable + 153 Coming Soon:'}</strong>{' '}
+                  <strong>{isTh ? '36 พร้อมฝึก + 160 UN เร็ว ๆ นี้:' : '36 Playable + 160 Coming Soon:'}</strong>{' '}
                   {isTh
-                    ? 'ประเทศสีเขียวคลิกเจาะลึกได้ทันที ส่วนประเทศสีเทาฝึกจำชื่อและเมืองหลวงบนแผนที่โลกได้เลย'
-                    : 'Green countries drill deep inside; gray nations can still be quizzed by name & capital worldwide'}
+                    ? 'ประเทศสีเขียวคลิกเจาะลึกได้ทันที ส่วนประเทศสีเทาฝึกจำชื่อและเมืองหลวงบนแผนที่โลก 195 ประเทศได้เลย'
+                    : 'Green countries drill deep inside; gray nations can still be quizzed by name & capital across all 195 UN states'}
                 </li>
               </ul>
             </div>

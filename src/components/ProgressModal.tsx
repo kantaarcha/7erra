@@ -5,7 +5,7 @@ import { translations } from '../i18n/translations';
 import { COUNTRY_CATALOG } from '../data/countryCatalog';
 import type { CountryCode, LaosDataset, ThailandProvincesDataset } from '../types/geo';
 
-type ProgressTab = 'world' | 'asean' | 'asia' | 'europe' | 'americas-oceania' | 'deep';
+type ProgressTab = 'world' | 'asean' | 'asia' | 'europe' | 'africa' | 'americas-oceania' | 'deep';
 
 export const ProgressModal: React.FC = () => {
   const {
@@ -13,6 +13,7 @@ export const ProgressModal: React.FC = () => {
     username,
     progressOpen,
     progress,
+    worldData,
     countryCache,
     ensureCountryLoaded,
     setProgressOpen,
@@ -89,6 +90,7 @@ export const ProgressModal: React.FC = () => {
     if (tab === 'asean') return c.zone === 'asean';
     if (tab === 'asia') return c.zone === 'asia';
     if (tab === 'europe') return c.zone === 'europe';
+    if (tab === 'africa') return c.zone === 'africa';
     if (tab === 'americas-oceania') {
       return c.zone === 'americas' || c.zone === 'oceania';
     }
@@ -201,7 +203,7 @@ export const ProgressModal: React.FC = () => {
             onClick={() => setTab('world')}
           >
             <Globe size={13} />
-            <span>{uiLang === 'th' ? 'ภาพรวมโลก (177)' : 'World (177)'}</span>
+            <span>{uiLang === 'th' ? 'ภาพรวมโลก (195)' : 'World (195)'}</span>
           </button>
           <button
             type="button"
@@ -233,11 +235,20 @@ export const ProgressModal: React.FC = () => {
           <button
             type="button"
             role="tab"
+            aria-selected={tab === 'africa'}
+            className={`about-tab ${tab === 'africa' ? 'active' : ''}`}
+            onClick={() => setTab('africa')}
+          >
+            <span>{t.zoneAfrica}</span>
+          </button>
+          <button
+            type="button"
+            role="tab"
             aria-selected={tab === 'americas-oceania'}
             className={`about-tab ${tab === 'americas-oceania' ? 'active' : ''}`}
             onClick={() => setTab('americas-oceania')}
           >
-            <span>{uiLang === 'th' ? 'อเมริกา-โอเชียเนีย (6)' : 'Americas & Oceania (6)'}</span>
+            <span>{uiLang === 'th' ? 'อเมริกา-โอเชียเนีย (7)' : 'Americas & Oceania (7)'}</span>
           </button>
           <button
             type="button"
@@ -265,7 +276,7 @@ export const ProgressModal: React.FC = () => {
                       setProgressOpen(false);
                     }}
                   >
-                    <strong>{t.worldTitle} · 177 Nations & Capitals</strong>
+                    <strong>{t.worldTitle} · 195 Nations &amp; Capitals (193 + 2)</strong>
                     <span className="prog-prov-sub">{t.worldAdminSummary}</span>
                   </button>
                 </div>
@@ -276,13 +287,13 @@ export const ProgressModal: React.FC = () => {
                     {renderBarRow(
                       t.progressLocateLabel,
                       worldCountriesRec.locateDone.length,
-                      177,
+                      worldData.countries.length,
                       'amber',
                     )}
                     {renderBarRow(
                       t.progressRecallLabel,
                       worldCountriesRec.recallDone.length,
-                      177,
+                      worldData.countries.length,
                       'emerald',
                     )}
                   </div>
@@ -303,13 +314,13 @@ export const ProgressModal: React.FC = () => {
                     {renderBarRow(
                       t.progressLocateLabel,
                       worldCapitalsRec.locateDone.length,
-                      177,
+                      worldData.countries.length,
                       'amber',
                     )}
                     {renderBarRow(
                       t.progressRecallLabel,
                       worldCapitalsRec.recallDone.length,
-                      177,
+                      worldData.countries.length,
                       'emerald',
                     )}
                   </div>
@@ -318,19 +329,19 @@ export const ProgressModal: React.FC = () => {
                 <div className="prog-level-flat">
                   <h4>
                     {uiLang === 'th'
-                      ? 'ประเทศที่พร้อมฝึกเจาะลึก (24 ประเทศ)'
-                      : '24 Playable Countries Set'}
+                      ? `ประเทศที่พร้อมฝึกเจาะลึกบนแผนที่โลก (${worldData.meta.playableCount} ประเทศ UN)`
+                      : `${worldData.meta.playableCount} Playable UN Nations on World Map`}
                   </h4>
                   {renderBarRow(
                     t.progressLocateLabel,
                     worldPlayableRec.locateDone.length,
-                    24,
+                    worldData.meta.playableCount,
                     'amber',
                   )}
                   {renderBarRow(
                     t.progressRecallLabel,
                     worldPlayableRec.recallDone.length,
-                    24,
+                    worldData.meta.playableCount,
                     'emerald',
                   )}
                 </div>

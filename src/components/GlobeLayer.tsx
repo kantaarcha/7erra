@@ -29,6 +29,7 @@ interface TriMeta {
 
 interface GlobeLayerProps {
   countries: WorldCountryItem[];
+  extraTerritories?: WorldCountryItem[];
   cities: CityItem[];
   showHome: boolean;
   showLabels: boolean;
@@ -57,9 +58,27 @@ interface GlobeLayerProps {
   onSelectCityParent: (parentCode: string) => void;
 }
 
+const ENCLAVE_MICRO_CODES = new Set([
+  'VAT',
+  'SMR',
+  'MCO',
+  'LIE',
+  'AND',
+  'MLT',
+  'LUX',
+  'BHR',
+  'SGP',
+  'BRN',
+  'PSX',
+  'LSO',
+  'SWZ',
+  'GMB',
+]);
+
 export const GlobeLayer: React.FC<GlobeLayerProps> = React.memo(
   ({
     countries,
+    extraTerritories = [],
     cities,
     showHome,
     showLabels,
@@ -90,7 +109,7 @@ export const GlobeLayer: React.FC<GlobeLayerProps> = React.memo(
     const downPos = useRef<[number, number] | null>(null);
     const { invalidate } = useThree();
 
-    const { mergedMesh, mergedBorderHigh, triMeta } = useMemo(() => {
+    const { mergedMesh, mergedBorderHigh, triMeta, extraSurfGeo, extraBorderGeo } = useMemo(() => {
       const surfList: THREE.BufferGeometry[] = [];
       const bHighList: THREE.BufferGeometry[] = [];
       const meta: TriMeta[] = [];
@@ -99,7 +118,10 @@ export const GlobeLayer: React.FC<GlobeLayerProps> = React.memo(
       let vertCursor = 0;
 
       for (const c of countries) {
-        const radius = c.playableCode ? GLOBE_RADIUS + 2.2 : GLOBE_RADIUS + 1.35;
+        const baseRadius = c.playableCode ? GLOBE_RADIUS + 2.2 : GLOBE_RADIUS + 1.35;
+        const radius = ENCLAVE_MICRO_CODES.has(c.code)
+          ? Math.max(baseRadius, GLOBE_RADIUS + 2.75)
+          : baseRadius;
         const { surfaceGeo, borderHighGeo, borderLowGeo } = buildSphericalCountryGeo(
           c.geometry,
           radius,
@@ -145,19 +167,44 @@ export const GlobeLayer: React.FC<GlobeLayerProps> = React.memo(
         );
       }
 
+      // Passive non-195 visual backdrop territories (e.g. Greenland, Taiwan)
+      const exSurfs: THREE.BufferGeometry[] = [];
+      const exBorders: THREE.BufferGeometry[] = [];
+      for (const ex of extraTerritories) {
+        const radius = ex.playableCode ? GLOBE_RADIUS + 2.0 : GLOBE_RADIUS + 1.25;
+        const { surfaceGeo, borderHighGeo, borderLowGeo } = buildSphericalCountryGeo(
+          ex.geometry,
+          radius,
+          3.0,
+        );
+        borderLowGeo.dispose();
+        if (surfaceGeo.getAttribute('position')?.count) exSurfs.push(surfaceGeo);
+        else surfaceGeo.dispose();
+        if (borderHighGeo.getAttribute('position')?.count) exBorders.push(borderHighGeo);
+        else borderHighGeo.dispose();
+      }
+      const exM = exSurfs.length > 0 ? mergeGeometries(exSurfs, false) : null;
+      const exB = exBorders.length > 0 ? mergeGeometries(exBorders, false) : null;
+      for (const g of exSurfs) g.dispose();
+      for (const g of exBorders) g.dispose();
+
       return {
         mergedMesh: m,
         mergedBorderHigh: bh,
         triMeta: meta,
+        extraSurfGeo: exM,
+        extraBorderGeo: exB,
       };
-    }, [countries]);
+    }, [countries, extraTerritories]);
 
     useEffect(() => {
       return () => {
         mergedMesh?.dispose();
         mergedBorderHigh?.dispose();
+        extraSurfGeo?.dispose();
+        extraBorderGeo?.dispose();
       };
-    }, [mergedMesh, mergedBorderHigh]);
+    }, [mergedMesh, mergedBorderHigh, extraSurfGeo, extraBorderGeo]);
 
     const graticuleGeo = useMemo(() => {
       const pts: number[] = [];
@@ -334,7 +381,21 @@ export const GlobeLayer: React.FC<GlobeLayerProps> = React.memo(
     ]);
 
     const cityDiamondGeo = useMemo(() => new THREE.OctahedronGeometry(2.8, 0), []);
-    useEffect(() => () => cityDiamondGeo.dispose(), [cityDiamondGeo]);
+    const microPadGeo = useMemo(() => new THREE.SphereGeometry(2.0, 10, 8), []);
+    useEffect(() => {
+      return () => {
+        cityDiamondGeo.dispose();
+        microPadGeo.dispose();
+      };
+    }, [cityDiamondGeo, microPadGeo]);
+
+    const microstateCountries = useMemo(
+      () =>
+        countries.filter(
+          (c) => c.areaSqKm < 1200 || ENCLAVE_MICRO_CODES.has(c.code),
+        ),
+      [countries],
+    );
 
     const solvedSet = useMemo(
       () =>
@@ -351,6 +412,7 @@ export const GlobeLayer: React.FC<GlobeLayerProps> = React.memo(
       () => (mode === 'recall' ? new Set(recallRevealedIds) : new Set<string>()),
       [mode, recallRevealedIds],
     );
+    const wrongFlash = locateWrongFlashId;
 
     return (
       <group>
@@ -384,7 +446,30 @@ export const GlobeLayer: React.FC<GlobeLayerProps> = React.memo(
           />
         </lineSegments>
 
-        {/* Unified 177-Country Curved Spherical Surface */}
+        {/* Passive Non-195 Visual Backdrop Territories (Greenland / Taiwan) */}
+        {extraSurfGeo && (
+          <mesh geometry={extraSurfGeo} renderOrder={2}>
+            <meshStandardMaterial
+              color={theme === 'dark' ? '#1E3044' : '#CBD5E1'}
+              roughness={0.65}
+              metalness={0.04}
+              polygonOffset
+              polygonOffsetFactor={1}
+              polygonOffsetUnits={1}
+            />
+          </mesh>
+        )}
+        {extraBorderGeo && (
+          <lineSegments geometry={extraBorderGeo} renderOrder={3}>
+            <lineBasicMaterial
+              color={theme === 'dark' ? '#526880' : '#64748B'}
+              transparent
+              opacity={0.5}
+            />
+          </lineSegments>
+        )}
+
+        {/* Unified 195-Country Curved Spherical Surface */}
         {mergedMesh && (
           <mesh
             geometry={mergedMesh}
@@ -443,6 +528,81 @@ export const GlobeLayer: React.FC<GlobeLayerProps> = React.memo(
             />
           </lineSegments>
         )}
+
+        {/* Clickable Microstate Target Pads (Vatican, Monaco, San Marino, Pacific/Caribbean islands) */}
+        {!showHome &&
+          cities.length === 0 &&
+          microstateCountries.map((c) => {
+            const inZone = worldZoneFilter === 'all' || c.continent.en === worldZoneFilter;
+            const inPlay =
+              worldFilter === 'all' ||
+              (worldFilter === 'playable' && Boolean(c.playableCode)) ||
+              (worldFilter === 'soon' && !c.playableCode);
+            if (!inZone || !inPlay) return null;
+
+            const anchor = c.capital?.lonLat ?? c.centroid;
+            const pos = lonLatToSphere(anchor[0], anchor[1], GLOBE_RADIUS + 3.6);
+            const isSel = selectedComingSoon?.code === c.code || selectedId === c.code;
+            const isHov = hoveredComingSoon?.code === c.code || hoveredId === c.code;
+            const isSolved = solvedSet.has(c.code);
+            const isRev = revealedSet.has(c.code);
+            const isHint = mode === 'locate' && hintCode === c.code;
+            const isWrong = wrongFlash === c.code;
+
+            let dotColor = c.playableCode
+              ? '#10B981'
+              : theme === 'dark'
+                ? '#4B6B8C'
+                : '#64748B';
+            if (isSolved) dotColor = '#10B981';
+            else if (isRev) dotColor = '#F59E0B';
+            if (isHint) dotColor = '#FB923C';
+            if (isSel) dotColor = '#F97316';
+            else if (isHov) dotColor = '#38BDF8';
+            if (isWrong) dotColor = '#EF4444';
+
+            return (
+              <mesh
+                key={`micro-g-${c.code}`}
+                geometry={microPadGeo}
+                position={pos}
+                scale={isSel || isHov || isHint ? 1.35 : 0.92}
+                renderOrder={4}
+                onPointerDown={(e) => {
+                  e.stopPropagation();
+                  downPos.current = [e.clientX, e.clientY];
+                }}
+                onClick={(e) => {
+                  e.stopPropagation();
+                  if (e.button !== 0) return;
+                  if (downPos.current) {
+                    const d = Math.hypot(
+                      e.clientX - downPos.current[0],
+                      e.clientY - downPos.current[1],
+                    );
+                    if (d > 7) return;
+                  }
+                  onSelectCountry(c);
+                }}
+                onPointerOver={(e) => {
+                  e.stopPropagation();
+                  document.body.style.cursor = 'pointer';
+                  onHoverCountry(c);
+                }}
+                onPointerOut={(e) => {
+                  e.stopPropagation();
+                  document.body.style.cursor = 'auto';
+                  onHoverCountry(null);
+                }}
+              >
+                <meshStandardMaterial
+                  color={dotColor}
+                  emissive={isSel || isHov || isHint ? dotColor : '#000000'}
+                  emissiveIntensity={0.45}
+                />
+              </mesh>
+            );
+          })}
 
         {/* World Capitals Beacons on Globe */}
         {!showHome &&

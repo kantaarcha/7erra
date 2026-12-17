@@ -14,6 +14,23 @@ interface ReleaseEntry {
 
 const RELEASE_HISTORY: ReleaseEntry[] = [
   {
+    version: 'Patch 1.1 — Africa Update',
+    titleTh: 'ครบ 195 ประเทศ (193 + วาติกัน & ปาเลสไตน์) · เพิ่ม 8 ประเทศแอฟริกา + 4 ประเทศสุ่มทั่วโลก (รวม 36 ประเทศ)',
+    titleEn: 'Complete 195 UN Nations (193 + Vatican & Palestine) · 8 African Countries + 4 Random Nations (36 Total)',
+    bulletsTh: [
+      'อัปเดตแผนที่โลกและลูกโลก 3 มิติเป็น 195 ประเทศสมบูรณ์ (193 สมาชิกสหประชาชาติ + 2 รัฐผู้สังเกตการณ์: นครรัฐวาติกัน และ ปาเลสไตน์) พร้อมเพิ่มจุดกดรัฐขนาดเล็ก (Microstate Target Pads) เพื่อให้กดวาติกัน โมนาโก ซานมารีโน มัลดีฟส์ และหมู่เกาะแปซิฟิก/แคริบเบียนได้สะดวก',
+      'เพิ่มโซน "แอฟริกา (8)" พร้อมเขตการปกครอง เมืองเอก โหมดคลิกหา และพิมพ์ตอบ: อียิปต์ (27), แอฟริกาใต้ (9), ไนจีเรีย (37), แอลจีเรีย (48), เอธิโอเปีย (11), แทนซาเนีย (30), เซเนกัล (14) และ แซมเบีย (10)',
+      'สุ่มเพิ่มอีก 4 ประเทศทั่วโลก: เกาหลีใต้ (17), ซาอุดีอาระเบีย (13), โปแลนด์ (16) และ ชิลี (16) รวมประเทศพร้อมฝึกเจาะลึกทั้งระบบเป็น 36 ประเทศ',
+      'ยกระดับความสูงของนครรัฐและเขตแทรก (VAT, SMR, MCO, LSO, SWZ, PSX, GMB ฯลฯ) ไม่ให้ถูกประเทศรอบข้างทับบัง',
+    ],
+    bulletsEn: [
+      'Upgraded the 3D Globe and World Atlas to the exact 195 UN sovereign nations (193 Member States + Vatican City & Palestine), adding 28 island/European microstates with clickable target pads across Globe & Flat views',
+      'Added new Africa (8) zone tab with full bilingual Admin-1 maps, Locate, Recall & Capitals quizzes: Egypt (27), South Africa (9), Nigeria (37), Algeria (48), Ethiopia (11), Tanzania (30), Senegal (14) & Zambia (10)',
+      'Added 4 new nations worldwide: South Korea (17), Saudi Arabia (13), Poland (16) & Chile (16) — bringing total deep-dive countries to 36',
+      'Elevated enclaves & microstates cleanly above neighboring territories to guarantee visibility and effortless picking',
+    ],
+  },
+  {
     version: 'Patch 1.0.5',
     titleTh: 'แก้แสงแผนที่ 3 มิติ · ลบการลดคุณภาพขอบที่ทำให้แผนที่แตก · แก้บั๊กสีแตก/เส้นทับซ้อน · โลโก้เว็บทางการ · จัดกึ่งกลางทุก Dropdown',
     titleEn: 'Balanced 3D Lighting, Full-Detail Borders, Anti-Moire/Z-Fighting Engine, Official Logo Favicon & Centered Dropdowns',
@@ -217,7 +234,7 @@ export const AboutModal: React.FC = () => {
             <div>
               <h2 id="about-modal-title">{t.aboutTitle}</h2>
               <span className="patch-tag-italic">
-                v1.0.5 · 3D Globe · 177 Nations &amp; Capitals · 24 Playable Countries
+                v1.1 · Africa Update · 195 UN Nations (193+2) &amp; 36 Playable Countries
               </span>
             </div>
           </div>

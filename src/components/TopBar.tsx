@@ -128,7 +128,7 @@ export const TopBar: React.FC = () => {
               }}
             >
               <option value="WORLD">
-                🌍 {t.countryWorld} (177)
+                🌍 {t.countryWorld} (195)
               </option>
               {COUNTRY_ZONES.map((z) => {
                 const list = COUNTRY_CATALOG.filter((c) => c.zone === z.id);
@@ -168,7 +168,7 @@ export const TopBar: React.FC = () => {
             </div>
           )}
 
-          {/* World Scope Switcher: Countries (177) vs World Capitals (177) */}
+          {/* World Scope Switcher: Countries (195) vs World Capitals (195) */}
           {isWorld && (
             <div className="pill-group" role="tablist">
               <button

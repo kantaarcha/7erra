@@ -1,8 +1,14 @@
-# 7erra — Patch 1.0.5
+# 7erra — Patch 1.1 (Africa Update)
 
-> Global **3D Globe & Flat World Atlas** Memory Studio for **24 Playable Countries** (Thailand, Laos, Myanmar, Cambodia, Vietnam, Malaysia, Indonesia, Philippines, China, Taiwan, Japan, India, UK, France, Germany, Italy, Spain, Russia, USA, Canada, Mexico, Brazil, Argentina, Australia) plus **177 World Nations & Capitals** and **153 Coming Soon** territories.
+> Global **3D Globe & Flat World Atlas** Memory Studio covering all **195 UN Sovereign Nations & Capitals** (**193 Member States + 2 Observer States: Vatican City & Palestine**) and **36 Playable Deep-Dive Countries** (8 ASEAN · 6 East/South/West Asia · 7 Europe · **8 Africa** · 6 Americas · 1 Oceania).
 
-## Release History (Patch 0.0 – 1.0.5)
+## Release History (Patch 0.0 – 1.1)
+
+### Patch 1.1 — Africa Update
+- **Complete 195 Nations Worldwide (193 + 2):** Upgraded the global atlas from 177 territories to the exact **195 sovereign countries** (all 193 UN Member States plus **Vatican City** and **Palestine**), adding 28 sovereign island & European microstates (`AND`, `MCO`, `SMR`, `LIE`, `MLT`, `VAT`, `BHR`, `MDV`, `COM`, `CPV`, `MUS`, `STP`, `SYC`, Caribbean & Pacific nations) with full Thai/English names, capitals, and clickable microstate target pads on both 3D Globe and Flat Atlas.
+- **8 Iconic African Countries Added (`Africa (8)` Zone Tab):** Added complete bilingual Admin-1 divisions, regional highlights, Locate, Recall, and Capitals quiz modes for **Egypt** (27 Governorates), **South Africa** (9 Provinces), **Nigeria** (37 States/FCT), **Algeria** (48 Provinces), **Ethiopia** (11 Regions/Cities), **Tanzania** (30 Regions), **Senegal** (14 Regions), and **Zambia** (10 Provinces).
+- **4 Additional World Countries:** Expanded Asia, Europe, and South America with **South Korea** (17 Cities/Provinces), **Saudi Arabia** (13 Regions), **Poland** (16 Voivodeships), and **Chile** (16 Regions) — bringing total playable countries to **36**.
+- **Enclave Elevation & Microstate Visibility:** Raised enclaves/microstates (`VAT`, `SMR`, `MCO`, `LSO`, `SWZ`, `PSX`, `GMB`, `LUX`, `SGP`, etc.) cleanly above surrounding territories so they never bury or Z-fight.
 
 ### Patch 1.0.5
 - **Balanced 3D Map & Globe Lighting:** Replaced unbalanced directional lighting with a warm-cool 3-point + Hemisphere lighting rig so all continents remain clearly illuminated on the 3D Globe and flat 3D maps.
